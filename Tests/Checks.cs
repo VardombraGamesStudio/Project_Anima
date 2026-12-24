@@ -49,6 +49,12 @@ namespace AnimaTools
             Is("the pretend screen isn't a graphics card", !pc.CardNames.Contains("Parsec"));
             Is("a printer isn't listed", !all.Contains("Printer"));
             Is("few lanes are noticed", pc.FewLanes);
+            var other = new Pc(); win.OnRun = (p, x) => "1, 16, 4, P8\n";
+            Is("a resting card isn't blamed for its lanes", PcCheck.ReadSlot(win, other).StartsWith("up to 16 lanes") && !other.FewLanes && !other.BadLink);
+            win.OnRun = (p, x) => "1, 16, 4, P2\n";
+            Is("a working card with one lane is", PcCheck.ReadSlot(win, other) == "only using 1 of 16 lanes, PCIe 4" && other.BadLink);
+            win.OnRun = (p, x) => "16, 16, 4, P2\n";
+            Is("a working card with every lane is fine", PcCheck.ReadSlot(win, other) == "16 lanes, PCIe 4" && !other.FewLanes);
 
             // It must never even ask for anything that says who someone is.
             var asked = string.Join("\n", win.Asked);
@@ -83,7 +89,7 @@ namespace AnimaTools
         static void Deep()
         {
             var pc = new Pc(); var all = All(new[] { DeepCheck.Read(pc, FakeWindows.DeepLines) });
-            Is("drive wear is read", all.Contains("Samsung SSD 970 EVO Plus 2TB: 4% of its life used, 41 C now, hottest ever 68 C, on for 9,120 hours, no lasting errors"));
+            Is("drive wear is read", all.Contains("Samsung SSD 970 EVO Plus 2TB: 4% of its life used, 41 C now, its limit is 68 C, on for 9,120 hours, no lasting errors"));
             Is("bad drive reads stand out", all.Contains("2 ERRORS IT COULDN'T FIX"));
             Is("crash files are counted", all.Contains("Blue screen files: 1, latest from 2026-12-08") && all.Contains("Freeze files (WATCHDOG): 3"));
             Is("damaged Windows files are noticed", pc.WindowsFiles == "repair");

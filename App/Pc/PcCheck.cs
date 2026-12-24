@@ -193,15 +193,18 @@ namespace AnimaTools
             return card;
         }
 
-        /// <summary>Only NVIDIA's own tool says this. A card can drop lanes while it rests (power state 5 and up), which is normal.</summary>
-        string ReadSlot()
+        /// <summary>Only NVIDIA's own tool says this. A card can drop lanes while it rests (power state 5 and up), so then it can't tell.</summary>
+        string ReadSlot() { return ReadSlot(win, pc); }
+
+        /// <summary>The graphics card test asks this too, because a card that works hard should use every lane.</summary>
+        public static string ReadSlot(IWindows win, Pc pc)
         {
             var text = win.Run("nvidia-smi.exe", "--query-gpu=pcie.link.width.current,pcie.link.width.max,pcie.link.gen.max,pstate --format=csv,noheader");
             var found = Look(text, @"^\s*(\d+), (\d+), (\d+), P(\d+)");
             if (!found.Success) throw new NoReading();
             int now = Whole(found.Groups[1].Value), most = Whole(found.Groups[2].Value), kind = Whole(found.Groups[3].Value), state = Whole(found.Groups[4].Value);
-            if (now >= most) return most + " lanes, PCIe " + kind;
-            if (state >= 5) return "up to " + most + " lanes, PCIe " + kind + ". It was resting and using " + now + ", which is normal";
+            if (now >= most) { pc.FewLanes = pc.BadLink = false; return most + " lanes, PCIe " + kind; }
+            if (state >= 5) return "up to " + most + " lanes, PCIe " + kind + ". It was resting and using " + now + ". The graphics card test shows how many it uses at work";
             pc.Lanes = now + " of " + most;
             pc.FewLanes = now <= 4;
             pc.BadLink = now <= 2 && most >= 8;

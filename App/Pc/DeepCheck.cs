@@ -49,7 +49,7 @@ namespace AnimaTools
                     var facts = new List<string>();
                     // Many drives answer 0 when they mean "I don't keep track", so a 0 says nothing.
                     if (disk.Wear > 0) facts.Add(disk.Wear + "% of its life used");
-                    if (disk.Heat > 0) facts.Add(disk.Heat + " C now" + (disk.HeatMax > disk.Heat ? ", hottest ever " + disk.HeatMax + " C" : ""));
+                    if (disk.Heat > 0) facts.Add(disk.Heat + " C now" + (disk.HeatMax > 0 ? ", its limit is " + disk.HeatMax + " C" : ""));
                     if (disk.Hours > 0) facts.Add("on for " + disk.Hours.ToString("N0", CultureInfo.InvariantCulture) + " hours");
                     if (number(6) >= 0 || number(7) >= 0) facts.Add(disk.BadReads + disk.BadWrites == 0 ? "no lasting errors" : disk.BadReads + disk.BadWrites + " ERRORS IT COULDN'T FIX");
                     found.Add(disk.Name + ": " + (facts.Count > 0 ? string.Join(", ", facts) : "doesn't share anything"));

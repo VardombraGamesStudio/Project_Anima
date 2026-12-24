@@ -27,6 +27,7 @@ namespace AnimaTools
         public double Checked, Held;        // bytes
         public int Fast, Slow, Bursts;      // processor speed in % of what's on the box
         public string Detail = "";
+        public string Slot = "";            // how many lanes the graphics card used while it worked
     }
 
     abstract class HardwareTest
@@ -132,6 +133,7 @@ namespace AnimaTools
             if (Live.Checked > 0) facts.Add(Text.Size(Live.Checked) + " checked");
             if (Live.Held > 0) facts.Add(Text.Size(Live.Held) + " of memory used");
             if (Live.Hottest > 0) facts.Add("hottest " + Live.Hottest + " C");
+            if (Live.Slot != "") facts.Add("card slot: " + Live.Slot);
             if (Live.Bursts > 0) facts.Add(Live.Bursts + " of " + Settings.CpuRounds.Length + " bursts done");
             if (Live.Fast > 0) facts.Add("speed " + Live.Slow + "% to " + Live.Fast + "%");
             if (Live.Detail != "") facts.Add("it said: " + Live.Detail);
@@ -221,6 +223,8 @@ namespace AnimaTools
                         }
                         // No temperature three times in a row means nobody is watching the heat, so it stops.
                         else if (++blind >= 3) return Outcome.NoTemperature;
+                        // Once, when the card has had time to wake up.
+                        if (Live.Slot == "" && Live.Checked > 0) try { Live.Slot = PcCheck.ReadSlot(Win, Pc); } catch { Live.Slot = "could not be read"; }
                         for (var i = 0; i < 15 && !Live.Stop; i++) Thread.Sleep(100);
                     }
                 }

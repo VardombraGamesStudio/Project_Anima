@@ -2,7 +2,7 @@
 
 A small Windows app for the people testing **Project Anima**, a game by Vardombra Games. It checks your PC, finds weak parts, and tells you how to make it run better.
 
-> **This is an early first version.** It has only run on one real PC so far. If you're not one of our testers, please wait for the next one.
+> **This is an early first version.** It has only run on three real PCs so far. If you're not one of our testers, please wait for the next one.
 
 ![The first page of the app](docs/start.png)
 
