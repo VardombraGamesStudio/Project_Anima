@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace AnimaTools
 {
@@ -17,10 +18,11 @@ namespace AnimaTools
             var steps = new StackPanel();
             // ---- 1 ----
             var done = found != null;
+            Button check = done ? Look.Press("Check again", AskCheck) : Look.Press("Check my PC", AskCheck, true);
             var deeper = Line3(Look.Tick("Look deeper", deep, on => deep = on), "Errors, crash files, drive wear", "needs admin");
-            steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", done ? "done" : "about 5 minutes",
-                done ? "Your results are ready. Changed something since then? Check again and compare." : "Reads your parts, settings and crash history. You see it all before anything is saved or sent.",
-                Look.Stack(deeper, Look.Say("Tick it and **Windows asks you for admin**. It's for one small program that only reads. Say no and the rest still works.", Look.Dust, 13.5, 3)), done ? Look.Row(13, Look.Press("See my results", () => Results(0), true), Look.Press("Check again", AskCheck)) : Look.Row(13, Look.Press("Check my PC", AskCheck, true))));
+            steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", done ? "done" : "about 5 minutes for the check",
+                done ? "Your results are ready. Changed something since then? Check again and compare." : "Reads your parts, settings and crash history, then goes on to the tests ticked in step 2. You see it all before anything is sent.",
+                Look.Stack(deeper, Look.Say("Tick it and **Windows asks you for admin**. It's for one small program that only reads. Say no and the rest still works.", Look.Dust, 13.5, 3)), done ? Look.Row(13, Look.Press("See my results", () => Results(0), true), check) : Look.Row(13, check)));
             steps.Children.Add(Look.Divider(9, 14));
             // ---- 2 ----
             var time = Look.Say("", Look.Dust, 13.5);
@@ -31,9 +33,10 @@ namespace AnimaTools
                 var minutes = Math.Round(picked.Sum(t => t.Seconds) / 60.0);
                 time.Text = picked.Count == 0 ? "" : (minutes < 1 ? "under a minute" : "about " + Text.Many((int)minutes, "minute")) + " for " + (picked.Count == 1 ? "this one" : picked.Count == tests.Count ? "all of them" : "these " + picked.Count);
                 if (start != null) start.IsEnabled = picked.Count > 0;
+                check.Content = (done ? "Check " : "Check my PC") + (picked.Count > 0 ? (done ? "and test again" : " and run the tests") : done ? "again" : "");
             };
             var list = Look.Stack(tests.Select(t => Line3(Look.Tick(t.Short, t.Picked, on => { t.Picked = on; count(); }), t.Hint, t.Minutes)).ToArray());
-            start = Look.Press("Start these tests", () => AskTests());
+            start = Look.Press("Only these tests", () => AskTests());
             count();
             steps.Children.Add(Step("2", tests.Any(t => t.Result != Outcome.Skipped) ? Look.Moss : Look.Dust, "Find weak parts", time, "Makes your PC sweat. Bad parts can freeze it, so save your work.", list, Look.Row(13, start)));
             steps.Children.Add(Look.Divider(9, 14));
@@ -48,7 +51,7 @@ namespace AnimaTools
             steps.Children.Add(Step("3", Look.Dust, "Play the test build", game == null ? "not installed yet" : "",
                 game == null ? "The game isn't on this PC yet. The dev will send it when it's ready." : "Play like you normally would. Found something weird? Tell the dev.", null, plays));
             Show(null, "Thanks for testing. Three things to do, starting at the top. Don't mind the skeleton.",
-                "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".", steps);
+                "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".\nVersion " + Settings.Version, steps);
         }
 
         /// <summary>If the app or the PC stopped halfway last time, that comes first. False if nothing went wrong.</summary>
@@ -99,20 +102,55 @@ namespace AnimaTools
 
         void AskCheck()
         {
+            var picked = tests.Where(t => t.Picked).ToList();
             var read = "Your **PC parts** and controller, the **settings that affect games**, how **busy** your PC is, its **crashes** from the last 30 days, and your **open programs** by name and usage only. We're not after your nudes, just missing performance.";
             var middle = Look.Stack(
                 Fact("What does it read?", read, null, 0),
                 Look.Say("It also checks if your **virus protection** is on. Only you see that one.", null, 14.5, 5),
                 deep ? Fact("What does \"Look deeper\" add?", "Windows' own list of **errors**, plus **drive wear, crash files, start-up time** and whether **Windows' own files** are damaged. Windows keeps that last part for admins, so right after you say yes **it asks for permission**, for one small program that only reads and then closes. It says \"Unknown publisher\", which is normal for a small dev. **Pick No there and the rest still works.**", Look.Ember) : null,
                 Fact("What does it leave alone?", "Your **files, photos, passwords and browsing**. It never opens any of them. Your **PC name, username and serial numbers** don't go in the report either."),
-                tests.Any(t => t.Picked) ? Fact("What comes after it?", "The **tests you ticked** on the first page. They only start after another yes, and you can skip them.") : null,
+                picked.Count > 0 ? Fact("Then, by itself: the tests", "When the check is done, the tests you ticked start **by themselves**, one after the other. They make your PC sweat, so **save your work and close your games and big programs now**. You get a short countdown first, and you can stop any of them.", Look.Ember) : null,
+                picked.Count > 0 ? Look.Stack(picked.Select(About).ToArray()) : null,
                 Fact("Who sees it?", "**You do, first.** Nothing is saved or sent without your yes. " + Reader));
-            Show("Check your PC", "It's nosy, not destructive. It **only reads**, and then shows you everything it found.", "**" + DontAgree + "** \"No thanks\" is a fine answer, and nothing is read.", middle,
+            Show("Check your PC", "The check is nosy, not destructive. It **only reads**, and then shows you everything it found." + (picked.Count > 0 ? " The tests after it **push your PC hard**." : ""), "**" + DontAgree + "** \"No thanks\" is a fine answer, and nothing is read.", middle,
+                picked.Count > 0 ? Look.Stack(Agree("This app can **read the things above**, one time, and then **run the " + Text.Many(picked.Count, "test") + " above**.", "The tests **push your PC hard**. It could get hot, freeze or restart, and you could **lose work you didn't save**.", "You run it **by choice and at your own risk**. **Vardombra Games and its dev aren't liable** for any problems or damage."),
+                Look.Row(0, Look.Press("Yes, check and test my PC", () => Scan(picked), true), Look.Press("Only the check", () => Scan(null)), Look.Press("No thanks", Home))) :
                 Look.Stack(Agree("This app can **read the things above**, one time, right now.", "You run it **by choice and at your own risk**. Problems are unlikely, because it only reads.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),
                 Look.Row(0, Look.Press("Yes, look at my PC", () => Scan(null), true), Look.Press("No thanks", Home))));
         }
 
         // ---- BEFORE THE TESTS ----
+        static UIElement About(HardwareTest test)
+        {
+            return Look.Stack(Look.Ends(Look.Heading(test.Name, 20, 16), Look.Say(test.Minutes, Look.Dust, 13.5)), Look.Say(test.Does + " " + test.Feel, null, 14.5, 3), Look.Say("Skip it if " + test.SkipIf, Look.Gold, 14.5, 2));
+        }
+
+        string BigOnes()
+        {
+            var big = found == null ? new List<OpenProgram>() : found.Pc.Big;
+            return big.Count == 0 ? "" : "When it checked, **" + string.Join(", ", big.Select(p => p.Name + " (" + Text.Size(p.Bytes) + ")")) + "** used a lot of memory. The tests can't look at memory that's in use, and they work best when nothing else is busy. Save your work, then close what you can.";
+        }
+
+        /// <summary>They already said yes to the tests before the PC check. So these start by themselves, after a moment to change their mind.</summary>
+        void StartSoon()
+        {
+            var picked = tests.Where(t => t.Picked).ToList();
+            // Two things still need an answer first: which of two cards to test, and a test that froze the PC last time.
+            if (note.CutKey != null || (found.Pc.NvidiaCards.Count > 1 && picked.Any(t => t.Key == "slot" || t.Key == "gpu"))) { AskTests(true); return; }
+            var wait = BigOnes() != "" ? 30 : 10;
+            var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            Button go = null, hold = null;
+            var top = Look.Heading("The tests start in", 24);
+            var left = Look.Heading(wait + " seconds", 44, 6, Look.Ember);
+            go = Look.Press("Start now", () => { clock.Stop(); RunTests(picked); }, true);
+            hold = Look.Press("Wait for me", () => { clock.Stop(); hold.IsEnabled = false; top.Text = "Take your time"; left.Text = "Waiting for you"; });
+            var view = Look.Stack(top, left, Look.Say("First up: " + string.Join(", then ", picked.Select(t => "**" + t.Name + "**")) + ". Each one opens its own window.", null, 15, 8));
+            if (BigOnes() != "") view.Children.Add(Look.Stack(Look.Divider(16, 12), Look.Heading("Close the big programs first", 20, 0, Look.Gold), Look.Say(BigOnes() + " Need longer? Press **Wait for me**.", null, 14.5, 3)));
+            Show("Tests are next", "**The PC check is done.** Now save your work and close your games.", "Changed your mind? \"Skip the tests\" goes to your results.", view, Look.Row(0, go, hold, Look.Press("Skip the tests", () => { clock.Stop(); Results(0); })), true, false);
+            clock.Tick += (s, e) => { if (--wait > 0) left.Text = Text.Many(wait, "second"); else { clock.Stop(); RunTests(picked); } };
+            clock.Start();
+        }
+
         /// <summary>Next means it comes right after the PC check, so the results are already waiting.</summary>
         void AskTests(bool next = false)
         {
@@ -120,9 +158,7 @@ namespace AnimaTools
             var middle = new StackPanel();
             if (note.CutKey != null)
                 middle.Children.Add(Look.Stack(Look.Heading("It got cut off last time", 20, 0, Look.Ember), Look.Say("The " + Lower(note.CutKey) + " test was running at **" + note.CutWhen + "** and never finished. If your PC froze or restarted by itself, **skip that one and tell the dev**. That's already an answer.", null, 14.5, 3), Look.Divider(14, 14)));
-            var big = found == null ? new List<OpenProgram>() : found.Pc.Big;
-            if (big.Count > 0)
-                middle.Children.Add(Look.Stack(Look.Heading("Close the big programs first", 20, middle.Children.Count == 0 ? 0 : 16, Look.Gold), Look.Say("When it checked, **" + string.Join(", ", big.Select(p => p.Name + " (" + Text.Size(p.Bytes) + ")")) + "** used a lot of memory. The tests can't look at memory that's in use, and they work best when nothing else is busy. Save your work, then close what you can.", null, 14.5, 3)));
+            if (BigOnes() != "") middle.Children.Add(Look.Stack(Look.Heading("Close the big programs first", 20, middle.Children.Count == 0 ? 0 : 16, Look.Gold), Look.Say(BigOnes(), null, 14.5, 3)));
             var cards = found == null ? new List<NvidiaCard>() : found.Pc.NvidiaCards;
             if (cards.Count > 1 && picked.Any(t => t.Key == "slot" || t.Key == "gpu"))
             {
@@ -130,8 +166,7 @@ namespace AnimaTools
                 choose.SelectedIndex = Math.Max(0, cards.IndexOf(found.Pc.Nvidia));
                 middle.Children.Add(Look.Stack(Look.Heading("Which graphics card?", 20, middle.Children.Count == 0 ? 0 : 16), Look.Say("You have " + cards.Count + " NVIDIA cards. The tests look at one at a time.", null, 14.5, 3), Look.Row(8, choose)));
             }
-            foreach (var test in picked)
-                middle.Children.Add(Look.Stack(Look.Ends(Look.Heading(test.Name, 20, middle.Children.Count == 0 ? 0 : 16), Look.Say(test.Minutes, Look.Dust, 13.5)), Look.Say(test.Does + " " + test.Feel, null, 14.5, 3), Look.Say("Skip it if " + test.SkipIf, Look.Gold, 14.5, 2)));
+            foreach (var test in picked) middle.Children.Add(About(test));
             middle.Children.Add(Fact("What will you see?", "Each test opens **its own window** that shows which program runs and what it's doing. Close that window and the test stops. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
             if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes about 20 seconds, and shows you everything."));
             Show("Find weak parts", (next ? "**The PC check is done.** Now the tests. These don't just look, they make" : "This one doesn't just look. It makes") + " your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,

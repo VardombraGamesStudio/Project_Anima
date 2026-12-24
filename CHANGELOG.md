@@ -2,6 +2,12 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.5
+
+- One start does it all: the PC check goes straight on to the tests you ticked, after a short countdown. The first page says so and lists every test, and one yes covers both. "Only the check" is still there.
+- If big programs are open, the countdown is longer and you can make it wait.
+- The first page shows the version.
+
 ## 1.0.0-alpha.4
 
 - It says plainly when your Windows no longer gets security updates, with the date. It says "unknown" if it doesn't know your version.

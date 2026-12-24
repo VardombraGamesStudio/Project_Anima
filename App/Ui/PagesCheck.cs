@@ -99,8 +99,8 @@ namespace AnimaTools
                 tests = NewTests(now.Pc);
                 foreach (var test in tests) test.Picked = picked.Contains(test.Key);
                 Rethink();
-                // The tests come next, but only after their own yes. With two NVIDIA cards it also asks which one, and that's only known now.
-                if (after == null) { if (picked.Count > 0) AskTests(true); else Results(0); } else if (now.Pc.NvidiaCards.Count > 1 && picked.Any(k => k != "ram" && k != "cpu")) AskTests(); else RunTests(tests.Where(t => t.Picked).ToList());
+                // Null means they only said yes to the check.
+                if (after == null) Results(0); else StartSoon();
             });
         }
 
