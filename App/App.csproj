@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds with the free .NET SDK, on Windows or Linux: dotnet build -c Release. The deeper check gets built first. -->
+  <Import Project="../Shared/Common.props" />
+  <PropertyGroup>
+    <AssemblyName>ProjectAnimaTools</AssemblyName>
+    <AssemblyTitle>Project Anima tester tools</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>art/anima.ico</ApplicationIcon>
+    <!-- The dev's GitHub page for updates, like maker/name. Empty means there isn't one yet. -->
+    <UpdatePage>VardombraGamesStudio/Project_Anima</UpdatePage>
+    <DefineConstants Condition="'$(Demo)' == 'true'">$(DefineConstants);DEMO</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" />
+    <Compile Include="../Tests/Fakes.cs;../Tests/Demo.cs" Condition="'$(Demo)' == 'true'" />
+    <Reference Include="PresentationCore;PresentationFramework;WindowsBase;System.Xaml;System.Management;System.Windows.Forms" />
+    <None Include="art/*" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../DeepCheck/DeepCheck.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <!-- Writes down when it was built, and the fingerprint of the one deeper check it's willing to start. -->
+  <Target Name="WriteBuilt" BeforeTargets="CoreCompile" DependsOnTargets="ResolveProjectReferences">
+    <MSBuild Projects="../DeepCheck/DeepCheck.csproj" Targets="GetTargetPath"><Output TaskParameter="TargetOutputs" PropertyName="DeepCheckFile" /></MSBuild>
+    <GetFileHash Files="$(DeepCheckFile)" Algorithm="SHA256" HashEncoding="hex"><Output TaskParameter="Hash" PropertyName="DeepSha" /></GetFileHash>
+    <PropertyGroup>
+      <Made Condition="'$(Made)' == ''">$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC</Made>
+      <DeepShaLower>$(DeepSha.ToLowerInvariant())</DeepShaLower>
+      <BuiltText>namespace AnimaTools { static class Built { public const string Date = "$(Made)", DeepCheckSha = "$(DeepShaLower)", Updates = "$(UpdatePage)"%3B } }</BuiltText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)Built.cs" Lines="$(BuiltText)" Overwrite="true" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)Built.cs" /></ItemGroup>
+  </Target>
+  <!-- The deeper check gets its own folder, so nothing can hide next to it. -->
+  <Target Name="PlaceDeepCheck" AfterTargets="Build"><Copy SourceFiles="$(DeepCheckFile)" DestinationFolder="$(OutDir)deep-check" /></Target>
+</Project>

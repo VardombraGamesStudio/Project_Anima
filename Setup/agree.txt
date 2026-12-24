@@ -1,0 +1,17 @@
+BY INSTALLING, YOU AGREE THAT
+1. You're doing this by choice and at your own risk.
+2. These are unfinished test builds. They can have bugs, crash or lose your progress.
+3. Vardombra Games and its dev aren't liable for any problems or damage.
+
+WHAT IT DOES
+- Copies the things you pick into one folder, and adds Start menu shortcuts.
+- Lists itself with your other apps, so you can uninstall it like any of them.
+
+WHAT IT DOESN'T DO
+- It doesn't go online, change your settings or keep anything running.
+- It doesn't read or test your PC. The tester tools do that, and they ask you first, every time.
+- It only asks for admin if you pick "Everyone on this PC".
+
+Later, in the tester tools, one tick box called "Look deeper" asks for admin too. It's off until you tick it.
+
+Something looks wrong, or you're not sure? Stop and ask the dev: vardombragames@proton.me

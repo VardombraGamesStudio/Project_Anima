@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on any computer with .NET 8. It tests everything that isn't a window or a question to the real Windows. -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><RootNamespace>AnimaTools</RootNamespace><InvariantGlobalization>true</InvariantGlobalization><SatelliteResourceLanguages>en</SatelliteResourceLanguages></PropertyGroup>
+  <ItemGroup><Compile Remove="Demo.cs" /><Compile Include="../App/Core/*.cs" /><Compile Include="../App/Pc/*.cs" /><Compile Include="../Shared/Rows.cs" /></ItemGroup>
+</Project>

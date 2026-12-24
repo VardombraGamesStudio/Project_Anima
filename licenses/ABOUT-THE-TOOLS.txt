@@ -1,0 +1,24 @@
+WHAT'S IN HERE THAT VARDOMBRA GAMES DIDN'T MAKE
+The two test programs are open source and unchanged from their makers' own releases.
+"Fingerprint" is the SHA-256 of the file. The app compares it before every test.
+
+memtest_vulkan 0.5.0, tests the graphics card's memory
+  File:         tests/memtest_vulkan-v0.5.0.exe
+  Fingerprint:  09e67704210762ae8d8ad70fe6d71275eefbe815cc2c0658cd5afc8e231d0df6
+  License:      zlib, in memtest_vulkan-LICENSE.txt
+  Home page:    https://github.com/GpuZelenograd/memtest_vulkan
+
+FIRESTARTER 2.1, by TU Dresden, tests the processor
+  File:         tests/FIRESTARTER-windows.exe
+  Fingerprint:  854c57c3a28a01e2c03b0cc460ca68b676f6bdbce06061e4e454aeedbdbd9aac
+  License:      GNU GPL version 3, in FIRESTARTER-LICENSE.txt. The parts it's built from: 3rd-party folder.
+  Source code:  FIRESTARTER-2.1-source.zip, right here. The json part's own docs, tests and benchmarks were
+                left out to keep it small. They aren't needed to build it.
+  Home page:    https://github.com/tud-zih-energy/FIRESTARTER
+
+IM Fell English, the old-looking letters in the window, by Igino Marini
+  File:         art/IMFellEnglish.ttf
+  License:      SIL Open Font License 1.1, in IMFellEnglish-LICENSE.txt
+
+The app itself is under the MIT License. Its code is in the source folder, and the memory (RAM) test is part of it.
+The setup was made with NSIS, which is open source too: https://nsis.sourceforge.io

@@ -1,0 +1,192 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+
+namespace AnimaTools
+{
+    /// <summary>Everything one check found.</summary>
+    class Found { public Pc Pc = new Pc(); public List<Part> Parts = new List<Part>(); public Score Score; public TuneUp Path; public DateTime When; public string DeepNote = ""; }
+
+    /// <summary>Reading the PC and running the tests.</summary>
+    partial class MainWindow
+    {
+        // Each part stays up at least this long, so there is time to see what is being read.
+        const int Pace = 1200;
+
+        readonly IWindows win = Start.Windows();
+        readonly TestNote note = new TestNote(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vardombra Games", "Project Anima", "test-notes"));
+        readonly ToolFolder deepFolder = new ToolFolder(Path.Combine(Look.Folder, "deep-check"), new Dictionary<string, string> { { DeepRunner.Program, Built.DeepCheckSha } });
+        readonly string mySha = Fingerprint();
+        List<HardwareTest> tests;
+        Found found;
+        bool deep;
+        HardwareTest running;
+
+        static string Fingerprint() { try { return Report.Sha(File.ReadAllBytes(Assembly.GetExecutingAssembly().Location)); } catch { return "not available"; } }
+
+        List<HardwareTest> NewTests(Pc pc) { return HardwareTest.All(win, pc, new ToolFolder(Path.Combine(Look.Folder, "tests"), ToolFolder.TestTools), note.Folder); }
+
+        // ---- READING ----
+        void Scan(List<HardwareTest> after)
+        {
+            var now = new Found { When = DateTime.Now };
+            var parts = new PcCheck(win, now.Pc).Parts;
+            if (deep) parts.AddRange(new WindowsErrors(win, now.Pc).Parts);
+            var lines = new List<string>();
+            var rows = new StackPanel();
+            var states = new List<TextBlock>();
+            Action<string, string> row = (name, why) =>
+            {
+                var state = Look.Say("", Look.Dust, 14);
+                states.Add(state);
+                var grid = new Grid { Margin = new Thickness(0, 0, 0, 5) };
+                foreach (var width in new[] { 225, 0, 74 }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
+                grid.Children.Add(Look.Say(name, Look.Bone, 14));
+                var reason = Look.Say(why, Look.Dust, 13); Grid.SetColumn(reason, 1); grid.Children.Add(reason);
+                Grid.SetColumn(state, 2); grid.Children.Add(state);
+                rows.Children.Add(grid);
+            };
+            foreach (var part in parts) row(part.Title, part.Why);
+            if (deep) row(DeepCheck.Title, "Windows asks you first");
+            var bar = new Bar();
+            var words = Look.Say("Knocking politely...", Look.Cold, 14, 8);
+            Show("Looking at your PC", "This part only reads. Nothing gets changed, saved or sent.", "This is **open source**. Know some code? \"See the code\" on the first page shows you exactly what it does.", rows, Look.Stack(bar, words), true, false);
+
+            // The one that needs admin goes at the same time, so Windows asks right away and not a minute later.
+            Task<DeepState> helper = null;
+            if (deep) { states[parts.Count].Text = "asking"; helper = Task.Run(() => Start.Deep(deepFolder, lines)); }
+            var count = parts.Count;
+            Later(() =>
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    int at = i;
+                    Now(() => { states[at].Text = "reading"; states[at].Foreground = Look.Gold; });
+                    var clock = Stopwatch.StartNew();
+                    var worked = PcCheck.Fill(parts[at]);
+                    while (clock.ElapsedMilliseconds < Start.Pace(Pace))
+                    {
+                        var part = (at + clock.ElapsedMilliseconds / (double)Pace) / (parts.Count + (deep ? 1 : 0));
+                        Now(() => { bar.Part = part; words.Text = part >= 0.75 ? "Almost there..." : part >= 0.5 ? "Still only reading..." : part >= 0.25 ? "Admiring your setup..." : "Knocking politely..."; });
+                        Thread.Sleep(50);
+                    }
+                    Now(() => { states[at].Text = worked ? "done" : "skipped"; states[at].Foreground = worked ? Look.Moss : Look.Gold; });
+                }
+                if (helper != null)
+                {
+                    Now(() => { words.Text = "Waiting for the deeper look. Did Windows ask you something?"; });
+                    helper.Wait();
+                    var worked = helper.Result == DeepState.Done;
+                    Now(() => { states[count].Text = worked ? "done" : "skipped"; states[count].Foreground = worked ? Look.Moss : Look.Gold; });
+                }
+                return true;
+            }, ok =>
+            {
+                if (helper != null) AddDeep(now, parts, helper.Result, lines);
+                now.Parts = parts;
+                now.Score = new Score(now.Pc, now.When);
+                found = now;
+                var picked = tests.Where(t => t.Picked).Select(t => t.Key).ToList();
+                tests = NewTests(now.Pc);
+                foreach (var test in tests) test.Picked = picked.Contains(test.Key);
+                Rethink();
+                if (after == null) Results(0); else RunTests(tests.Where(t => t.Picked).ToList());
+            });
+        }
+
+        static void AddDeep(Found now, List<Part> parts, DeepState state, List<string> lines)
+        {
+            if (state == DeepState.Done) { lock (lines) parts.Add(DeepCheck.Read(now.Pc, lines)); return; }
+            now.DeepNote = state == DeepState.SaidNo ? "You said no to the admin part, and that's fine. Everything else is here."
+                : state == DeepState.Changed ? "The deeper look didn't start, because its file isn't the one that came with this. Install it again with a fresh copy from the dev."
+                : state == DeepState.Missing ? "The deeper look didn't start, because its file is missing. Virus protection may have removed it. Don't turn yours off, just tell the dev."
+                : "The deeper look didn't work this time. Everything else is here.";
+            parts.Add(new Part { Title = DeepCheck.Title, What = DeepCheck.What, Found = new List<string> { state == DeepState.SaidNo ? "Skipped by the tester" : "Could not be read" } });
+        }
+
+        /// <summary>Works out the steps again, after a check or a test.</summary>
+        void Rethink() { found.Path = new TuneUp(found.Pc, key => tests.First(t => t.Key == key).Result, DateTime.Now); }
+
+        // ---- TESTING ----
+        void RunTests(List<HardwareTest> list)
+        {
+            var at = 0;
+            Music.Held = true;
+            try { RealWindows.StayAwake(true); } catch { }
+            Action next = null;
+            next = () =>
+            {
+                running = null;
+                if (at >= list.Count)
+                {
+                    try { RealWindows.StayAwake(false); } catch { }
+                    Music.Held = false;
+                    note.CutKey = null;
+                    Rethink();
+                    Results(1);
+                    return;
+                }
+                var test = running = list[at++];
+                RunOne(test, at, list, next);
+            };
+            next();
+        }
+
+        void RunOne(HardwareTest test, int number, List<HardwareTest> list, Action next)
+        {
+            var bar = new Bar { Margin = new Thickness(0, 22, 0, 0) };
+            var status = Look.Say("Getting ready...", Look.Bone, 17, 12);
+            var facts = Look.Say("", Look.Dust, 14.5, 4);
+            Button stop = null;
+            stop = Look.Press("Stop this test", () => { test.Live.Stop = true; stop.IsEnabled = false; }, true);
+            var middle = Look.Stack(Look.Ends(Look.Heading(test.Name, 30), Look.Say("test " + number + " of " + list.Count, Look.Dust, 13.5)), Look.Say(test.Does, null, 15, 6), bar, status, facts,
+                Look.Divider(20, 14), Look.Say("You can leave it alone, but don't use the PC for anything important. It stops by itself at the first mistake, when something gets too hot, or when the time is up.", null, 14.5));
+            Show("Working hard", test.Feel, "**Stop** works right away. So does closing this window.", middle, Look.Row(0, stop), true, false);
+
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+            timer.Tick += (s, e) =>
+            {
+                var live = test.Live;
+                bar.Part = live.Part;
+                var left = Math.Max(0, (1 - live.Part) * test.Seconds);
+                status.Text = live.Stop ? "Stopping..." : live.Resting ? "Letting it cool down for a few seconds..." : live.Part <= 0 ? "Getting ready..." : left > 90 ? "About " + Math.Round(left / 60) + " minutes left" : left > 45 ? "About a minute left" : "Almost done";
+                var seen = new List<string> { "No mistakes so far" };
+                if (live.Heat > 0) seen.Add(live.Heat + " C now, hottest " + live.Hottest + " C. It stops at " + Settings.GpuLimit + " C");
+                if (live.Fast > 0) seen.Add("Speed: " + (live.Slow == live.Fast ? "" : live.Slow + "% to ") + live.Fast + "% of what's on the box");
+                facts.Text = live.Part <= 0 ? "" : string.Join(". ", seen) + ".";
+            };
+            timer.Start();
+            Later(() =>
+            {
+                note.Save(test.Key);
+                try { test.Start(); } finally { note.Remove(); }
+                return true;
+            }, ok =>
+            {
+                timer.Stop();
+                running = null;
+                // The result stays up until they press something. If they're away, it goes on by itself.
+                var color = Look.Named(HardwareTest.Color(test.Result));
+                var word = HardwareTest.Word(test.Result);
+                var more = number < list.Count;
+                var wait = 20;
+                Button go = null;
+                var auto = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                Action leave = () => { auto.Stop(); next(); };
+                go = Look.Press(more ? "Next test" : "See my results", leave, true);
+                var end = more ? Look.Press("Skip the rest", () => { auto.Stop(); list.Clear(); next(); }) : null;
+                Show(more ? "One done" : "All done", "", "", Look.Stack(Look.Heading(test.Name, 30), Look.Heading(char.ToUpper(word[0]) + word.Substring(1).ToLower(), 24, 14, color), Look.Say(test.Meaning(), null, 15.5, 6)), Look.Row(0, go, end), true, false);
+                auto.Tick += (s, e) => { if (--wait <= 0) leave(); else go.Content = (more ? "Next test" : "See my results") + " (" + wait + ")"; };
+                auto.Start();
+            });
+        }
+    }
+}

@@ -1,0 +1,9 @@
+bin/
+obj/
+__pycache__/
+/build/
+/Setup/files/
+/Setup/kit.nsh
+/Setup/tools.txt
+/Setup/*.exe
+/Setup/programs/

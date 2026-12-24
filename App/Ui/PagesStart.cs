@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace AnimaTools
+{
+    /// <summary>The first page, the questions before a check or a test, and playing the game.</summary>
+    partial class MainWindow
+    {
+        void Home()
+        {
+            var steps = new StackPanel();
+            // ---- 1 ----
+            var done = found != null;
+            var deeper = Line3(Look.Tick("Look deeper", deep, on => deep = on), "Errors, crash files, drive wear", "asks for admin");
+            steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", done ? "done" : "about 5 minutes",
+                done ? "Your results are ready. Changed something since then? Check again and compare." : "Reads your parts, settings and crash history. You see it all before anything is saved or sent.",
+                deeper, done ? Look.Row(13, Look.Press("See my results", () => Results(0), true), Look.Press("Check again", AskCheck)) : Look.Row(13, Look.Press("Check my PC", AskCheck, true))));
+            steps.Children.Add(Look.Divider(9, 14));
+            // ---- 2 ----
+            var time = Look.Say("", Look.Dust, 13.5);
+            Button start = null;
+            Action count = () =>
+            {
+                var picked = tests.Where(t => t.Picked).ToList();
+                time.Text = picked.Count == 0 ? "" : "about " + Math.Round(picked.Sum(t => t.Seconds) / 60.0) + " minutes for " + (picked.Count == 1 ? "this one" : picked.Count == 2 ? "these two" : "all three");
+                if (start != null) start.IsEnabled = picked.Count > 0;
+            };
+            var list = Look.Stack(tests.Select(t => Line3(Look.Tick(t.Short, t.Picked, on => { t.Picked = on; count(); }), t.Hint, t.Minutes)).ToArray());
+            start = Look.Press("Start these tests", AskTests);
+            count();
+            steps.Children.Add(Step("2", tests.Any(t => t.Result != Outcome.Skipped) ? Look.Moss : Look.Dust, "Find weak parts", time, "Makes your PC work hard on purpose. Save your work first, because a PC with a bad part can freeze.", list, Look.Row(13, start)));
+            steps.Children.Add(Look.Divider(9, 14));
+            // ---- 3 ----
+            var game = Game();
+            var play = Look.Press("Play", Play);
+            play.IsEnabled = game != null;
+            steps.Children.Add(Step("3", Look.Dust, "Play the test build", game == null ? "not installed yet" : "",
+                game == null ? "The game isn't on this PC yet. The dev will send it when it's ready." : "Play like you normally would. Found something weird? Tell the dev.", null, Look.Row(13, play, Look.Press("Report a problem", () => Problem("")))));
+            Show(null, "Thanks for testing. Three things to do, starting at the top. Don't mind the skeleton.",
+                "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".", steps);
+        }
+
+        static UIElement Step(string number, Brush color, string title, object side, string words, UIElement extra, UIElement buttons)
+        {
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(50) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.Children.Add(Look.Heading(number, 38, -8, color));
+            var body = Look.Stack(Look.Ends(Look.Heading(title), side as UIElement ?? Look.Say((string)side, Look.Dust, 13.5)), Look.Say(words, null, 15, 4), extra, buttons);
+            Grid.SetColumn(body, 1);
+            grid.Children.Add(body);
+            return grid;
+        }
+
+        static UIElement Line3(UIElement first, string middle, string last)
+        {
+            var grid = new Grid { Margin = new Thickness(0, 7, 0, 0) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(172) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(first);
+            var i = 1;
+            foreach (var text in new[] { middle, last }) { var t = Look.Say(text, Look.Dust, 13.5); t.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(t, i++); grid.Children.Add(t); }
+            return grid;
+        }
+
+        // ---- BEFORE THE PC CHECK ----
+        const string DontAgree = "Don't agree to anything you don't want to or don't understand.";
+        static readonly string Reader = "Only **Vardombra Games and Claude Code** read it. That's an AI that just reads the files quickly, and the dev will tell you if that changes.";
+
+        void AskCheck()
+        {
+            var read = "Your **PC parts** and controller, the **settings that affect games**, how **busy** your PC is, its **crashes** from the last 30 days, and your **open programs** by name and usage only. We're not after your nudes, just missing performance.";
+            var middle = Look.Stack(
+                Fact("What does it read?", read, null, 0),
+                Look.Say("It also checks if your **virus protection** is on. Only you see that one.", null, 14.5, 5),
+                deep ? Fact("What does \"Look deeper\" add?", "Windows' own list of **errors**, plus **drive wear, crash files, start-up time** and whether **Windows' own files** are damaged. Windows keeps that last part for admins, so right after you say yes **it asks for permission**, for one small program that only reads and then closes. It says \"Unknown publisher\", which is normal for a small dev. **Pick No there and the rest still works.**", Look.Ember) : null,
+                Fact("What does it leave alone?", "Your **files, photos, passwords and browsing**. It never opens any of them. Your **PC name, username and serial numbers** don't go in the report either."),
+                Fact("Who sees it?", "**You do, first.** Nothing is saved or sent without your yes. " + Reader));
+            Show("Check your PC", "It's nosy, not destructive. It **only reads**, and then shows you everything it found.", "**" + DontAgree + "** \"No thanks\" is a fine answer, and nothing is read.", middle,
+                Look.Stack(Agree("This app can **read the things above**, one time, right now.", "You run it **by choice and at your own risk**. Problems are unlikely, because it only reads.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),
+                Look.Row(0, Look.Press("Yes, look at my PC", () => Scan(null), true), Look.Press("No thanks", Home))));
+        }
+
+        // ---- BEFORE THE TESTS ----
+        void AskTests()
+        {
+            var picked = tests.Where(t => t.Picked).ToList();
+            var middle = new StackPanel();
+            if (note.CutKey != null)
+                middle.Children.Add(Look.Stack(Look.Heading("It got cut off last time", 20, 0, Look.Ember), Look.Say("The " + Lower(note.CutKey) + " test was running at **" + note.CutWhen + "** and never finished. If your PC froze or restarted by itself, **skip that one and tell the dev**. That's already an answer.", null, 14.5, 3), Look.Divider(14, 14)));
+            foreach (var test in picked)
+                middle.Children.Add(Look.Stack(Look.Ends(Look.Heading(test.Name, 20, test == picked[0] ? 0 : 16), Look.Say(test.Minutes, Look.Dust, 13.5)), Look.Say(test.Does + " " + test.Feel, null, 14.5, 3), Look.Say("Skip it if " + test.SkipIf, Look.Gold, 14.5, 2)));
+            if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes about 20 seconds, and shows you everything."));
+            Show("Find weak parts", "This one doesn't just look. It makes your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,
+                Look.Stack(Agree("These tests **push your PC hard**. It could get hot, freeze or restart, and you could **lose work you didn't save**.", "You run them **by choice and at your own risk**.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),
+                Look.Row(0, Look.Press("Yes, start " + (picked.Count == 1 ? "this test" : "these tests"), () => { if (found == null) Scan(picked); else RunTests(picked); }, true), Look.Press("No thanks", Home))));
+        }
+
+        static string Lower(string key) { return key == "gpu" ? "graphics card" : key == "ram" ? "memory" : "processor"; }
+
+        // ---- THE GAME ----
+        /// <summary>The setup puts the game next to the Tools folder: Name.exe, with its files in Name\Content\Paks.</summary>
+        static string Game()
+        {
+            try
+            {
+                var folder = Path.Combine(Path.GetDirectoryName(Look.Folder), "Game");
+                return Directory.GetFiles(folder, "*.exe").FirstOrDefault(f => Directory.Exists(Path.Combine(folder, Path.GetFileNameWithoutExtension(f), "Content", "Paks")));
+            }
+            catch { return null; }
+        }
+
+        void Play()
+        {
+            var game = Game();
+            try { if (game != null) { Process.Start(new ProcessStartInfo { FileName = game, WorkingDirectory = Path.GetDirectoryName(game), UseShellExecute = true }); Music.On = false; Home(); } }
+            catch { Notice("The game didn't start", "Windows couldn't open it. Try installing it again, or tell the dev: " + Settings.Email); }
+        }
+
+        void Notice(string title, string words) { Show(title, "", "", Look.Say(words, null, 16)); }
+    }
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Shared/Common.props" />
+  <PropertyGroup>
+    <AssemblyName>ProjectAnimaDeepCheck</AssemblyName>
+    <AssemblyTitle>Project Anima deeper check</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- No settings file next to it. Everything it does is in the .exe itself. -->
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="../Shared/*.cs" /><Reference Include="System.Management" /></ItemGroup>
+</Project>

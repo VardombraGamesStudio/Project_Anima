@@ -1,0 +1,873 @@
+; Vardombra Games - Project Anima setup. Made with NSIS (open source, zlib license).
+; It copies files, makes shortcuts and lists itself with Windows' installed apps. It never goes online and never starts
+; the tools or the game by itself. It only asks for admin if the person picks "Everyone on this PC".
+; The game is not packed in here. Put Unreal's packaged "Windows" folder next to the finished .exe and it installs that too.
+; The address of the dev's private report folder isn't in here either. It comes in drop-box.txt, next to the .exe.
+Unicode true
+ManifestDPIAware true
+ManifestSupportedOS Win10
+CRCCheck force
+SetCompressor /SOLID lzma
+RequestExecutionLevel user
+AllowRootDirInstall true   ; E:\ is fine to pick, it makes its own folder there
+!include MUI2.nsh
+!include LogicLib.nsh
+!include FileFunc.nsh
+!include WinVer.nsh
+!include x64.nsh
+!include nsDialogs.nsh
+!include Sections.nsh
+
+; ---- SETTINGS ----
+!define NAME "Project Anima"
+!define MAKER "Vardombra Games"
+!define VERSION "1"
+!define EMAIL "vardombragames@proton.me"
+!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VardombraGames.ProjectAnima"
+
+Name "${NAME}"
+OutFile "${OUT}"
+BrandingText "${MAKER} - version ${VERSION}, made ${MADE}"
+ShowInstDetails show
+ShowUninstDetails show
+VIProductVersion "1.0.0.0"
+VIAddVersionKey "ProductName" "${NAME}"
+VIAddVersionKey "CompanyName" "${MAKER}"
+VIAddVersionKey "LegalCopyright" "(c) 2026 ${MAKER}"
+VIAddVersionKey "FileDescription" "${NAME} setup"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+
+Var Everyone    ; 1 = everyone on this PC (admin), 0 = just this person
+Var Restarted   ; 1 = this is the second start, after Windows asked for admin
+Var Update      ; 1 = it's already installed, so this updates it
+Var GameFrom    ; the packaged game next to this file, or empty
+Var GameName    ; Unreal's name for it, like MyGame when the file is MyGame.exe
+Var GameSize    ; in KB
+Var List        ; the open list of game files
+Var Bad         ; the first game file that didn't copy right
+Var EndTitle    ; what the last page says
+Var EndText
+Var Open        ; the first program that's still open
+Var Spot        ; scratch, for the parts that ${Locate} calls: it needs $0 to $9 for itself
+Var Spot2
+Var Spot3
+Var PickMe
+Var PickAll
+Var Quiet       ; 1 = the music is muted
+Var QuietBox
+
+; ---- PAGES ----
+!define MUI_ICON "art/anima.ico"
+!define MUI_UNICON "art/anima.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "art/side.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "art/head.bmp"
+!define MUI_ABORTWARNING
+!define MUI_ABORTWARNING_TEXT "Stop installing ${NAME}?"
+!define MUI_FINISHPAGE_NOAUTOCLOSE
+!define MUI_UNFINISHPAGE_NOAUTOCLOSE
+
+!define MUI_CUSTOMFUNCTION_GUIINIT StartMusic
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfRestarted
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW MuteOnWelcome
+!define MUI_WELCOMEPAGE_TITLE "Thanks for helping test ${NAME}!"
+!define MUI_WELCOMEPAGE_TEXT "This puts the tester tools on your PC, and the game too if it came with this download.$\r$\n$\r$\nNothing starts by itself. The tools only read or test your PC after you open them and say yes.$\r$\n$\r$\nChange your mind later? Uninstall it like any other app.$\r$\n$\r$\nQuestions? ${EMAIL}"
+!insertmacro MUI_PAGE_WELCOME
+
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfRestarted
+!define MUI_PAGE_HEADER_TEXT "The short version"
+!define MUI_PAGE_HEADER_SUBTEXT "What it does, what it doesn't, and what you agree to."
+!define MUI_LICENSEPAGE_TEXT_TOP "It's one page. Please read it."
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "Don't agree to anything you don't want to or don't understand. Pick Cancel and nothing happens."
+!insertmacro MUI_PAGE_LICENSE "agree.txt"
+
+Page custom WhoPage WhoLeave
+
+!define MUI_PAGE_HEADER_TEXT "What do you want?"
+!define MUI_PAGE_HEADER_SUBTEXT "Untick anything you don't."
+!define MUI_COMPONENTSPAGE_TEXT_TOP "Point at a line to see what it is."
+!define MUI_COMPONENTSPAGE_SMALLDESC
+!insertmacro MUI_PAGE_COMPONENTS
+
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfUpdate
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckFolder
+!define MUI_PAGE_HEADER_TEXT "Where should it go?"
+!define MUI_PAGE_HEADER_SUBTEXT "Not sure? Leave it as it is."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "It makes its own ${NAME} folder in the place you pick. Pick another drive if this one is getting full."
+!insertmacro MUI_PAGE_DIRECTORY
+
+!insertmacro MUI_PAGE_INSTFILES
+
+!define MUI_FINISHPAGE_TITLE "$EndTitle"
+!define MUI_FINISHPAGE_TEXT "$EndText"
+!define MUI_FINISHPAGE_TEXT_LARGE
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_TEXT "Show me the shortcuts"
+!define MUI_FINISHPAGE_RUN_FUNCTION ShowShortcuts
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW MuteOnFinish
+!insertmacro MUI_PAGE_FINISH
+
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "This takes off everything this setup put on your PC. Your game saves, and the reports on your desktop, stay."
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+; ---- SHARED BY INSTALL AND UNINSTALL ----
+!macro Shared UN
+  ; Deletes only the files named in a list this setup wrote, then any folders that are empty after that.
+  ; Anything else in there, like game saves, is left alone. Push the folder's name, then the list's name.
+  Function ${UN}RemoveListed
+    Exch $1          ; list
+    Exch
+    Exch $0          ; folder
+    Push $2
+    Push $3
+    Push $4
+    Push $5
+    StrCpy $5 0
+    ClearErrors
+    FileOpen $2 "$INSTDIR\Setup\$1" r
+    ${IfNot} ${Errors}
+      ${Do}
+        ClearErrors
+        FileReadUTF16LE $2 $3
+        ${If} ${Errors}
+          ${Break}
+        ${EndIf}
+        ${Do}
+          StrCpy $4 $3 1 -1
+          ${If} $4 == "$\r"
+          ${OrIf} $4 == "$\n"
+            StrCpy $3 $3 -1
+          ${Else}
+            ${Break}
+          ${EndIf}
+        ${Loop}
+        ; Every line has to stay inside the folder.
+        StrCpy $4 $3 1
+        ${If} $3 == ""
+        ${OrIf} $4 == "\"
+        ${OrIf} $3 ${Contains} ":"
+        ${OrIf} $3 ${Contains} ".."
+        ${OrIf} $3 ${Contains} "*"
+        ${OrIf} $3 ${Contains} "?"
+        ${OrIf} $3 ${Contains} "/"
+          ${Continue}
+        ${EndIf}
+        StrCpy $4 $3 1 -1
+        ${If} $4 == "\"
+          Push $3
+          IntOp $5 $5 + 1
+        ${Else}
+          SetFileAttributes "$INSTDIR\$0\$3" NORMAL
+          Delete "$INSTDIR\$0\$3"
+        ${EndIf}
+      ${Loop}
+      FileClose $2
+      ${DoWhile} $5 > 0
+        Pop $3
+        IntOp $5 $5 - 1
+        RMDir "$INSTDIR\$0\$3"
+      ${Loop}
+      RMDir "$INSTDIR\$0"
+      Delete "$INSTDIR\Setup\$1"
+    ${EndIf}
+    ClearErrors
+    Pop $5
+    Pop $4
+    Pop $3
+    Pop $2
+    Pop $0
+    Pop $1
+  FunctionEnd
+
+  ; Is any program in the folder still open? It never closes one, it asks the person to.
+  Function ${UN}IsOpen
+    SetFileAttributes "$R9" NORMAL
+    ClearErrors
+    FileOpen $Spot "$R9" a
+    ${If} ${Errors}
+      StrCpy $Open "$R7"
+      Push "StopLocate"
+    ${Else}
+      FileClose $Spot
+      Push ""
+    ${EndIf}
+  FunctionEnd
+  Function ${UN}WaitUntilClosed
+    ${Do}
+      StrCpy $Open ""
+      ${If} ${FileExists} "$INSTDIR\Game\*.*"
+        ${Locate} "$INSTDIR\Game" "/L=F /M=*.exe" "${UN}IsOpen"
+      ${EndIf}
+      ${If} $Open == ""
+      ${AndIf} ${FileExists} "$INSTDIR\Tools\*.*"
+        ${Locate} "$INSTDIR\Tools" "/L=F /M=*.exe" "${UN}IsOpen"
+      ${EndIf}
+      ${If} $Open == ""
+      ${AndIf} ${FileExists} "$INSTDIR\Hardware Check\tools\*.*"
+        ${Locate} "$INSTDIR\Hardware Check\tools" "/L=F /M=*.exe" "${UN}IsOpen"
+      ${EndIf}
+      ${If} $Open == ""
+        ${Break}
+      ${EndIf}
+      ${If} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$Open is still open.$\r$\n$\r$\nClose it, then pick Retry." /SD IDCANCEL IDCANCEL`
+        SetErrorLevel 2
+        Abort "Stopped, because $Open is still open. Nothing was changed."
+      ${EndIf}
+    ${Loop}
+  FunctionEnd
+  ; The first setup had two separate checks. The tester tools replaced them.
+  Function ${UN}RemoveOldChecks
+    Push "PC Check"
+    Push "pc-check.txt"
+    Call ${UN}RemoveListed
+    ; The hardware check leaves these two behind if the PC restarted during a test.
+    Delete "$INSTDIR\Hardware Check\test-notes\running.txt"
+    Delete "$INSTDIR\Hardware Check\test-notes\memtest_vulkan.log"
+    RMDir "$INSTDIR\Hardware Check\test-notes"
+    Push "Hardware Check"
+    Push "hardware-check.txt"
+    Call ${UN}RemoveListed
+    Delete "$SMPROGRAMS\${NAME}\PC Check.lnk"
+    Delete "$SMPROGRAMS\${NAME}\Hardware Check.lnk"
+    Delete "$DESKTOP\${NAME} PC Check.lnk"
+    Delete "$DESKTOP\${NAME} Hardware Check.lnk"
+    ClearErrors
+  FunctionEnd
+!macroend
+!insertmacro Shared ""
+!insertmacro Shared "un."
+
+; ---- WHAT GETS INSTALLED ----
+Section "-start"
+  SetDetailsPrint both
+  Call OwnFolder   ; again, because Windows gives the typed text back after the folder page
+  Call WaitUntilClosed
+  SetOutPath "$INSTDIR\Setup"
+  Call RemoveOldChecks
+SectionEnd
+
+Section "The game" SecGame
+  ${If} $GameFrom == ""
+    Goto done
+  ${EndIf}
+  DetailPrint "Copying the game. A big one can take a few minutes."
+  ; Takes off the old build first, so no old pieces mix with the new one. Saves aren't on the list, so they stay.
+  Push "Game"
+  Push "game.txt"
+  Call RemoveListed
+  ; The list is written before the copying, so a half copied game can be taken off too.
+  ClearErrors
+  FileOpen $List "$INSTDIR\Setup\game.txt" w
+  FileWriteUTF16LE /BOM $List ""
+  ${Locate} "$GameFrom" "/L=FD" "ListFile"
+  FileClose $List
+  CreateDirectory "$INSTDIR\Game"
+  ; Unreal's own folder is copied piece by piece, to leave out Saved: that's the dev's own saves and logs.
+  StrCpy $R0 "$GameFrom"
+  StrCpy $R1 "$INSTDIR\Game"
+  StrCpy $R2 "$GameName"
+  Call CopyInside
+  CreateDirectory "$INSTDIR\Game\$GameName"
+  StrCpy $R0 "$GameFrom\$GameName"
+  StrCpy $R1 "$INSTDIR\Game\$GameName"
+  StrCpy $R2 "Saved"
+  Call CopyInside
+  DetailPrint "Checking that every file arrived."
+  StrCpy $Bad ""
+  ${Locate} "$GameFrom" "/L=F" "CheckFile"
+  ${If} $Bad != ""
+    DetailPrint "This one didn't arrive right: $Bad"
+    Push "Game"
+    Push "game.txt"
+    Call RemoveListed
+SetErrorLevel 3
+    StrCpy $EndTitle "Almost. The game isn't on yet."
+    StrCpy $EndText "The game didn't copy right, so it was taken off again. The rest is in your Start menu, under ${NAME}.$\r$\n$\r$\nUsually the drive is full. Make some room and start the setup again. Still stuck? Tell the dev: ${EMAIL}"
+    MessageBox MB_ICONEXCLAMATION "The game didn't copy right, so it was taken off again. The rest still gets installed.$\r$\n$\r$\nUsually the drive is full. Make some room and start the setup again." /SD IDOK
+  ${EndIf}
+  done:
+SectionEnd
+
+!include kit.nsh
+
+Section /o "Desktop shortcuts" SecDesk
+  Push 1
+  Call MakeShortcuts
+SectionEnd
+
+; Only offered with admin, and only if Unreal put it in the build.
+Section /o "Windows parts the game needs" SecParts
+  ${If} $Everyone = 1
+  ${AndIf} ${FileExists} "$INSTDIR\Game\Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe"
+    DetailPrint "Installing the Windows parts the game needs."
+    ExecWait '"$INSTDIR\Game\Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe" /passive /norestart' $0
+    DetailPrint "Finished with code $0."
+  ${EndIf}
+SectionEnd
+
+Section "-finish"
+  Push 0
+  Call MakeShortcuts
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateShortcut "$SMPROGRAMS\${NAME}\Uninstall ${NAME}.lnk" "$INSTDIR\Uninstall.exe"
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  !macro Entry ROOT
+    WriteRegStr ${ROOT} "${KEY}" "DisplayName" "${NAME}"
+    WriteRegStr ${ROOT} "${KEY}" "Publisher" "${MAKER}"
+    WriteRegStr ${ROOT} "${KEY}" "DisplayVersion" "${VERSION}"
+    WriteRegStr ${ROOT} "${KEY}" "DisplayIcon" "$INSTDIR\Uninstall.exe"
+    WriteRegStr ${ROOT} "${KEY}" "InstallLocation" "$INSTDIR"
+    WriteRegStr ${ROOT} "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+    WriteRegStr ${ROOT} "${KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
+    WriteRegDWORD ${ROOT} "${KEY}" "EstimatedSize" $0
+    WriteRegDWORD ${ROOT} "${KEY}" "NoModify" 1
+    WriteRegDWORD ${ROOT} "${KEY}" "NoRepair" 1
+  !macroend
+  ${If} $Everyone = 1
+    !insertmacro Entry HKLM
+  ${Else}
+    !insertmacro Entry HKCU
+  ${EndIf}
+SectionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecGame} "The test build of the game. Greyed out means it didn't come with this download."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecTools} "One app: checks your PC, finds weak parts and sends your report. It asks before every step."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesk} "Puts an icon on your desktop for each thing you picked."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecParts} "Microsoft files that Unreal games use. Not needed if other Unreal games run fine."
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+; ---- START ----
+Function .onInit
+  SetRegView 64
+  ${IfNot} ${AtLeastWin10}
+  ${OrIfNot} ${RunningX64}
+    MessageBox MB_ICONSTOP "${NAME} needs 64-bit Windows 10 or newer." /SD IDOK
+    Quit
+  ${EndIf}
+  ; Opened from inside a zip, only this one file gets taken out, and the game next to it would be missed.
+  ${If} "$EXEDIR" ${Contains} "\Temp\"
+    ${If} "$EXEDIR" ${Contains} ".zip"
+    ${OrIf} "$EXEDIR" ${Contains} "\Temp\7z"
+    ${OrIf} "$EXEDIR" ${Contains} "\Temp\Rar$$"
+      MessageBox MB_ICONEXCLAMATION "Unzip it first!$\r$\n$\r$\n1. Right-click the zip and pick Extract All.$\r$\n2. Open the new folder and start the setup from there." /SD IDOK
+      Quit
+    ${EndIf}
+  ${EndIf}
+  StrCpy $Everyone 0
+  StrCpy $Restarted 0
+  StrCpy $Quiet 0
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} "$R0" "/QUIET" $R1
+  ${IfNot} ${Errors}
+    StrCpy $Quiet 1
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} "$R0" "/EVERYONE" $R1
+  ${IfNot} ${Errors}
+    Call IsAdmin
+    Pop $0
+    ${If} $0 = 0
+      MessageBox MB_ICONSTOP "Windows didn't give this admin, so it can't install for everyone.$\r$\n$\r$\nStart the setup again and pick Just me." /SD IDOK
+      Quit
+    ${EndIf}
+    StrCpy $Everyone 1
+    StrCpy $Restarted 1
+  ${EndIf}
+  StrCpy $EndTitle "All set!"
+  StrCpy $EndText "Everything is in your Start menu, under ${NAME}.$\r$\n$\r$\nNew here? Open the Tester Tools and start with step 1. It only reads, and it takes about 5 minutes.$\r$\n$\r$\nThank you for helping!"
+  Call FindGame
+  Call SetPlace
+FunctionEnd
+
+Function IsAdmin
+  UserInfo::GetAccountType
+  Pop $0
+  ${If} $0 == "Admin"
+    Push 1
+  ${Else}
+    Push 0
+  ${EndIf}
+FunctionEnd
+
+; Sets the folder for "Just me" or "Everyone", and reuses the folder of an earlier install.
+Function SetPlace
+  ${If} $Everyone = 1
+    SetShellVarContext all
+    ReadRegStr $0 HKLM "${KEY}" "InstallLocation"
+    StrCpy $1 "$PROGRAMFILES64\${NAME}"
+  ${Else}
+    SetShellVarContext current
+    ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
+    StrCpy $1 "$LOCALAPPDATA\Programs\${NAME}"
+  ${EndIf}
+  StrCpy $Update 0
+  ${If} $0 != ""
+  ${AndIf} ${FileExists} "$0\Uninstall.exe"
+    StrCpy $Update 1
+    StrCpy $INSTDIR $0
+  ${ElseIf} $INSTDIR == ""
+    StrCpy $INSTDIR $1
+  ${EndIf}
+  ; The game line: greyed out if there's no game next to this file.
+  ${If} $GameFrom == ""
+    SectionSetText ${SecGame} "The game (not in this download)"
+    SectionSetFlags ${SecGame} ${SF_RO}
+    SectionSetSize ${SecGame} 0
+  ${Else}
+    SectionSetText ${SecGame} "The game"
+    SectionSetFlags ${SecGame} ${SF_SELECTED}
+    SectionSetSize ${SecGame} $GameSize
+  ${EndIf}
+  ${If} $Everyone = 1
+  ${AndIf} $GameFrom != ""
+  ${AndIf} ${FileExists} "$GameFrom\Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe"
+    SectionSetText ${SecParts} "Windows parts the game needs"
+    SectionSetFlags ${SecParts} ${SF_SELECTED}
+  ${Else}
+    SectionSetText ${SecParts} ""
+    SectionSetFlags ${SecParts} 0
+  ${EndIf}
+FunctionEnd
+
+; Looks for Unreal's packaged folder next to this file: Name.exe, with its files in Name\Content\Paks.
+Function FindGame
+  StrCpy $GameFrom ""
+  StrCpy $GameSize 0
+  StrCpy $R0 "$EXEDIR\Windows"
+  Call TryGame
+  ${If} $GameFrom == ""
+    StrCpy $R0 "$EXEDIR\Game"
+    Call TryGame
+  ${EndIf}
+  ${If} $GameFrom != ""
+    ${GetSize} "$GameFrom" "/S=0K" $GameSize $0 $1
+  ${EndIf}
+FunctionEnd
+Function TryGame
+  FindFirst $0 $1 "$R0\*.exe"
+  ${DoWhile} $1 != ""
+    StrCpy $2 $1 -4
+    ${If} ${FileExists} "$R0\$2\Content\Paks\*.*"
+      StrCpy $GameFrom $R0
+      StrCpy $GameName $2
+      ${Break}
+    ${EndIf}
+    FindNext $0 $1
+  ${Loop}
+  FindClose $0
+FunctionEnd
+
+; ---- THE DEV'S OWN LITTLE FILES ----
+; drop-box.txt says where reports go. Without it, the tools save the report instead of sending it.
+; friends.txt has a line for some nicknames. Both only come with the dev's private download, never with the public one.
+Function CopyLittleFiles
+  !macro Little FILE
+    ${If} ${FileExists} "$EXEDIR\${FILE}"
+      SetFileAttributes "$INSTDIR\${FILE}" NORMAL
+      CopyFiles /SILENT "$EXEDIR\${FILE}" "$INSTDIR\${FILE}"
+    ${EndIf}
+  !macroend
+  !insertmacro Little "drop-box.txt"
+  !insertmacro Little "friends.txt"
+  ClearErrors
+FunctionEnd
+
+; ---- MUSIC ----
+; Plays music.wav if there is one next to this file: quiet, in the background, and never in a silent install.
+; Windows plays the file by itself, over and over.
+Function StartMusic
+  ${If} $Quiet == 0
+    Call PlayMusic
+  ${EndIf}
+FunctionEnd
+Function PlayMusic
+  ; A file, looping, in the background, and no beep if it fails.
+  ${If} ${FileExists} "$EXEDIR\music.wav"
+    System::Call 'winmm::PlaySoundW(w "$EXEDIR\music.wav", p 0, i 0x2000B)'
+  ${EndIf}
+FunctionEnd
+Function StopMusic
+  System::Call 'winmm::PlaySoundW(p 0, p 0, i 0)'
+FunctionEnd
+Function .onGUIEnd
+  Call StopMusic
+FunctionEnd
+
+; The mute box is on the first page, the "Who is it for?" page and the last page, and it remembers.
+Function MuteBox
+  ${IfNot} ${FileExists} "$EXEDIR\music.wav"
+    ShowWindow $QuietBox ${SW_HIDE}
+  ${EndIf}
+  ${If} $Quiet == 1
+    ${NSD_Check} $QuietBox
+  ${EndIf}
+  ${NSD_OnClick} $QuietBox MuteClick
+FunctionEnd
+Function MuteClick
+  Pop $0
+  ${NSD_GetState} $0 $1
+  ${If} $1 = ${BST_CHECKED}
+    StrCpy $Quiet 1
+    Call StopMusic
+  ${Else}
+    StrCpy $Quiet 0
+    Call PlayMusic
+  ${EndIf}
+FunctionEnd
+Function MuteOnWelcome
+  ${NSD_CreateCheckbox} 120u 176u 100u 12u "Mute the music"
+  Pop $QuietBox
+  SetCtlColors $QuietBox "" "${MUI_BGCOLOR}"
+  Call MuteBox
+FunctionEnd
+Function MuteOnFinish
+  ${NSD_CreateCheckbox} 120u 176u 100u 12u "Mute the music"
+  Pop $QuietBox
+  SetCtlColors $QuietBox "" "${MUI_BGCOLOR}"
+  Call MuteBox
+FunctionEnd
+
+; ---- PAGE: JUST ME, OR EVERYONE ----
+Function SkipIfRestarted
+  ${If} $Restarted = 1
+    Abort
+  ${EndIf}
+FunctionEnd
+Function SkipIfUpdate
+  ${If} $Update = 1
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function WhoPage
+  Call SkipIfRestarted
+  !insertmacro MUI_HEADER_TEXT "Who is it for?" "Both work the same once it's installed."
+  nsDialogs::Create 1018
+  Pop $0
+  CreateFont $1 "$(^Font)" "$(^FontSize)" "700"
+  ${NSD_CreateRadioButton} 0 4u 100% 12u "Just me (no admin, easiest)"
+  Pop $PickMe
+  SendMessage $PickMe ${WM_SETFONT} $1 1
+  ${NSD_CreateLabel} 12u 18u -12u 26u "Only shows up for you. Windows won't ask for a password or permission. Not sure? Pick this one."
+  Pop $0
+  ${NSD_CreateRadioButton} 0 52u 100% 12u "Everyone on this PC (needs admin)"
+  Pop $PickAll
+  SendMessage $PickAll ${WM_SETFONT} $1 1
+  ${NSD_CreateLabel} 12u 66u -12u 34u "Goes in Program Files, for every account on this PC. Windows will ask for permission and say 'Unknown publisher'. That's normal for a small dev."
+  Pop $0
+  ${NSD_CreateLabel} 0 106u 100% 24u "Whichever you pick, the tester tools run without admin. Only their Look deeper tick box asks for it, and that one is off until you tick it."
+  Pop $0
+  ReadRegStr $0 HKLM "${KEY}" "InstallLocation"
+  ${If} $0 != ""
+    ${NSD_Check} $PickAll
+  ${Else}
+    ${NSD_Check} $PickMe
+  ${EndIf}
+  ${NSD_OnClick} $PickMe WhoShield
+  ${NSD_OnClick} $PickAll WhoShield
+  Push $PickMe
+  Call WhoShield
+  ${NSD_CreateCheckbox} 0 128u 100% 10u "Mute the music"
+  Pop $QuietBox
+  Call MuteBox
+  nsDialogs::Show
+FunctionEnd
+
+; Shows Windows' little shield on the Next button when it's going to ask for admin.
+Function WhoShield
+  Pop $0
+  ${NSD_GetState} $PickAll $0
+  GetDlgItem $1 $HWNDPARENT 1
+  ${If} $0 = ${BST_CHECKED}
+    SendMessage $1 0x160C 0 1
+  ${Else}
+    SendMessage $1 0x160C 0 0
+  ${EndIf}
+FunctionEnd
+
+Function WhoLeave
+  GetDlgItem $1 $HWNDPARENT 1
+  SendMessage $1 0x160C 0 0
+  ${NSD_GetState} $PickAll $0
+  ${If} $0 = ${BST_CHECKED}
+    ReadRegStr $1 HKCU "${KEY}" "InstallLocation"
+    ${If} $1 != ""
+    ${AndIf} ${FileExists} "$1\Uninstall.exe"
+      MessageBox MB_ICONINFORMATION "It's already installed for just you.$\r$\n$\r$\nPick Just me to update that one. To switch, uninstall it first."
+      Abort
+    ${EndIf}
+    Call IsAdmin
+    Pop $0
+    ${If} $0 = 0
+      ; Starts this same file again with admin. The new window carries on from here.
+      ClearErrors
+      ${If} $Quiet == 1
+        ExecShell "runas" "$EXEPATH" "/EVERYONE /QUIET"
+      ${Else}
+        ExecShell "runas" "$EXEPATH" "/EVERYONE"
+      ${EndIf}
+      ${If} ${Errors}
+        MessageBox MB_ICONINFORMATION "Windows didn't get a yes for admin, so nothing happened.$\r$\n$\r$\nTry again, or pick Just me."
+        Abort
+      ${EndIf}
+      Quit
+    ${EndIf}
+    StrCpy $Everyone 1
+  ${Else}
+    ReadRegStr $1 HKLM "${KEY}" "InstallLocation"
+    ${If} $1 != ""
+    ${AndIf} ${FileExists} "$1\Uninstall.exe"
+      MessageBox MB_ICONINFORMATION "It's already installed for everyone on this PC.$\r$\n$\r$\nPick Everyone to update that one. To switch, uninstall it first."
+      Abort
+    ${EndIf}
+    StrCpy $Everyone 0
+  ${EndIf}
+  StrCpy $INSTDIR ""
+  Call SetPlace
+FunctionEnd
+
+; ---- PAGE: THE FOLDER ----
+; Always its own folder, so its files never mix with someone's own.
+Function OwnFolder
+  StrCpy $0 $INSTDIR 1 -1
+  ${If} $0 == "\"
+    StrCpy $INSTDIR $INSTDIR -1
+  ${EndIf}
+  ${GetFileName} "$INSTDIR" $0
+  ${If} $0 != "${NAME}"
+    StrCpy $INSTDIR "$INSTDIR\${NAME}"
+  ${EndIf}
+FunctionEnd
+Function CheckFolder
+  Call OwnFolder
+  ${IfNot} ${FileExists} "$INSTDIR\Uninstall.exe"
+    ${If} ${FileExists} "$INSTDIR\Game\*.*"
+    ${OrIf} ${FileExists} "$INSTDIR\Tools\*.*"
+    ${OrIf} ${FileExists} "$INSTDIR\PC Check\*.*"
+    ${OrIf} ${FileExists} "$INSTDIR\Hardware Check\*.*"
+    ${OrIf} ${FileExists} "$INSTDIR\Setup\*.*"
+      MessageBox MB_ICONEXCLAMATION "There are already files in$\r$\n$INSTDIR$\r$\n$\r$\nPick another folder, so nothing of yours gets mixed up."
+      Abort
+    ${EndIf}
+  ${EndIf}
+  ; Can it write there?
+  StrCpy $1 0
+  ${IfNot} ${FileExists} "$INSTDIR\*.*"
+    StrCpy $1 1
+  ${EndIf}
+  ClearErrors
+  CreateDirectory "$INSTDIR"
+  FileOpen $0 "$INSTDIR\write-test.tmp" w
+  ${If} ${Errors}
+    ${If} $1 = 1
+      RMDir "$INSTDIR"
+    ${EndIf}
+    ${If} $Everyone = 1
+      MessageBox MB_ICONEXCLAMATION "Windows won't let it save there. Pick another folder."
+    ${Else}
+      MessageBox MB_ICONEXCLAMATION "Windows won't let it save there without admin.$\r$\n$\r$\nPick another folder, or go back and pick Everyone on this PC."
+    ${EndIf}
+    Abort
+  ${EndIf}
+  FileClose $0
+  Delete "$INSTDIR\write-test.tmp"
+  ${If} $1 = 1
+    RMDir "$INSTDIR"
+  ${EndIf}
+FunctionEnd
+
+; ---- COPYING THE GAME ----
+; $R9 is the file or folder that Locate found. $Spot becomes its place inside the game folder.
+!macro Inside
+  StrLen $Spot2 "$GameFrom\"
+  StrCpy $Spot "$R9" "" $Spot2
+  StrLen $Spot2 "$GameName\Saved"
+  StrCpy $Spot2 "$Spot" $Spot2
+!macroend
+Function ListFile
+  !insertmacro Inside
+  ${If} $Spot2 != "$GameName\Saved"
+    ${If} $R6 == ""
+      FileWriteUTF16LE $List "$Spot\$\r$\n"
+    ${Else}
+      FileWriteUTF16LE $List "$Spot$\r$\n"
+    ${EndIf}
+  ${EndIf}
+  Push ""
+FunctionEnd
+Function CheckFile
+  !insertmacro Inside
+  ${If} $Spot2 == "$GameName\Saved"
+    Push ""
+    Return
+  ${EndIf}
+  Push "$R9"
+  Call BigSize
+  Pop $Spot2
+  Push "$INSTDIR\Game\$Spot"
+  Call BigSize
+  Pop $Spot3
+  ${If} $Spot2 != $Spot3
+    StrCpy $Bad "$Spot"
+    Push "StopLocate"
+  ${Else}
+    Push ""
+  ${EndIf}
+FunctionEnd
+; Size as text. Works for files over 4 GB, which NSIS can't count by itself.
+Function BigSize
+  Exch $4
+  Push $5
+  Push $6
+  System::Call '*(&i36)p.r5'
+  System::Call 'kernel32::GetFileAttributesExW(w r4, i 0, p r5)i.r6'
+  ${If} $6 = 0
+    StrCpy $4 "missing $4"
+  ${Else}
+    System::Call '*$5(&i28,i.r4,i.r6)'
+    StrCpy $4 "$4 $6"
+  ${EndIf}
+  System::Free $5
+  Pop $6
+  Pop $5
+  Exch $4
+FunctionEnd
+; Copies everything in $R0 to $R1, except the one named $R2. Big games show Windows' own copy window.
+Function CopyInside
+  FindFirst $0 $1 "$R0\*.*"
+  ${DoWhile} $1 != ""
+    ${If} $1 != "."
+    ${AndIf} $1 != ".."
+    ${AndIf} $1 != "$R2"
+      ${If} ${Silent}
+        CopyFiles /SILENT "$R0\$1" "$R1"
+      ${Else}
+        CopyFiles "$R0\$1" "$R1"
+      ${EndIf}
+    ${EndIf}
+    FindNext $0 $1
+  ${Loop}
+  FindClose $0
+  ClearErrors
+FunctionEnd
+
+; ---- SHORTCUTS ----
+!macro Shortcut WHERE LINK TARGET FOLDER ICON
+  ${If} ${FileExists} "${TARGET}"
+    SetOutPath "${FOLDER}"
+    CreateShortcut "${WHERE}\${LINK}.lnk" "${TARGET}" "" "${ICON}"
+  ${EndIf}
+!macroend
+; Push 1 for the desktop, 0 for the Start menu.
+Function MakeShortcuts
+  Exch $0
+  Push $1
+  Push $2
+  ; The game's name comes from its folder, so it's still right if this run didn't bring a new build.
+  StrCpy $1 ""
+  FindFirst $2 $1 "$INSTDIR\Game\*.exe"
+  FindClose $2
+  ${If} $0 = 1
+    ${If} $1 != ""
+      !insertmacro Shortcut "$DESKTOP" "${NAME}" "$INSTDIR\Game\$1" "$INSTDIR\Game" "$INSTDIR\Game\$1"
+    ${EndIf}
+    !insertmacro Shortcut "$DESKTOP" "${NAME} Tester Tools" "$INSTDIR\Tools\ProjectAnimaTools.exe" "$INSTDIR\Tools" "$INSTDIR\Setup\anima.ico"
+  ${Else}
+    CreateDirectory "$SMPROGRAMS\${NAME}"
+    ${If} $1 != ""
+      !insertmacro Shortcut "$SMPROGRAMS\${NAME}" "Play ${NAME}" "$INSTDIR\Game\$1" "$INSTDIR\Game" "$INSTDIR\Game\$1"
+    ${EndIf}
+    !insertmacro Shortcut "$SMPROGRAMS\${NAME}" "Tester Tools" "$INSTDIR\Tools\ProjectAnimaTools.exe" "$INSTDIR\Tools" "$INSTDIR\Setup\anima.ico"
+  ${EndIf}
+  SetOutPath "$INSTDIR"
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+; Only opens the folder. The tools are never started from here, because this window may have admin and they shouldn't.
+Function ShowShortcuts
+  ExecShell "open" "$SMPROGRAMS\${NAME}"
+FunctionEnd
+
+; ---- UNINSTALL ----
+Function un.onInit
+  SetRegView 64
+  ReadRegStr $0 HKLM "${KEY}" "InstallLocation"
+  ${If} $0 == $INSTDIR
+    StrCpy $Everyone 1
+    SetShellVarContext all
+    UserInfo::GetAccountType
+    Pop $1
+    ${If} $1 != "Admin"
+      ${un.GetParameters} $R0
+      ClearErrors
+      ${un.GetOptions} "$R0" "/ADMIN" $R1
+      ${If} ${Errors}
+        ${If} ${Silent}
+          ExecShell "runas" "$INSTDIR\Uninstall.exe" "/ADMIN /S"
+        ${Else}
+          ExecShell "runas" "$INSTDIR\Uninstall.exe" "/ADMIN"
+        ${EndIf}
+      ${EndIf}
+      Quit
+    ${EndIf}
+  ${Else}
+    StrCpy $Everyone 0
+    SetShellVarContext current
+  ${EndIf}
+FunctionEnd
+
+Function un.RemoveShortcuts
+  Delete "$SMPROGRAMS\${NAME}\Play ${NAME}.lnk"
+  Delete "$SMPROGRAMS\${NAME}\Tester Tools.lnk"
+  Delete "$SMPROGRAMS\${NAME}\Uninstall ${NAME}.lnk"
+  RMDir "$SMPROGRAMS\${NAME}"
+  Delete "$DESKTOP\${NAME}.lnk"
+  Delete "$DESKTOP\${NAME} Tester Tools.lnk"
+FunctionEnd
+
+Section "Uninstall"
+  ; Only in a folder this setup made.
+  ${IfNot} ${FileExists} "$INSTDIR\Setup\*.*"
+    SetErrorLevel 2
+    Abort "This isn't a ${NAME} folder, so nothing was removed."
+  ${EndIf}
+  Call un.WaitUntilClosed
+  SetOutPath "$TEMP"
+  Call un.RemoveOldChecks
+  Call un.RemoveShortcuts
+  Push "Game"
+  Push "game.txt"
+  Call un.RemoveListed
+  Push "Tools"
+  Push "tools.txt"
+  Call un.RemoveListed
+  Delete "$INSTDIR\drop-box.txt"
+  Delete "$INSTDIR\friends.txt"
+  ; The tools leave these two behind if the PC restarted during a test.
+  SetShellVarContext current
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes\running.txt"
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes\memtest_vulkan.log"
+  RMDir "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes"
+  RMDir "$LOCALAPPDATA\${MAKER}\${NAME}"
+  RMDir "$LOCALAPPDATA\${MAKER}"
+  Delete "$INSTDIR\Setup\anima.ico"
+  RMDir "$INSTDIR\Setup"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
+  ${If} $Everyone = 1
+    DeleteRegKey HKLM "${KEY}"
+  ${Else}
+    DeleteRegKey HKCU "${KEY}"
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\*.*"
+    DetailPrint "Some files here weren't put there by this setup, like game saves, so they were left alone:"
+    DetailPrint "$INSTDIR"
+  ${EndIf}
+SectionEnd

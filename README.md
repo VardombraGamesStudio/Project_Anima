@@ -1,0 +1,67 @@
+# Project Anima tester tools
+
+A small Windows app for the people testing **Project Anima**, a game by Vardombra Games. It checks your PC, finds weak parts, and tells you how to make it run better.
+
+> **This is an untested first version.** It has only run in a Windows emulator so far, not on a real PC. If you're not one of our testers, please wait for the next one.
+
+![The first page of the app](docs/start.png)
+
+## Download
+
+Get **Project-Anima-Setup.exe** from [Releases](https://github.com/VardombraGamesStudio/Project_Anima/releases). It needs 64-bit Windows 10 or 11.
+
+Testers: use the zip the dev sent you instead. Only that one can send your report by itself. This one saves it on your desktop.
+
+## Is my download the real one?
+
+Every release lists its SHA-256, which is a file's fingerprint. Check it before you open the file:
+
+1. Search Windows for **PowerShell** and open it.
+2. Type `Get-FileHash` and a space, drag the file in, and press Enter.
+3. Compare it with the one on the release page. If even one character is different, don't run the file.
+
+Windows may still say it doesn't know the publisher, because the app is new and isn't signed. If it says it **found a virus or threat**, stop and email us.
+
+## What it does
+
+- **Checks your PC.** It reads your parts, game settings and crash history, and gives your PC a score out of 5. This part only reads.
+- **Looks deeper, if you want.** It also counts Windows errors and crash files, and reads how worn your drives are. This is the only part of the app that asks for admin, and it's off until you tick it.
+- **Finds weak parts.** Three tests make your graphics card, memory and processor work hard. Each one is optional, and you can stop it at any time.
+- **Gives you a tune-up path.** That's a list of what to fix, update and turn on, in order.
+- **Checks a SHA for you,** and tells you when there's a newer version. It never downloads or installs one by itself.
+
+## What it doesn't do
+
+- It doesn't change your settings.
+- It doesn't open your files, photos, passwords or browsing.
+- It doesn't put your PC name, username or serial numbers in the report.
+- It doesn't save or send a report until you've seen it and said yes.
+
+## Build it yourself
+
+You need the free [.NET SDK](https://dotnet.microsoft.com/download), version 8 or newer.
+
+```
+dotnet build App -c Release      the app
+dotnet run --project Tests       the automatic checks
+python3 Setup/build.py           the setup (its first lines say what else it needs)
+```
+
+- `App` is the window, the PC check, the tests and the score.
+- `DeepCheck` is the small program behind "Look deeper".
+- `Shared` has the questions both of them ask Windows.
+- `Setup` makes the installer, with [NSIS](https://nsis.sourceforge.io).
+
+## Other people's work in it
+
+- [memtest_vulkan](https://github.com/GpuZelenograd/memtest_vulkan) tests the graphics card (zlib license).
+- [FIRESTARTER](https://github.com/tud-zih-energy/FIRESTARTER) tests the processor (GPLv3).
+- The IM Fell English font (SIL Open Font License).
+
+Their licenses are in the [licenses](licenses) folder.
+
+## License
+
+The code is under the [MIT license](LICENSE). The art and the name Project Anima are not. Those belong to Vardombra Games.
+
+You run this by choice and at your own risk. Questions? vardombragames@proton.me

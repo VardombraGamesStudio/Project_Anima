@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>AnimaTools</RootNamespace>
+    <Company>Vardombra Games</Company>
+    <Copyright>Vardombra Games. Open source, MIT license.</Copyright>
+    <Product>Project Anima tester tools</Product>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- No debug file, and no folder names from the dev's PC in the program. The same source always gives the same file. -->
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>
