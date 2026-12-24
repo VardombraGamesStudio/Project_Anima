@@ -29,7 +29,7 @@ namespace AnimaTools
         /// <summary>All of them, or only the ones named after "--", like: dotnet run --project Tests -- Slot Memory.</summary>
         public static int Run(string[] only)
         {
-            foreach (var group in new Action[] { Scan, Cards, Slot, Unknown, BrokenWindows, Errors, Deep, Reports, Hostile, Page, Fingerprints, Online, Sending, Tools, Heat, Notes, Memory, Kept })
+            foreach (var group in new Action[] { Scan, Cards, Slot, Rest, Unknown, BrokenWindows, Errors, Deep, Reports, Hostile, Page, Fingerprints, Online, Sending, Tools, Heat, Notes, Memory, Kept })
                 if (only.Length == 0 || only.Contains(group.Method.Name)) group();
             Console.WriteLine(good + " right, " + bad + " wrong");
             return bad == 0 ? 0 : 1;
@@ -65,6 +65,8 @@ namespace AnimaTools
         static void Cards()
         {
             var win = FakeWindows.Gamer();
+            Is("the break after 5 minutes isn't a slow card", GpuTest.IsBreak("Standard 5-minute test PASSed! Just press Ctrl+C unless you plan long test run.") && GpuTest.IsBreak("Extended endless test started; testing more than 2 hours is usually unneeded") && !GpuTest.IsBreak("Standard 5-minute test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070"));
+            Is("a lot of checks is in TB", Text.Size(116744.2 * Text.GB) == "114 TB" && Text.Size(1862.1 * Text.GB) == "1862.1 GB");
             Is("one NVIDIA card next to built-in graphics is found", Nvidia.Cards(win).Count == 1 && Nvidia.Cards(win)[0].BusNumber == 1);
             win.Answers["Win32_VideoController"].Add(new Dictionary<string, object>(win.Answers["Win32_VideoController"][1]) { ["Name"] = "NVIDIA GeForce GTX 1060" });
             win.NvidiaCards.Insert(0, FakeWindows.NvidiaCard("0A", "NVIDIA GeForce GTX 1060", 6144, "memory.used=100;temperature.gpu=33;clocks.gr=139;clocks_event_reasons.active=0x40;pcie.link.width.current=4;pcie.link.width.max=16;pcie.link.gen.current=3;pcie.link.gen.max=3;pstate=P2;bar1=256"));
@@ -124,6 +126,23 @@ namespace AnimaTools
             var slow = FakeWindows.Gamer(); var who = new Pc(); PcCheck.Fill(new PcCheck(slow, who).Parts[2]); wakes("1", "P0")(slow); Settings.SlotSeconds = 20;
             var stopped = HardwareTest.All(slow, who, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere")[0]; new Thread(() => { Thread.Sleep(300); stopped.Live.Stop = true; }).Start(); clock.Restart(); stopped.Start();
             Is("it can be stopped", stopped.Result == Outcome.Stopped && clock.Elapsed.TotalSeconds < 2 && !who.BadLink);
+        }
+
+        /// <summary>A pretend memory test program that rests halfway, like the real one after 5 minutes. Only where there's a shell to run it.</summary>
+        static void Rest()
+        {
+            if (!File.Exists("/bin/sh")) return;
+            var folder = Path.Combine(Path.GetTempPath(), "anima-rest-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
+            const string round = "echo '  1 iteration. Passed  1.0 seconds  written:  5.0GB 90.0GB/sec  checked:  10.0GB 90.0GB/sec'\n";
+            var file = Path.Combine(folder, ToolFolder.GpuTool);
+            File.WriteAllText(file, "#!/bin/sh\necho 'Standard 5-minute test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070'\n" + round + "sleep 3\necho 'Standard 5-minute test PASSed! Just press Ctrl+C unless you plan long test run.'\necho rest > resting\nsleep 4\nrm resting\n" + round + "sleep 30\n");
+            File.SetUnixFileMode(file, (UnixFileMode)493);
+            var win = FakeWindows.Gamer(); var before = win.OnRun; var dips = 0;
+            win.OnRun = (p, x) => { var rests = File.Exists(Path.Combine(folder, "resting")); if (rests) dips++; win.NvidiaCards[0]["clocks.gr"] = rests ? "337" : "2920"; return before(p, x); };
+            var pc = new Pc(); PcCheck.Fill(new PcCheck(win, pc).Parts[2]); var keep = Settings.GpuSeconds; Settings.GpuSeconds = 11;
+            var test = HardwareTest.All(win, pc, new ToolFolder(folder, new Dictionary<string, string> { { ToolFolder.GpuTool, ToolFolder.Fingerprint(File.ReadAllBytes(file)) } }), folder)[1]; test.Start(); Settings.GpuSeconds = keep;
+            Is("the card's rest between rounds isn't counted as a slow moment (" + test.ReportLine() + ")", test.Result == Outcome.Passed && dips > 0 && test.Live.ClockLow == 2920 && test.Live.ClockHigh == 2920 && test.Live.Looks > 2 && !test.ReportTrack().Any(l => l.Contains("337")));
+            Directory.Delete(folder, true);
         }
 
         /// <summary>Windows that doesn't answer everything. Missing must stay missing, and never turn into 0 or "fine".</summary>
@@ -364,7 +383,7 @@ namespace AnimaTools
             run(Outcome.Passed, 83, 2400, "RTX 5070", 20); Is("the first time has nothing to compare", test.Before == "");
             run(Outcome.Passed, 74, 2610, "RTX 5070", 24);
             Is("cooler and faster is said", test.Before == "Last time, on 2026-12-20, it got to 83 C, so now it's 9 C cooler, and it ran at 2400 MHz on average, and now at 2610 MHz.");
-            Is("the comparison is in the report too", test.Meaning().Contains("9 C cooler") && test.ReportLine().Contains("9 C cooler"));
+            Is("the comparison is in the report too", test.Meaning().Contains("9 C cooler") && test.ReportTrack()[0].Contains("9 C cooler"));
             run(Outcome.Stopped, 50, 0, "RTX 5070", 25); Is("a stopped test isn't compared or remembered", test.Before == "");
             run(Outcome.Passed, 75, 2600, "RTX 5070", 26); Is("a small difference is about the same", test.Before.Contains("2026-12-24") && test.Before.Contains("so now it's about the same") && test.Before.Contains("about the same as now"));
             run(Outcome.Hot, 85, 0, "RTX 5070", 27); Is("another result and warmer is said", test.Before.Contains("\"passed\"") && test.Before.Contains("10 C warmer") && !test.Before.Contains("MHz"));

@@ -29,7 +29,7 @@ namespace AnimaTools
         protected override string PassedMeaning()
         {
             var look = Live.Link;
-            return look.Lanes >= look.MostLanes ? "It uses every lane when it works: " + look.Words + "." + (Live.Rest != null && Live.Rest.Lanes < look.Lanes ? " It drops to " + Live.Rest.Lanes + " when it rests, and that's normal." : "")
+            return look.Lanes >= look.MostLanes ? "It uses every lane when it works: " + look.Words + "." + (Live.Rest != null && Live.Rest.Lanes < look.Lanes ? " It drops to " + Live.Rest.Lanes + " when it rests, and that's normal." : Live.Rest != null && Live.Rest.Awake ? " It was awake before the test too, so another program was using it." : "")
                 : "It uses " + look.Words + " when it works. Many boards split the lanes when a second card or drive is plugged in, and " + look.Lanes + " is still fine for games.";
         }
 

@@ -79,7 +79,8 @@ namespace AnimaTools
 
         public static string Size(double bytes)
         {
-            return bytes < GB ? Math.Round(bytes / MB).ToString(CultureInfo.InvariantCulture) + " MB"
+            return bytes >= 10240 * GB ? Math.Round(bytes / GB / 1024, 1).ToString(CultureInfo.InvariantCulture) + " TB"
+                 : bytes < GB ? Math.Round(bytes / MB).ToString(CultureInfo.InvariantCulture) + " MB"
                               : Math.Round(bytes / GB, 1).ToString(CultureInfo.InvariantCulture) + " GB";
         }
 

@@ -196,7 +196,6 @@ namespace AnimaTools
             if (Key == "cpu" && Live.Fast > 0) facts.Add(Live.Slowed == Slowed.Heat ? "SLOWED BY HEAT" : Live.Slowed == Slowed.Maybe ? "lost speed, from heat or a power limit" : "kept its speed");
             if (Live.Detail != "") facts.Add("it said: " + Live.Detail);
             if (Live.Note != "") facts.Add(Live.Note);
-            if (Before != "") facts.Add(Before);
             if (Result == Outcome.None) facts.Add(Reason);
             return Text.Clean(Name + ": " + Word(Result) + (facts.Count > 0 ? " - " + string.Join(", ", facts) : ""), 700);
         }
@@ -204,7 +203,7 @@ namespace AnimaTools
         /// <summary>The temperatures and speeds along the way, a few on each line.</summary>
         public List<string> ReportTrack()
         {
-            return Live.Track.Select((t, i) => new { t, i }).GroupBy(p => p.i / 4).Select(g => "  " + Text.Clean(string.Join("   ", g.Select(p => p.t)))).ToList();
+            return (Before != "" ? new[] { Before } : new string[0]).Concat(Live.Track.Select((t, i) => new { t, i }).GroupBy(p => p.i / 4).Select(g => "  " + Text.Clean(string.Join("   ", g.Select(p => p.t))))).ToList();
         }
     }
 
@@ -226,7 +225,7 @@ namespace AnimaTools
         }
 
         public override int Seconds { get { return Settings.GpuSeconds; } }
-        protected override string PassedMeaning() { return "No mistakes in " + Math.Round(Live.Checked / Text.GB) + " GB of checks. That's good news for these few minutes, not a promise."; }
+        protected override string PassedMeaning() { return "No mistakes in " + Text.Size(Live.Checked) + " of checks. That's good news for these few minutes, not a promise."; }
 
         protected override string Ready()
         {
@@ -259,6 +258,7 @@ namespace AnimaTools
             var others = Enumerable.Range(1, 6).Where(n => n != number).ToList();
             if (Pc.Nvidia != null) Live.Say("The card to test is " + Pc.Nvidia.Label + ".");
             var next10 = 0.0;
+            var working = false;   // between two rounds the card rests for a moment, and that says nothing about its speed
             Pc.CardSlowed = Slowed.No;
             // Ending by itself before the first round usually means not enough free memory, so it tries again with less.
             for (var tries = 1; tries <= 3; tries++, bytes = (long)(bytes * 0.7))
@@ -281,6 +281,8 @@ namespace AnimaTools
                             if (Regex.IsMatch(text, "Error found|ERRORS FOUND", RegexOptions.IgnoreCase)) { Live.Detail = text.Trim(); return Outcome.Mistakes; }
                             if (IsOther(text, Pc.Nvidia)) { wrong = true; break; }
                             var passed = Regex.Match(text, @"Passed .*checked:\s*([\d.]+)\s*GB");
+                            if (passed.Success) working = true;
+                            else if (IsBreak(text)) { working = false; Live.Clock = 0; }
                             if (passed.Success) Live.Checked += double.Parse(passed.Groups[1].Value, CultureInfo.InvariantCulture) * Text.GB;
                             else if (text.Contains("Runtime error")) Live.Detail = text.Trim();
                             next = tool.Process.StandardOutput.ReadLineAsync();
@@ -301,7 +303,7 @@ namespace AnimaTools
                         // No temperature three times in a row means nobody is watching the heat, so it stops.
                         else if (++blind >= 3) return Outcome.NoTemperature;
                         // The first part only fills the memory. The speed counts from when it really works.
-                        if (Live.Checked > 0 && speed.Read())
+                        if (working && speed.Read())
                         {
                             Live.Clock = speed.Mhz;
                             Live.ClockHigh = Math.Max(Live.ClockHigh, speed.Mhz);
@@ -340,6 +342,9 @@ namespace AnimaTools
             // It ran out of numbers to try, or it never got going.
             return others.Count < 5 ? Outcome.OtherCard : Outcome.Unclear;
         }
+
+        /// <summary>After 5 minutes it says "Standard 5-minute test PASSed!", rests for a few seconds and starts over.</summary>
+        public static bool IsBreak(string line) { return line.StartsWith("Standard 5-minute test PASS", StringComparison.OrdinalIgnoreCase) || line.StartsWith("Extended endless test", StringComparison.OrdinalIgnoreCase); }
 
         /// <summary>The program says which card it took, like "test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070".</summary>
         public static bool IsOther(string line, NvidiaCard wanted)
