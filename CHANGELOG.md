@@ -2,6 +2,13 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.3
+
+- After the PC check it goes straight on to the tests you ticked. They still need their own yes, and you can skip them.
+- If no tests ran, the results and the report say so.
+- "Look deeper" waits longer, because virus protection can hold a new program back while it checks it.
+- If it stops halfway, you still see the part that arrived. If it can't start, the report says why.
+
 ## 1.0.0-alpha.2
 
 **Fixed**

@@ -6,6 +6,9 @@ using System.Text.RegularExpressions;
 
 namespace AnimaTools
 {
+    /// <summary>How the deeper look went. Silent means it never answered, and Stranger means another program did.</summary>
+    enum DeepState { Done, SaidNo, Missing, Changed, Silent, Closed, Stranger, Failed }
+
     /// <summary>
     /// The second half of "Look deeper". A separate small program reads these as admin and sends them back as short lines.
     /// Those lines get checked here like something from a stranger: anything that isn't exactly right is dropped.
@@ -30,6 +33,13 @@ namespace AnimaTools
         static readonly Regex Files = new Regex("^files\t(ok|repair|broken)$");
         static readonly Regex Stable = new Regex(@"^score\t(\d{1,2}(?:\.\d{1,2})?)\t(\d{4}-\d\d-\d\d)$");
         static readonly Regex Fail = new Regex("^fail\t(drive|dump|boot|files|score)\t(denied|failed)$");
+
+        /// <summary>For the report, so the dev knows which of these it was.</summary>
+        public static string Not(DeepState state)
+        {
+            return state == DeepState.SaidNo ? "Skipped by the tester" : "Could not be read" + (state == DeepState.Missing ? ": its file is gone" : state == DeepState.Changed ? ": its file isn't the right one"
+                : state == DeepState.Silent ? ": it never answered" : state == DeepState.Closed ? ": it closed too early" : state == DeepState.Stranger ? ": another program answered" : ": Windows didn't start it");
+        }
 
         static string Why(string word) { return word == "denied" ? "could not be read (Windows didn't allow it)" : "could not be read"; }
 

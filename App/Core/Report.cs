@@ -29,6 +29,7 @@ namespace AnimaTools
                 lines.Add("  A pass means nothing went wrong in those minutes. It isn't a promise that the part is fine.");
                 lines.AddRange(tests.SelectMany(t => new[] { "  " + t.ReportLine() }.Concat(t.ReportTrack().Select(l => "    " + l))));
             }
+            else if (tests != null) lines.AddRange(new[] { "", "Hardware tests", "  None were run" });
             lines.AddRange(Body(parts, hidePrograms));
             return Finish(lines);
         }

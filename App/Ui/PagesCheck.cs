@@ -99,8 +99,8 @@ namespace AnimaTools
                 tests = NewTests(now.Pc);
                 foreach (var test in tests) test.Picked = picked.Contains(test.Key);
                 Rethink();
-                // With two NVIDIA cards it asks which one to test, and that's only known now.
-                if (after == null) Results(0); else if (now.Pc.NvidiaCards.Count > 1 && picked.Any(k => k != "ram" && k != "cpu")) AskTests(); else RunTests(tests.Where(t => t.Picked).ToList());
+                // The tests come next, but only after their own yes. With two NVIDIA cards it also asks which one, and that's only known now.
+                if (after == null) { if (picked.Count > 0) AskTests(true); else Results(0); } else if (now.Pc.NvidiaCards.Count > 1 && picked.Any(k => k != "ram" && k != "cpu")) AskTests(); else RunTests(tests.Where(t => t.Picked).ToList());
             });
         }
 
@@ -110,8 +110,9 @@ namespace AnimaTools
             now.DeepNote = state == DeepState.SaidNo ? "You said no to the admin part, and that's fine. Everything else is here."
                 : state == DeepState.Changed ? "The deeper look didn't start, because its file isn't the one that came with this. Install it again with a fresh copy from the dev."
                 : state == DeepState.Missing ? "The deeper look didn't start, because its file is missing. Virus protection may have removed it. Don't turn yours off, just tell the dev."
+                : state == DeepState.Closed || state == DeepState.Silent ? "The deeper look didn't answer. Virus protection can hold a new program back while it checks it, so **press Check again** on the first page in a minute. Never turn yours off for this."
                 : "The deeper look didn't work this time. Everything else is here.";
-            parts.Add(new Part { Title = DeepCheck.Title, What = DeepCheck.What, Found = new List<string> { state == DeepState.SaidNo ? "Skipped by the tester" : "Could not be read" } });
+            parts.Add(new Part { Title = DeepCheck.Title, What = DeepCheck.What, Found = new List<string> { DeepCheck.Not(state) } });
         }
 
         /// <summary>Works out the steps again, after a check or a test.</summary>

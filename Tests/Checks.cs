@@ -202,6 +202,8 @@ namespace AnimaTools
             Is("crash files are counted", all.Contains("Saved files from blue screens: 1, from 2026-12-08\n") && all.Contains("Saved files from freezes (WATCHDOG): 3, newest from 2026-09-01, so older than the 30 days above") && all.Contains("Saved files stay until"));
             Is("damaged Windows files are noticed", pc.WindowsFiles == "repair");
             Is("start-up time is read", pc.StartSeconds == 48);
+            Is("every way the deeper look can fail has its own words", Enum.GetValues(typeof(DeepState)).Cast<DeepState>().Where(d => d != DeepState.Done).Select(DeepCheck.Not).Distinct().Count() == 7);
+            var half = DeepCheck.Read(new Pc(), new[] { "score\t6.4\t2026-12-23" }, Today).Found; Is("half an answer is still shown", half.Any(f => f.Contains("6.4 out of 10")) && half.Contains("Start-up time: could not be read"));
             Is("the stability score has its date", all.Contains("stability score: 6.4 out of 10, on 2026-12-23"));
             Func<string, string> drive = counts => DeepCheck.Read(new Pc(), new[] { "drive\tX\t1\t40\t0\t100\t" + counts }, Today).Found[0];
             Is("two real zeros are zero errors", drive("0\t0").EndsWith("says it has 0 lasting errors"));
@@ -252,6 +254,7 @@ namespace AnimaTools
             Is("the version and the report's own number are in it", report.Contains("Tool: PC tester " + Settings.Version + ", made ") && report.Contains("\r\nReport format: " + Settings.ReportFormat + "\r\n"));
             Is("line breaks from other alphabets are dropped", Text.Clean("a\u2028b\u2029c") == "abc");
             Is("a cut-off report says so", Report.Check("Kronk", Now, Built.Date, Sha64, Enumerable.Range(0, 9).Select(i => new Part { Title = "Part", Found = Enumerable.Repeat(new string('w', 90), 45).ToList() }), null, false) is string big && big.Contains("Cut off here") && big.Contains("And 5 more lines") && DropBoxTakes(big));
+            Is("a report without tests says so", Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], HardwareTest.All(FakeWindows.Gamer(), new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"), false).Contains("Hardware tests\r\n  None were run\r\n"));
             Is("one changed letter shows", !DropBoxTakes(report.Replace("RTX 4070", "RTX 4090")));
             Is("open programs are in it", report.Contains("chrome"));
             var hidden = Report.Check("Kronk 9000", Now, Built.Date, Sha64, parts, tests, true);

@@ -16,8 +16,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace AnimaTools
 {
-    enum DeepState { Done, SaidNo, Missing, Changed, Failed }
-
     /// <summary>
     /// Starts the small program that looks deeper. Windows asks the person for admin, and only that program gets it.
     /// This app keeps its normal rights the whole time.
@@ -44,11 +42,17 @@ namespace AnimaTools
                 catch (Win32Exception e) { return e.NativeErrorCode == 1223 ? DeepState.SaidNo : DeepState.Failed; }   // 1223 means the person said no
                 using (helper)
                 {
+                    // Virus protection can hold a new program back while it looks at it, so this waits up to two minutes.
                     var joined = line.WaitForConnectionAsync();
-                    if (!joined.Wait(30000)) return DeepState.Failed;
+                    var clock = Stopwatch.StartNew();
+                    while (!joined.Wait(250))
+                    {
+                        if (Gone(helper) && !joined.Wait(1000)) return DeepState.Closed;
+                        if (clock.Elapsed.TotalSeconds > 120) return DeepState.Silent;
+                    }
                     // Only the program that was just started may talk here.
                     uint id;
-                    if (!GetNamedPipeClientProcessId(line.SafePipeHandle, out id) || id != helper.Id) return DeepState.Failed;
+                    if (!GetNamedPipeClientProcessId(line.SafePipeHandle, out id) || id != helper.Id) return DeepState.Stranger;
                     var reading = Task.Run(() =>
                     {
                         using (var reader = new StreamReader(line, Encoding.UTF8, false, 1024, true))
@@ -64,10 +68,15 @@ namespace AnimaTools
                             return false;
                         }
                     });
-                    return reading.Wait(150000) && lines.Count > 0 ? DeepState.Done : DeepState.Failed;
+                    // Stopped halfway? What did arrive still counts, and the rest shows up as "could not be read".
+                    try { reading.Wait(150000); } catch (AggregateException) { }
+                    lock (lines) return lines.Count > 0 ? DeepState.Done : Gone(helper) ? DeepState.Closed : DeepState.Silent;
                 }
             }
         }
+
+        /// <summary>False if Windows won't say, because then it's better to keep waiting.</summary>
+        static bool Gone(Process helper) { try { return helper.HasExited; } catch (Win32Exception) { return false; } catch (InvalidOperationException) { return false; } }
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint id);
     }

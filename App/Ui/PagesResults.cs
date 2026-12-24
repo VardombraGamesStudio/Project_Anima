@@ -90,6 +90,8 @@ namespace AnimaTools
                 foreach (var test in tests) view.Children.Add(Look.Stack(Look.Ends(Look.Say(test.Name, Look.Bone, 15, 8), Look.Say(Text.Calm(HardwareTest.Word(test.Result)), Look.Named(HardwareTest.Color(test.Result)), 13.5)), Look.Raw(test.Meaning(), Look.Dust, 13.5)));
                 view.Children.Add(Look.Divider());
             }
+            else if (tests.Any(t => t.Picked))
+                view.Children.Add(Look.Stack(Look.Heading("The tests haven't run yet", 22), Look.Say("They find weak parts that reading alone can't.", null, 14.5, 3), Look.Row(10, Look.Press("Run the tests", () => AskTests(true))), Look.Divider()));
             view.Children.Add(Look.Say("Go from top to bottom, **one step at a time**, and use your PC for a bit after each one. Every step is optional, and you do them yourself.", null, 14.5));
             var number = 0;
             foreach (var stage in found.Path.Stages.Where(s => s.Steps.Count > 0 || s.IfEmpty != ""))

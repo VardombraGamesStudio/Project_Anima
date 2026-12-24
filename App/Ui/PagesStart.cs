@@ -33,7 +33,7 @@ namespace AnimaTools
                 if (start != null) start.IsEnabled = picked.Count > 0;
             };
             var list = Look.Stack(tests.Select(t => Line3(Look.Tick(t.Short, t.Picked, on => { t.Picked = on; count(); }), t.Hint, t.Minutes)).ToArray());
-            start = Look.Press("Start these tests", AskTests);
+            start = Look.Press("Start these tests", () => AskTests());
             count();
             steps.Children.Add(Step("2", tests.Any(t => t.Result != Outcome.Skipped) ? Look.Moss : Look.Dust, "Find weak parts", time, "Makes your PC sweat. Bad parts can freeze it, so save your work.", list, Look.Row(13, start)));
             steps.Children.Add(Look.Divider(9, 14));
@@ -105,6 +105,7 @@ namespace AnimaTools
                 Look.Say("It also checks if your **virus protection** is on. Only you see that one.", null, 14.5, 5),
                 deep ? Fact("What does \"Look deeper\" add?", "Windows' own list of **errors**, plus **drive wear, crash files, start-up time** and whether **Windows' own files** are damaged. Windows keeps that last part for admins, so right after you say yes **it asks for permission**, for one small program that only reads and then closes. It says \"Unknown publisher\", which is normal for a small dev. **Pick No there and the rest still works.**", Look.Ember) : null,
                 Fact("What does it leave alone?", "Your **files, photos, passwords and browsing**. It never opens any of them. Your **PC name, username and serial numbers** don't go in the report either."),
+                tests.Any(t => t.Picked) ? Fact("What comes after it?", "The **tests you ticked** on the first page. They only start after another yes, and you can skip them.") : null,
                 Fact("Who sees it?", "**You do, first.** Nothing is saved or sent without your yes. " + Reader));
             Show("Check your PC", "It's nosy, not destructive. It **only reads**, and then shows you everything it found.", "**" + DontAgree + "** \"No thanks\" is a fine answer, and nothing is read.", middle,
                 Look.Stack(Agree("This app can **read the things above**, one time, right now.", "You run it **by choice and at your own risk**. Problems are unlikely, because it only reads.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),
@@ -112,7 +113,8 @@ namespace AnimaTools
         }
 
         // ---- BEFORE THE TESTS ----
-        void AskTests()
+        /// <summary>Next means it comes right after the PC check, so the results are already waiting.</summary>
+        void AskTests(bool next = false)
         {
             var picked = tests.Where(t => t.Picked).ToList();
             var middle = new StackPanel();
@@ -129,9 +131,9 @@ namespace AnimaTools
                 middle.Children.Add(Look.Stack(Look.Ends(Look.Heading(test.Name, 20, middle.Children.Count == 0 ? 0 : 16), Look.Say(test.Minutes, Look.Dust, 13.5)), Look.Say(test.Does + " " + test.Feel, null, 14.5, 3), Look.Say("Skip it if " + test.SkipIf, Look.Gold, 14.5, 2)));
             middle.Children.Add(Fact("What will you see?", "Each test opens **its own window** that shows which program runs and what it's doing. Close that window and the test stops. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
             if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes about 20 seconds, and shows you everything."));
-            Show("Find weak parts", "This one doesn't just look. It makes your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,
+            Show("Find weak parts", (next ? "**The PC check is done.** Now the tests. These don't just look, they make" : "This one doesn't just look. It makes") + " your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,
                 Look.Stack(Agree("These tests **push your PC hard**. It could get hot, freeze or restart, and you could **lose work you didn't save**.", "You run them **by choice and at your own risk**.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),
-                Look.Row(0, Look.Press("Yes, start " + (picked.Count == 1 ? "this test" : "these tests"), () => { if (found == null) Scan(picked); else RunTests(picked); }, true), Look.Press("No thanks", Home))));
+                Look.Row(0, Look.Press("Yes, start " + (picked.Count == 1 ? "this test" : "these tests"), () => { if (found == null) Scan(picked); else RunTests(picked); }, true), next ? Look.Press("Not now, show my results", () => Results(0)) : Look.Press("No thanks", Home))));
         }
 
         static string Lower(string key) { return key == "slot" ? "card slot" : key == "gpu" ? "graphics card" : key == "ram" ? "memory" : "processor"; }
