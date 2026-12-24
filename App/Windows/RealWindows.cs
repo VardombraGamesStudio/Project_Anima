@@ -68,6 +68,14 @@ namespace AnimaTools
             return best == null ? null : best.Item2;
         }
 
+        public MemoryLeft MemoryLeft()
+        {
+            var facts = new byte[64];                            // Windows calls this block MEMORYSTATUSEX
+            BitConverter.GetBytes(64).CopyTo(facts, 0);          // its own size
+            if (!GlobalMemoryStatusEx(facts)) throw new InvalidOperationException();
+            return new MemoryLeft { Free = BitConverter.ToUInt64(facts, 16), Promise = BitConverter.ToUInt64(facts, 32) };
+        }
+
         /// <summary>The same reading Task Manager shows. The numbers below are places in blocks of memory that Windows fills in.</summary>
         public int CardHeat(string maker)
         {
@@ -161,6 +169,7 @@ namespace AnimaTools
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref CardQuestion question);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref int card);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("wscapi.dll")] static extern int WscGetSecurityProviderHealth(int providers, out int health);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool GlobalMemoryStatusEx([In, Out] byte[] facts);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateJobObjectW(IntPtr security, string name);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool SetInformationJobObject(IntPtr job, int kind, byte[] info, int size);

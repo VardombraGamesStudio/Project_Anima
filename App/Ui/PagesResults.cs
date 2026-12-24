@@ -50,7 +50,7 @@ namespace AnimaTools
             var bottom = Look.Stack(
                 Look.Row(0, Look.Press("Send to the dev", () => Share(null), true), Look.Press("Save it", () => Share(null))),
                 Look.Row(3, label, chooseHelper, chooseBrowser, Look.Press("Go", () => AskHelper(CheckWith.Helpers[helper], browsers[browser]))));
-            Show("Your results", found.DeepNote != "" ? found.DeepNote : "Nothing is saved or sent yet. Read it over, then it's your call.", found.Pc.Virus == "off" ? "**You MAY be at risk.** Windows says your virus protection is off or out of date. That doesn't mean you have a virus. \"What to do\" says how to fix it." : "A pass is good news, not a promise. These are quick checks, so they can miss a small problem.", middle, bottom, false);
+            Show("Your results", found.DeepNote != "" ? found.DeepNote : "Nothing is sent yet. Read it over, then it's your call.", found.Pc.Virus == "off" ? "**You MAY be at risk.** Windows says your virus protection is off or out of date. That doesn't mean you have a virus. \"What to do\" says how to fix it." : "A pass is good news, not a promise. These are quick checks, so they can miss a small problem.", middle, bottom, false);
         }
 
         UIElement ScoreView()
@@ -87,7 +87,7 @@ namespace AnimaTools
             if (tests.Any(t => t.Result != Outcome.Skipped))
             {
                 view.Children.Add(Look.Heading("How the tests went", 22));
-                foreach (var test in tests) view.Children.Add(Look.Stack(Look.Ends(Look.Say(test.Name, Look.Bone, 15, 8), Look.Say(HardwareTest.Word(test.Result), Look.Named(HardwareTest.Color(test.Result)), 13.5)), Look.Raw(test.Meaning(), Look.Dust, 13.5)));
+                foreach (var test in tests) view.Children.Add(Look.Stack(Look.Ends(Look.Say(test.Name, Look.Bone, 15, 8), Look.Say(Text.Calm(HardwareTest.Word(test.Result)), Look.Named(HardwareTest.Color(test.Result)), 13.5)), Look.Raw(test.Meaning(), Look.Dust, 13.5)));
                 view.Children.Add(Look.Divider());
             }
             view.Children.Add(Look.Say("Go from top to bottom, **one step at a time**, and use your PC for a bit after each one. Every step is optional, and you do them yourself.", null, 14.5));
@@ -98,7 +98,7 @@ namespace AnimaTools
                 if (stage.Steps.Count == 0) view.Children.Add(Look.Say(stage.IfEmpty, Look.Moss, 14.5, 2));
                 foreach (var step in stage.Steps)
                 {
-                    var body = Look.Stack(Look.Ends(Look.Raw(++number + ". " + step.Title, Look.Bone, 16), Look.Say(step.LevelWord, Look.Named(step.LevelColor), 12.5)), Look.Raw(step.Why, null, 14.5, 2));
+                    var body = Look.Stack(Look.Ends(Look.Raw(++number + ". " + step.Title, Look.Bone, 16), Look.Say(Text.Calm(step.LevelWord), Look.Named(step.LevelColor), 12.5)), Look.Raw(step.Why, null, 14.5, 2));
                     foreach (var how in step.How) body.Children.Add(Look.Raw((step.How.Count > 1 ? "\u2022  " : "") + how, Look.Dust, 14, 4));
                     if (step.Links.Count > 0) body.Children.Add(Look.Row(8, step.Links.Select(l => (UIElement)Look.Link(l.Name, () => Browsers.Open(l.Address), 14)).ToArray()));
                     body.Margin = new Thickness(0, 12, 0, 4);

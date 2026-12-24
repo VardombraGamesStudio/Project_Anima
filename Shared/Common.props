@@ -12,6 +12,7 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- No debug file, and no folder names from the dev's PC in the program. The same source always gives the same file. -->
     <DebugType>none</DebugType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
     <EnableDefaultNoneItems>false</EnableDefaultNoneItems>

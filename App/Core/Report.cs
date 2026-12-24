@@ -25,7 +25,7 @@ namespace AnimaTools
             {
                 lines.Add("");
                 lines.Add("Hardware tests");
-                lines.AddRange(tests.Select(t => "  " + t.ReportLine()));
+                lines.AddRange(tests.SelectMany(t => new[] { "  " + t.ReportLine() }.Concat(t.ReportTrack().Select(l => "    " + l))));
             }
             lines.AddRange(Body(parts, hidePrograms));
             return Finish(lines);

@@ -23,6 +23,7 @@ namespace AnimaTools
 
         readonly IWindows win = Start.Windows();
         readonly TestNote note = new TestNote(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vardombra Games", "Project Anima", "test-notes"));
+        readonly LastResults last = new LastResults(DropBox.Pasted);
         readonly ToolFolder deepFolder = new ToolFolder(Path.Combine(Look.Folder, "deep-check"), new Dictionary<string, string> { { DeepRunner.Program, Built.DeepCheckSha } });
         readonly string mySha = Fingerprint();
         List<HardwareTest> tests;
@@ -160,19 +161,28 @@ namespace AnimaTools
                 status.Text = live.Stop ? "Stopping..." : live.Resting ? "Letting it cool down for a few seconds..." : live.Part <= 0 ? "Getting ready..." : left > 90 ? "About " + Math.Round(left / 60) + " minutes left" : left > 45 ? "About a minute left" : "Almost done";
                 var seen = new List<string> { "No mistakes so far" };
                 if (live.Heat > 0) seen.Add(live.Heat + " C now, hottest " + live.Hottest + " C. It stops at " + Settings.GpuLimit + " C");
+                if (live.Clock > 0) seen.Add("Speed: " + live.Clock + " MHz");
+                if (live.Slowed == Slowed.Heat) seen.Add("It's slowing down because of heat");
                 if (live.Fast > 0) seen.Add("Speed: " + (live.Slow == live.Fast ? "" : live.Slow + "% to ") + live.Fast + "% of what's on the box");
                 facts.Text = live.Part <= 0 ? "" : string.Join(". ", seen) + ".";
+                facts.Foreground = live.Slowed == Slowed.Heat ? Look.Gold : Look.Dust;
             };
             timer.Start();
+            // If its own window can't open, the test still runs, and this page still shows how it goes.
+            TestWindow window = null;
+            try { window = new TestWindow(this, test); window.Show(); } catch { window = null; }
             Later(() =>
             {
                 note.Save(test.Key);
-                try { test.Start(); } finally { note.Remove(); }
+                CrashNote.Doing = "the " + Lower(test.Key) + " test";
+                try { test.Start(); } finally { note.Remove(); CrashNote.Doing = ""; }
+                last.Compare(test, test.Key == "gpu" ? found.Pc.CardNames : test.Key == "cpu" ? found.Pc.Cpu : Math.Round(found.Pc.Ram) + " GB", DateTime.Now);
                 return true;
             }, ok =>
             {
                 timer.Stop();
                 running = null;
+                if (window != null) window.Finish();
                 // The result stays up until they press something. If they're away, it goes on by itself.
                 var color = Look.Named(HardwareTest.Color(test.Result));
                 var word = HardwareTest.Word(test.Result);
@@ -183,7 +193,7 @@ namespace AnimaTools
                 Action leave = () => { auto.Stop(); next(); };
                 go = Look.Press(more ? "Next test" : "See my results", leave, true);
                 var end = more ? Look.Press("Skip the rest", () => { auto.Stop(); list.Clear(); next(); }) : null;
-                Show(more ? "One done" : "All done", "", "", Look.Stack(Look.Heading(test.Name, 30), Look.Heading(char.ToUpper(word[0]) + word.Substring(1).ToLower(), 24, 14, color), Look.Say(test.Meaning(), null, 15.5, 6)), Look.Row(0, go, end), true, false);
+                Show(more ? "One done" : "All done", "", "", Look.Stack(Look.Heading(test.Name, 30), Look.Heading(Text.Calm(word), 24, 14, color), Look.Say(test.Meaning(), null, 15.5, 6)), Look.Row(0, go, end), true, false);
                 auto.Tick += (s, e) => { if (--wait <= 0) leave(); else go.Content = (more ? "Next test" : "See my results") + " (" + wait + ")"; };
                 auto.Start();
             });

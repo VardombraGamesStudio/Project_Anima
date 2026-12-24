@@ -147,7 +147,7 @@ namespace AnimaTools
         void Help()
         {
             var view = Look.Stack(
-                Fact("Why did Windows warn me?", "That's **normal for a small homemade app**. Windows warns about files it hasn't seen before, not just bad ones. But if it said it **found a virus or threat**, that's different. Close this and tell the dev.", null, 0),
+                Fact("Why did Windows warn me?", "That's **normal for a small homemade app**. Windows warns about files it hasn't seen before, not just bad ones. But if it said it **found a virus or threat**, that's different. Close this and tell the dev. **Never turn off your virus protection for this app**, and never run it as admin. It doesn't need either one.", null, 0),
                 Fact("Can it break my PC?", "The check can't, because it only reads. The tests make your PC work hard, so one that already has a problem **can freeze or restart**. That's why they're optional."),
                 Fact("A test program is missing", "Your virus protection may have removed it, because it doesn't like programs that push a PC this hard. **Don't turn yours off.** Tell the dev instead."),
                 Fact("How do I get rid of it?", "Uninstall it like any other app: Settings, Apps, Project Anima. The reports on your desktop stay until you delete them."),

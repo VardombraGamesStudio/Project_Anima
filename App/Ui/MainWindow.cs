@@ -55,18 +55,18 @@ namespace AnimaTools
                 page.Width = all.ActualWidth / scale;
                 page.Height = all.ActualHeight / scale;
             };
-            SourceInitialized += (s, e) => DarkTitle();
+            SourceInitialized += (s, e) => DarkTitle(this);
             Closing += (s, e) => { if (running != null) { running.Live.Stop = true; note.Remove(); } Music.Held = true; };
             tests = NewTests(new Pc());
-            Home();
+            if (!CutOff()) Home();
         }
 
         /// <summary>Asks Windows for a dark title bar. Older versions just keep theirs.</summary>
-        void DarkTitle()
+        public static void DarkTitle(Window window)
         {
             try
             {
-                var handle = new WindowInteropHelper(this).Handle;
+                var handle = new WindowInteropHelper(window).Handle;
                 int dark = 1, color = 0x0C0D0E;
                 DwmSetWindowAttribute(handle, 20, ref dark, 4);
                 DwmSetWindowAttribute(handle, 35, ref color, 4);

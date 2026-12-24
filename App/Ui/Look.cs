@@ -143,7 +143,7 @@ namespace AnimaTools
         /// <summary>A score of 0 to 5 as five small torn blocks.</summary>
         public static UIElement Blocks(int score, Brush color)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 6) };
             for (var i = 1; i <= 5; i++) row.Children.Add(new RoughBox { Width = 26, Height = 13, Fill = i <= score ? color : Line, Margin = new Thickness(0, 0, 4, 0) });
             AutomationProperties.SetName(row, score + " out of 5");
             return row;

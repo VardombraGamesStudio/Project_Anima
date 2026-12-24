@@ -1,0 +1,39 @@
+# Security
+
+## Report a problem
+
+Found something unsafe, or did your antivirus name a threat? Email **vardombragames@proton.me** with what it said, the name of the file and your version. Please don't put details of a security hole in a public issue first.
+
+## What runs on your PC, and why
+
+| Program | What it does | Admin? |
+| --- | --- | --- |
+| `Project-Anima-Setup.exe` | Copies the app into the folder you pick and adds shortcuts. It doesn't go online. | Only if you pick "Everyone on this PC" |
+| `ProjectAnimaTools.exe` | The app. It reads your parts and settings, shows them, and runs the tests you pick. | Never |
+| `ProjectAnimaDeepCheck.exe` | Reads drive wear, crash files and Windows' own file check, then closes. It only starts if you tick "Look deeper". | Yes, Windows asks you |
+| `memtest_vulkan-v0.5.0.exe` | Open source test for graphics card memory. | Never |
+| `FIRESTARTER-windows.exe` | Open source test for the processor. | Never |
+
+Before the app starts one of the last three, it checks that the file's SHA-256 is the one it was built with. If not, it doesn't start it.
+
+## Why an antivirus may warn you
+
+- The app is new and isn't signed yet, so antivirus programs haven't seen it before. Every new version is a new file to them.
+- The two test programs work your hardware as hard as they can, which is unusual for a normal program.
+
+A warning that a file is **unknown** is expected. A warning that **names a threat** is not. Don't run the file in that case, and tell us. **Never turn off your antivirus for this app.**
+
+## What it never does
+
+- It never installs a driver or a service, and never starts with Windows.
+- It never downloads or runs anything by itself. It goes online only to send a report, look for a newer version or open a web page, each after you press something.
+- It never reads your files, photos, passwords or browsing.
+- It never changes a Windows setting.
+
+## Your report
+
+You see the whole report before it goes anywhere. It has your parts, settings, crash counts, test results and the names of open programs, which you can leave out. It has no PC name, username, serial numbers or internet address in it. With a drop box code it goes to the dev's private Google Drive folder over an encrypted connection. Without one, it's only saved on your desktop. Want yours deleted? Email us.
+
+## What stays on your PC
+
+The app keeps up to three small files in `%LOCALAPPDATA%\Vardombra Games\Project Anima`: your drop box code, the last result of each test, and a note if the app broke. Uninstalling removes them.

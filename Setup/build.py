@@ -58,7 +58,7 @@ folders = sorted(p.relative_to(TOOLS).as_posix() for p in TOOLS.rglob("*") if p.
 lines = [f + "/" for f in folders] + files
 (SETUP / "tools.txt").write_bytes(b"\xff\xfe" + "".join(line.replace("/", "\\") + "\r\n" for line in lines).encode("utf-16-le"))
 kit = ["; Written by build.py: the files of the tester tools.", 'Section "Tester tools" SecTools', '  DetailPrint "Copying the tester tools."',
-       '  Push "Tools"', '  Push "tools.txt"', "  Call RemoveListed", '  SetOutPath "$INSTDIR\\Setup"', '  File "tools.txt"', '  File "art/anima.ico"']
+       '  Push "$INSTDIR\\Tools"', '  Push "tools.txt"', "  Call RemoveListed", '  SetOutPath "$INSTDIR\\Setup"', '  File "tools.txt"', '  File "art/anima.ico"']
 for folder in ["", *folders]:
     here = [f for f in files if os.path.dirname(f) == folder]
     if here:

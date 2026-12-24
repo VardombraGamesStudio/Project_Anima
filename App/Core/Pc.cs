@@ -11,6 +11,9 @@ namespace AnimaTools
     class OpenProgram { public string Name = ""; public double Bytes; public double Cpu; }
     class DriveWear { public string Name = ""; public int Wear = -1; public int Heat; public int HeatMax; public int Hours; public long BadReads; public long BadWrites; }
 
+    /// <summary>Maybe means it lost speed, but nothing could say if that was heat or a power limit.</summary>
+    enum Slowed { No, Maybe, Heat }
+
     /// <summary>What the readings found, kept as numbers and names for the score and the tune-up path.</summary>
     class Pc
     {
@@ -20,6 +23,8 @@ namespace AnimaTools
         public string Cpu = ""; public int Cores, Threads;
         public List<Card> Cards = new List<Card>();
         public string Lanes = ""; public bool FewLanes, BadLink;
+        /// <summary>If heat slowed a part down in its test. That's only known after the test ran.</summary>
+        public Slowed CardSlowed, CpuSlowed;
         public string DirectX = ""; public bool FrameGen; public double GpuFree;
         public double Ram; public string RamType = ""; public int RamSpeed, RamMade, Sticks; public double RamFree; public bool RamFull;
         public List<Disk> Disks = new List<Disk>();
@@ -75,6 +80,9 @@ namespace AnimaTools
             var kept = new string((text ?? "").Where(c => !IsHidden(c)).ToArray());
             return kept.Length > most ? kept.Substring(0, most) : kept;
         }
+
+        /// <summary>"PASSED" becomes "Passed". The report shouts a little so it's quick to scan, the window doesn't.</summary>
+        public static string Calm(string text) { return text.Length < 2 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1).ToLowerInvariant(); }
 
         static bool IsHidden(char c)
         {

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -26,7 +27,7 @@ namespace AnimaTools
 
         public static int Run()
         {
-            Scan(); BrokenWindows(); Errors(); Deep(); Reports(); Hostile(); Page(); Fingerprints(); Online(); Sending(); Tools(); Heat(); Notes(); Memory();
+            Scan(); BrokenWindows(); Errors(); Deep(); Reports(); Hostile(); Page(); Fingerprints(); Online(); Sending(); Tools(); Heat(); Notes(); Memory(); Kept();
             Console.WriteLine(good + " right, " + bad + " wrong");
             return bad == 0 ? 0 : 1;
         }
@@ -218,6 +219,44 @@ namespace AnimaTools
             Directory.Delete(folder, true);
         }
 
+        /// <summary>What it remembers between two times.</summary>
+        static void Kept()
+        {
+            var folder = Path.Combine(Directory.CreateTempSubdirectory("anima-kept").FullName, "new"); var last = new LastResults(folder);
+            var win = FakeWindows.Gamer(); var test = HardwareTest.All(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), folder)[0];
+            Action<Outcome, int, int, string, int> run = (result, heat, speed, part, day) => { test.Live = new Live { Hottest = heat }; if (speed > 0) test.Live.AddSpeed(speed); test.Result = result; test.Before = ""; last.Compare(test, part, new DateTime(2026, 12, day)); };
+            run(Outcome.Passed, 83, 2400, "RTX 5070", 20); Is("the first time has nothing to compare", test.Before == "");
+            run(Outcome.Passed, 74, 2610, "RTX 5070", 24);
+            Is("cooler and faster is said", test.Before == "Last time, on 2026-12-20, it got to 83 C, so now it's 9 C cooler, and it ran at 2400 MHz on average, and now at 2610 MHz.");
+            Is("the comparison is in the report too", test.Meaning().Contains("9 C cooler") && test.ReportLine().Contains("9 C cooler"));
+            run(Outcome.Stopped, 50, 0, "RTX 5070", 25); Is("a stopped test isn't compared or remembered", test.Before == "");
+            run(Outcome.Passed, 75, 2600, "RTX 5070", 26); Is("a small difference is about the same", test.Before.Contains("2026-12-24") && test.Before.Contains("so now it's about the same") && test.Before.Contains("about the same as now"));
+            run(Outcome.Hot, 85, 0, "RTX 5070", 27); Is("another result and warmer is said", test.Before.Contains("\"passed\"") && test.Before.Contains("10 C warmer") && !test.Before.Contains("MHz"));
+            run(Outcome.Passed, 60, 2600, "RTX 5080", 28); Is("another card isn't compared", test.Before == "");
+            File.WriteAllText(Path.Combine(folder, "last-results.txt"), "gpu|x|\ngpu|2026-12-20|Nonsense|1|2|RTX 5080\n\0\0"); run(Outcome.Passed, 60, 2600, "RTX 5080", 28); Is("a broken file is no problem", test.Before == "");
+            Is("a folder that can't be made is no problem", Works(() => new LastResults("/proc/nope").Compare(test, "x", DateTime.Now)));
+
+            test.Live = new Live(); for (var i = 0; i < 9; i++) test.Live.Mark(0, "7" + i + " C 2610 MHz"); test.Live.Mark(100, "79 C"); test.Live.Mark(100, "80 C");
+            Is("the temperatures over time are kept, not too often", test.Live.Track.Count == 10 && test.Live.Track[0] == "0:00 70 C 2610 MHz" && test.ReportTrack().Count == 3);
+            Is("they're in the report under their test", Report.Check("bob", Now, "x", Sha64, new List<Part>(), new List<HardwareTest> { test }, false).Contains("\r\n      0:00 70 C 2610 MHz   0:00 71 C"));
+
+            Directory.CreateDirectory(folder); Is("no play file means one Play button", PlayChoice.Read(folder).Count == 0);
+            File.WriteAllText(Path.Combine(folder, "play.txt"), "Benchmark|-AnimaHWLumen\r\nBenchmark 2|-Soft -Res=2.5\r\nBad|-x & calc.exe\r\nBad|\"-x\"\r\n|-x\r\nBad|calc.exe\r\nBad|C:/x\r\nBad|//server/x\r\nBad|\r\nTest map|/Game/Maps/TEST\r\nBench map|BENCH -a");
+            var plays = PlayChoice.Read(folder);
+            Is("the ways to play are read, and odd lines aren't", plays.Count == 4 && plays[0].Name == "Benchmark" && plays[0].Tells == "-AnimaHWLumen" && plays[1].Tells == "-Soft -Res=2.5" && plays[2].Tells == "/Game/Maps/TEST" && plays[3].Tells == "BENCH -a");
+
+            Is("no crash means no note", CrashNote.Read(folder) == null);
+            try { try { File.ReadAllText("/home/secretname/file.txt"); } catch (Exception e) { throw new InvalidOperationException("C:\\Users\\secretname", e); } }
+            catch (Exception e) { CrashNote.Doing = "the memory test"; CrashNote.Write(folder, e); CrashNote.Doing = ""; }
+            var note = CrashNote.Read(folder);
+            Is("the crash note says where it broke", note.Contains("during: the memory test") && note.Contains("InvalidOperationException 0x") && note.Contains("NotFoundException") && note.Contains("AnimaTools.Checks."));
+            Is("the crash note has no paths or names", !note.Contains("secretname") && !note.Contains("/") && !note.Contains(".cs"));
+            CrashNote.Forget(folder); CrashNote.Forget(folder); Is("the crash note can be forgotten", CrashNote.Read(folder) == null);
+            CrashNote.Write(folder, null); Is("a crash without details still leaves a note", CrashNote.Read(folder) != null);
+            Directory.Delete(Path.GetDirectoryName(folder), true);
+        }
+        static bool Works(Action what) { try { what(); return true; } catch { return false; } }
+
         /// <summary>Sends to a small server on this computer that answers like Google does: first "go look over there", then the answer.</summary>
         static void Sending()
         {
@@ -245,6 +284,7 @@ namespace AnimaTools
                             }
                         }
                         catch (SocketException) { return; }
+                        catch (InvalidOperationException) { return; }   // it was stopped just before it listened again
                         catch { }
                 }) { IsBackground = true }.Start();
 
@@ -291,6 +331,21 @@ namespace AnimaTools
             Is("the PC check shows it", All(Read(win, new Pc(), false)).Contains("Temperature right now: 47 C (Windows says so)"));
             win.WindowsHeat = 0; heat = new CardHeat(win); Is("nobody knows", heat.Read("NVIDIA") == 0 && heat.From == "" && heat.Said == " NVIDIA's tool didn't answer");
             Is("the PC check says so too", All(Read(win, new Pc(), false)).Contains("Temperature right now: your card doesn't share it"));
+            var clock = new CardClock(FakeWindows.Gamer());
+            Is("the card's speed is read, and a power limit isn't heat", clock.Read() && clock.Mhz == 2610 && !clock.Hot);
+            Is("heat is seen", clock.Parse("1905, 0x0000000000000020\r\n") && clock.Hot && clock.Mhz == 1905 && clock.Parse("300, 0x0000000000000048") && clock.Hot);
+            foreach (var wrong in new[] { null, "", "[N/A], [N/A]", "2610", "2610, Active", "Field \"clocks_event_reasons.active\" is not a valid field to query." }) Is("not a speed: " + wrong, !clock.Parse(wrong));
+            var old = FakeWindows.Gamer(); old.OnRun = (p, x) => x.Contains("event_reasons") ? "Field is not a valid field to query.\n" : "1800, 0x1\n";
+            clock = new CardClock(old); clock.Read(); Is("an older driver works too", clock.Read() && clock.Mhz == 1800);
+            Is("a processor that keeps its speed is fine", !CpuTest.LostSpeed(Enumerable.Repeat(130, 60).ToList()) && !CpuTest.LostSpeed(Enumerable.Range(0, 60).Select(i => 130 - i / 6).ToList()) && !CpuTest.LostSpeed(new List<int> { 130, 90 }));
+            Is("a processor that fades is noticed", CpuTest.LostSpeed(Enumerable.Range(0, 60).Select(i => i < 20 ? 130 : 105).ToList()));
+            Func<int, int, Row> zone = (limit, why) => new Row(new Dictionary<string, object> { { "PercentPassiveLimit", limit }, { "ThrottleReasons", why } });
+            Is("only heat counts as heat", CpuTest.IsHeldBack(zone(60, 1)) && CpuTest.IsHeldBack(zone(60, 3)) && !CpuTest.IsHeldBack(zone(60, 2)) && !CpuTest.IsHeldBack(zone(100, 1)) && !CpuTest.IsHeldBack(zone(100, 0)));
+            Func<Pc, List<Step>> fix = pc => new TuneUp(pc, k => Outcome.Passed, win.Today).Fix.Steps;
+            Is("a hot card gets a step with fans, pump and paste", fix(new Pc { CardSlowed = Slowed.Heat }).Any(s => s.Title.Contains("graphics card down") && new[] { "fans", "pump", "paste", "dust" }.All(w => string.Join(" ", s.How).Contains(w))));
+            Is("a hot processor does too", fix(new Pc { CpuSlowed = Slowed.Heat }).Any(s => s.Title == "Cool your processor down" && string.Join(" ", s.How).Contains("AIO")));
+            Is("a maybe is said as a maybe", fix(new Pc { CpuSlowed = Slowed.Maybe }).Any(s => s.Title == "Check your processor's cooling" && s.Why.Contains("can't tell")));
+            Is("a cool PC gets no such step", !fix(new Pc()).Any(s => s.Title.Contains("cooling") || s.Title.StartsWith("Cool ")));
             win.Broken = true; Is("a broken Windows is 0", new CardHeat(win).Read("Radeon") == 0);
         }
 
@@ -311,7 +366,30 @@ namespace AnimaTools
         {
             Settings.RamSeconds = 2; Settings.RamShare = 0.05;
             var win = FakeWindows.Gamer(); var test = HardwareTest.All(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere")[1];
-            test.Start(); Is("the memory test passes on good memory", test.Result == Outcome.Passed && test.Live.Checked > 0);
+            test.Start(); Is("the memory test passes on good memory", test.Result == Outcome.Passed && test.Live.Checked > 0 && test.Live.Note == "");
+            Is("it holds what it planned, and no more", test.Live.Held > 500 * Text.MB && test.Live.Held <= 0.05 * 12.4 * Text.GB);
+            var before = GC.GetTotalAllocatedBytes(); test.Start();
+            Is("it doesn't pile up memory on the side", GC.GetTotalAllocatedBytes() - before < 20 * Text.MB);
+            Is("its window has something to show", test.Live.Heard(0).Any(l => l.Contains("Round 1 done")) && test.Live.Heard(0).Last().Contains("Gave all the memory back"));
+
+            foreach (var place in new[] { 0, 12345677, 32 * 1024 * 1024 - 1 })
+            {
+                ((RamTest)test).Spoil = block => Marshal.WriteByte(block, place, (byte)(Marshal.ReadByte(block, place) ^ 4));
+                test.Start(); Is("one wrong bit is found at " + place, test.Result == Outcome.Mistakes);
+            }
+            ((RamTest)test).Spoil = block => { throw new InvalidOperationException(); };
+            test.Start(); Is("a worker that breaks doesn't take the app with it", test.Result == Outcome.Unclear && test.Live.Detail == "InvalidOperationException");
+            ((RamTest)test).Spoil = null;
+
+            Settings.RamSeconds = 20;
+            var looks = 0; win.OnMemory = () => new MemoryLeft { Free = 12.4 * Text.GB, Promise = (looks++ < 6 ? 20 : 1) * Text.GB };
+            var time = System.Diagnostics.Stopwatch.StartNew(); test.Start();
+            Is("it stops when the PC runs low on memory", time.Elapsed.TotalSeconds < 10 && test.Live.Note.Contains("stopped early") && test.Result == Outcome.Passed && test.ReportLine().Contains("stopped early"));
+            win.OnMemory = () => new MemoryLeft { Free = 12.4 * Text.GB, Promise = 3.5 * Text.GB };
+            test.Start(); Is("it doesn't start when Windows has little left to promise", test.Result == Outcome.None && test.Reason.StartsWith("Not enough memory"));
+            win.OnMemory = () => new MemoryLeft { Free = 12.4 * Text.GB, Promise = 20 * Text.GB };
+            new Thread(() => { Thread.Sleep(700); test.Live.Stop = true; }).Start(); time.Restart(); test.Start();
+            Is("stopping works right away", test.Result == Outcome.Stopped && time.Elapsed.TotalSeconds < 3);
         }
     }
 }

@@ -8,25 +8,27 @@ A small Windows app for the people testing **Project Anima**, a game by Vardombr
 
 ## Download
 
-Get **Project-Anima-Setup.exe** from [Releases](https://github.com/VardombraGamesStudio/Project_Anima/releases). It needs 64-bit Windows 10 or 11.
+There's no public download yet. Testers get **Project-Anima-Setup.exe** straight from the dev. It needs 64-bit Windows 10 or 11.
 
 Testers: the dev sends you a **drop box code**. Paste it on the app's "Send it?" page once, and your report goes straight to the dev's private folder. Without a code, the app saves the report on your desktop. The code can only add a report. It can't open, change or delete anything.
 
 ## Is my download the real one?
 
-Every release lists its SHA-256, which is a file's fingerprint. Check it before you open the file:
+The dev sends you the setup's SHA-256, which is a file's fingerprint. Check it before you open the file:
 
 1. Search Windows for **PowerShell** and open it.
 2. Type `Get-FileHash` and a space, drag the file in, and press Enter.
-3. Compare it with the one on the release page. If even one character is different, don't run the file.
+3. Compare it with the one the dev sent. If even one character is different, don't run the file.
 
-Windows may still say it doesn't know the publisher, because the app is new and isn't signed. If it says it **found a virus or threat**, stop and email us.
+Windows or your antivirus may still say it doesn't know the app, because it's new and isn't signed. If it says it **found a virus or threat**, stop and email us. Never turn off your antivirus for it. [SECURITY.md](SECURITY.md) lists every program in it and what each one does.
 
 ## What it does
 
 - **Checks your PC.** It reads your parts, game settings and crash history, and gives your PC a score out of 5. This part only reads.
-- **Looks deeper, if you want.** It also counts Windows errors and crash files, and reads how worn your drives are. This is the only part of the app that asks for admin, and it's off until you tick it.
-- **Finds weak parts.** Three tests make your graphics card, memory and processor work hard. Each one is optional, and you can stop it at any time.
+- **Looks deeper, if you want.** It also counts Windows errors and crash files, and reads how worn your drives are. **This part needs admin, so Windows asks you for it.** It's the only part of the app that does, it only reads, and it's off until you tick it.
+- **Finds weak parts.** Three tests make your graphics card, memory and processor work hard. Each one is optional, opens its own window so you can see what it does, and stops whenever you want.
+- **Watches the heat.** It logs speeds, and temperatures where Windows or your card shares them. If a part slows down because it's too warm, it says so and tells you what to check, like dust, fans, the pump or the paste.
+- **Compares with last time.** The last test results stay in a small file on your PC, so you can see if cleaning it really helped.
 - **Gives you a tune-up path.** That's a list of what to fix, update and turn on, in order.
 - **Checks a SHA for you,** and tells you when there's a newer version. It never downloads or installs one by itself.
 
@@ -36,6 +38,8 @@ Windows may still say it doesn't know the publisher, because the app is new and 
 - It doesn't open your files, photos, passwords or browsing.
 - It doesn't put your PC name, username or serial numbers in the report.
 - It doesn't save or send a report until you've seen it and said yes.
+
+See [what's new](CHANGELOG.md) in the latest build.
 
 ## Build it yourself
 

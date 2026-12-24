@@ -17,10 +17,10 @@ namespace AnimaTools
             var steps = new StackPanel();
             // ---- 1 ----
             var done = found != null;
-            var deeper = Line3(Look.Tick("Look deeper", deep, on => deep = on), "Errors, crash files, drive wear", "asks for admin");
+            var deeper = Line3(Look.Tick("Look deeper", deep, on => deep = on), "Errors, crash files, drive wear", "needs admin");
             steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", done ? "done" : "about 5 minutes",
                 done ? "Your results are ready. Changed something since then? Check again and compare." : "Reads your parts, settings and crash history. You see it all before anything is saved or sent.",
-                deeper, done ? Look.Row(13, Look.Press("See my results", () => Results(0), true), Look.Press("Check again", AskCheck)) : Look.Row(13, Look.Press("Check my PC", AskCheck, true))));
+                Look.Stack(deeper, Look.Say("Tick it and **Windows asks you for admin**. It's for one small program that only reads. Say no and the rest still works.", Look.Dust, 13.5, 3)), done ? Look.Row(13, Look.Press("See my results", () => Results(0), true), Look.Press("Check again", AskCheck)) : Look.Row(13, Look.Press("Check my PC", AskCheck, true))));
             steps.Children.Add(Look.Divider(9, 14));
             // ---- 2 ----
             var time = Look.Say("", Look.Dust, 13.5);
@@ -38,12 +38,34 @@ namespace AnimaTools
             steps.Children.Add(Look.Divider(9, 14));
             // ---- 3 ----
             var game = Game();
-            var play = Look.Press("Play", Play);
+            var choices = game == null ? new List<PlayChoice>() : PlayChoice.Read(Path.GetDirectoryName(game));
+            if (choices.Count == 0) choices.Add(new PlayChoice { Name = "Play" });
+            var pick = 0;
+            var play = Look.Press("Play", () => Play(choices[pick].Tells));
             play.IsEnabled = game != null;
+            var plays = Look.Row(13, choices.Count > 1 ? Look.Choose("What to play", choices.Select(c => c.Name), 186, i => pick = i) : null, play, Look.Press("Report a problem", () => Problem("")));
             steps.Children.Add(Step("3", Look.Dust, "Play the test build", game == null ? "not installed yet" : "",
-                game == null ? "The game isn't on this PC yet. The dev will send it when it's ready." : "Play like you normally would. Found something weird? Tell the dev.", null, Look.Row(13, play, Look.Press("Report a problem", () => Problem("")))));
+                game == null ? "The game isn't on this PC yet. The dev will send it when it's ready." : "Play like you normally would. Found something weird? Tell the dev.", null, plays));
             Show(null, "Thanks for testing. Three things to do, starting at the top. Don't mind the skeleton.",
                 "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".", steps);
+        }
+
+        /// <summary>If the app or the PC stopped halfway last time, that comes first. False if nothing went wrong.</summary>
+        bool CutOff()
+        {
+            var crash = CrashNote.Read(DropBox.Pasted);
+            if (crash == null && note.CutKey == null) return false;
+            Action leave = () => { CrashNote.Forget(DropBox.Pasted); note.Remove(); };
+            var during = note.CutKey != null ? "the **" + Lower(note.CutKey) + " test**, which started at " + note.CutWhen : "";
+            var view = Look.Stack(crash != null
+                ? Look.Say("**This app broke last time" + (during != "" ? ", during** " + during : "**") + ". That's the app's fault, not your PC's. It wrote down where it broke:", null, 16)
+                : Look.Say("Something stopped " + during + ". The app, the test or your whole PC closed before it was done.", null, 16));
+            if (crash != null) { var box = Look.Type("What the app wrote down", crash, true, true); box.FontFamily = Look.Mono; box.FontSize = 12.5; box.MaxHeight = 200; box.Margin = new Thickness(0, 12, 0, 0); view.Children.Add(box); }
+            else view.Children.Add(Look.Say("**Did your PC freeze or restart by itself?** Then that part may be weak. Skip that test and tell the dev, because that's already an answer.", null, 15, 10));
+            view.Children.Add(Look.Say("Want to tell the dev? You can add your own words, and you see all of it before it goes. Nothing is sent by itself.", null, 15, 14));
+            var words = (note.CutKey != null ? "It stopped during the " + Lower(note.CutKey) + " test (" + note.CutWhen + ").\r\n" : "The app closed by itself.\r\n") + "What I saw: \r\n" + (crash != null ? "\r\nWhat the app wrote down:\r\n" + crash : "");
+            Show("Last time went wrong", "It stopped before it was done. Here's what's known.", "", view, Look.Row(0, Look.Press("Tell the dev", () => { leave(); Problem(words); }, true), Look.Press("Not now", () => { leave(); Home(); })));
+            return true;
         }
 
         static UIElement Step(string number, Brush color, string title, object side, string words, UIElement extra, UIElement buttons)
@@ -97,6 +119,7 @@ namespace AnimaTools
                 middle.Children.Add(Look.Stack(Look.Heading("It got cut off last time", 20, 0, Look.Ember), Look.Say("The " + Lower(note.CutKey) + " test was running at **" + note.CutWhen + "** and never finished. If your PC froze or restarted by itself, **skip that one and tell the dev**. That's already an answer.", null, 14.5, 3), Look.Divider(14, 14)));
             foreach (var test in picked)
                 middle.Children.Add(Look.Stack(Look.Ends(Look.Heading(test.Name, 20, test == picked[0] ? 0 : 16), Look.Say(test.Minutes, Look.Dust, 13.5)), Look.Say(test.Does + " " + test.Feel, null, 14.5, 3), Look.Say("Skip it if " + test.SkipIf, Look.Gold, 14.5, 2)));
+            middle.Children.Add(Fact("What will you see?", "Each test opens **its own window** that shows which program runs and what it's doing. Close that window and the test stops. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
             if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes about 20 seconds, and shows you everything."));
             Show("Find weak parts", "This one doesn't just look. It makes your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,
                 Look.Stack(Agree("These tests **push your PC hard**. It could get hot, freeze or restart, and you could **lose work you didn't save**.", "You run them **by choice and at your own risk**.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),
@@ -106,21 +129,24 @@ namespace AnimaTools
         static string Lower(string key) { return key == "gpu" ? "graphics card" : key == "ram" ? "memory" : "processor"; }
 
         // ---- THE GAME ----
-        /// <summary>The setup puts the game next to the Tools folder: Name.exe, with its files in Name\Content\Paks.</summary>
+        /// <summary>The setup puts the game next to the Tools folder, or in the place it wrote down: Name.exe, with its files in Name\Content\Paks.</summary>
         static string Game()
         {
             try
             {
-                var folder = Path.Combine(Path.GetDirectoryName(Look.Folder), "Game");
+                var home = Path.GetDirectoryName(Look.Folder);
+                var folder = Path.Combine(home, "Game");
+                var place = new FileInfo(Path.Combine(home, "Setup", "game-place.txt"));
+                if (place.Exists && place.Length <= 2000) folder = File.ReadAllText(place.FullName).Trim();
                 return Directory.GetFiles(folder, "*.exe").FirstOrDefault(f => Directory.Exists(Path.Combine(folder, Path.GetFileNameWithoutExtension(f), "Content", "Paks")));
             }
             catch { return null; }
         }
 
-        void Play()
+        void Play(string tells)
         {
             var game = Game();
-            try { if (game != null) { Process.Start(new ProcessStartInfo { FileName = game, WorkingDirectory = Path.GetDirectoryName(game), UseShellExecute = true }); Music.On = false; Home(); } }
+            try { if (game != null) { Process.Start(new ProcessStartInfo { FileName = game, Arguments = tells, WorkingDirectory = Path.GetDirectoryName(game), UseShellExecute = true }); Music.On = false; Home(); } }
             catch { Notice("The game didn't start", "Windows couldn't open it. Try installing it again, or tell the dev: " + Settings.Email); }
         }
 

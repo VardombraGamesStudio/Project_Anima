@@ -7,6 +7,9 @@ namespace AnimaTools
 
     class RunningProgram { public int Id; public string Name; public bool HasWindow; public double Bytes; public double CpuSeconds; }
 
+    /// <summary>Free is what nobody uses right now. Promise is how much Windows can still hand out, and that can run out first.</summary>
+    struct MemoryLeft { public double Free, Promise; }
+
     /// <summary>
     /// Everything this program asks Windows for. It's all reading. The real one is in RealWindows.cs,
     /// and the tests use a pretend one.
@@ -26,6 +29,8 @@ namespace AnimaTools
         List<ScreenMode> Screens();
         /// <summary>The highest DirectX 12 level that works, like "12_2", or null.</summary>
         string DirectX12();
+        /// <summary>How much memory is left, in bytes.</summary>
+        MemoryLeft MemoryLeft();
         /// <summary>The warmest graphics card with this word in its name, in degrees C. 0 if Windows doesn't know.</summary>
         int CardHeat(string maker);
         /// <summary>0 is good, 1 isn't watched, 2 is poor and 3 is snoozing.</summary>

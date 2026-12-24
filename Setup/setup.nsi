@@ -13,6 +13,8 @@ AllowRootDirInstall true   ; E:\ is fine to pick, it makes its own folder there
 !include MUI2.nsh
 !include LogicLib.nsh
 !include FileFunc.nsh
+!include TextFunc.nsh
+!include WordFunc.nsh
 !include WinVer.nsh
 !include x64.nsh
 !include nsDialogs.nsh
@@ -40,7 +42,12 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 
 Var Everyone    ; 1 = everyone on this PC (admin), 0 = just this person
 Var Restarted   ; 1 = this is the second start, after Windows asked for admin
-Var Update      ; 1 = it's already installed, so this updates it
+Var Root        ; the folder that the shared parts below work in
+Var OldDir      ; where it's installed already, or empty. Another folder picked means it moves.
+Var OldGame     ; where the game is already, or empty
+Var GameDir     ; where the game goes, or is
+Var ToolsSize   ; in KB
+Var WhereText   ; the line on top of the two folder pages
 Var GameFrom    ; the packaged game next to this file, or empty
 Var GameName    ; Unreal's name for it, like MyGame when the file is MyGame.exe
 Var GameSize    ; in KB
@@ -91,11 +98,21 @@ Page custom WhoPage WhoLeave
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !insertmacro MUI_PAGE_COMPONENTS
 
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfUpdate
+!define MUI_PAGE_CUSTOMFUNCTION_PRE BeforeFolder
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW FolderButton
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckFolder
-!define MUI_PAGE_HEADER_TEXT "Where should it go?"
+!define MUI_PAGE_HEADER_TEXT "Where should the tester tools go?"
 !define MUI_PAGE_HEADER_SUBTEXT "Not sure? Leave it as it is."
-!define MUI_DIRECTORYPAGE_TEXT_TOP "It makes its own ${NAME} folder in the place you pick. Pick another drive if this one is getting full."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "$WhereText"
+!insertmacro MUI_PAGE_DIRECTORY
+
+; Only if the game came with this download. It's big, so it can go on another drive than the tools.
+!define MUI_PAGE_CUSTOMFUNCTION_PRE BeforeGameFolder
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckGameFolder
+!define MUI_PAGE_HEADER_TEXT "Where should the game go?"
+!define MUI_PAGE_HEADER_SUBTEXT "It's big. A fast drive (SSD) with enough room is best."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "$WhereText"
+!define MUI_DIRECTORYPAGE_VARIABLE $GameDir
 !insertmacro MUI_PAGE_DIRECTORY
 
 !insertmacro MUI_PAGE_INSTFILES
@@ -117,7 +134,7 @@ Page custom WhoPage WhoLeave
 ; ---- SHARED BY INSTALL AND UNINSTALL ----
 !macro Shared UN
   ; Deletes only the files named in a list this setup wrote, then any folders that are empty after that.
-  ; Anything else in there, like game saves, is left alone. Push the folder's name, then the list's name.
+  ; Anything else in there, like game saves, is left alone. Push the folder, then the name of the list in $Root\Setup.
   Function ${UN}RemoveListed
     Exch $1          ; list
     Exch
@@ -128,7 +145,7 @@ Page custom WhoPage WhoLeave
     Push $5
     StrCpy $5 0
     ClearErrors
-    FileOpen $2 "$INSTDIR\Setup\$1" r
+    FileOpen $2 "$Root\Setup\$1" r
     ${IfNot} ${Errors}
       ${Do}
         ClearErrors
@@ -161,18 +178,18 @@ Page custom WhoPage WhoLeave
           Push $3
           IntOp $5 $5 + 1
         ${Else}
-          SetFileAttributes "$INSTDIR\$0\$3" NORMAL
-          Delete "$INSTDIR\$0\$3"
+          SetFileAttributes "$0\$3" NORMAL
+          Delete "$0\$3"
         ${EndIf}
       ${Loop}
       FileClose $2
       ${DoWhile} $5 > 0
         Pop $3
         IntOp $5 $5 - 1
-        RMDir "$INSTDIR\$0\$3"
+        RMDir "$0\$3"
       ${Loop}
-      RMDir "$INSTDIR\$0"
-      Delete "$INSTDIR\Setup\$1"
+      RMDir "$0"
+      Delete "$Root\Setup\$1"
     ${EndIf}
     ClearErrors
     Pop $5
@@ -199,16 +216,17 @@ Page custom WhoPage WhoLeave
   Function ${UN}WaitUntilClosed
     ${Do}
       StrCpy $Open ""
-      ${If} ${FileExists} "$INSTDIR\Game\*.*"
-        ${Locate} "$INSTDIR\Game" "/L=F /M=*.exe" "${UN}IsOpen"
+      ${If} $OldGame != ""
+      ${AndIf} ${FileExists} "$OldGame\*.*"
+        ${Locate} "$OldGame" "/L=F /M=*.exe" "${UN}IsOpen"
       ${EndIf}
       ${If} $Open == ""
-      ${AndIf} ${FileExists} "$INSTDIR\Tools\*.*"
-        ${Locate} "$INSTDIR\Tools" "/L=F /M=*.exe" "${UN}IsOpen"
+      ${AndIf} ${FileExists} "$Root\Tools\*.*"
+        ${Locate} "$Root\Tools" "/L=F /M=*.exe" "${UN}IsOpen"
       ${EndIf}
       ${If} $Open == ""
-      ${AndIf} ${FileExists} "$INSTDIR\Hardware Check\tools\*.*"
-        ${Locate} "$INSTDIR\Hardware Check\tools" "/L=F /M=*.exe" "${UN}IsOpen"
+      ${AndIf} ${FileExists} "$Root\Hardware Check\tools\*.*"
+        ${Locate} "$Root\Hardware Check\tools" "/L=F /M=*.exe" "${UN}IsOpen"
       ${EndIf}
       ${If} $Open == ""
         ${Break}
@@ -221,14 +239,14 @@ Page custom WhoPage WhoLeave
   FunctionEnd
   ; The first setup had two separate checks. The tester tools replaced them.
   Function ${UN}RemoveOldChecks
-    Push "PC Check"
+    Push "$Root\PC Check"
     Push "pc-check.txt"
     Call ${UN}RemoveListed
     ; The hardware check leaves these two behind if the PC restarted during a test.
-    Delete "$INSTDIR\Hardware Check\test-notes\running.txt"
-    Delete "$INSTDIR\Hardware Check\test-notes\memtest_vulkan.log"
-    RMDir "$INSTDIR\Hardware Check\test-notes"
-    Push "Hardware Check"
+    Delete "$Root\Hardware Check\test-notes\running.txt"
+    Delete "$Root\Hardware Check\test-notes\memtest_vulkan.log"
+    RMDir "$Root\Hardware Check\test-notes"
+    Push "$Root\Hardware Check"
     Push "hardware-check.txt"
     Call ${UN}RemoveListed
     Delete "$SMPROGRAMS\${NAME}\PC Check.lnk"
@@ -244,10 +262,36 @@ Page custom WhoPage WhoLeave
 ; ---- WHAT GETS INSTALLED ----
 Section "-start"
   SetDetailsPrint both
-  Call OwnFolder   ; again, because Windows gives the typed text back after the folder page
+  ; A silent install has no pages, so these two do the same: /TOOLS=folder and /GAME=folder
+  ${If} ${Silent}
+    ${GetParameters} $R0
+    ClearErrors
+    ${GetOptions} "$R0" "/TOOLS=" $R1
+    ${IfNot} ${Errors}
+      StrCpy $INSTDIR $R1
+    ${EndIf}
+    ClearErrors
+    ${GetOptions} "$R0" "/GAME=" $R1
+    ${IfNot} ${Errors}
+      StrCpy $GameDir $R1
+    ${EndIf}
+  ${EndIf}
+  Call OwnFolder   ; again, because Windows gives the typed text back after the folder pages
+  Call OwnGameFolder
+  StrCpy $Root $INSTDIR
+  ${If} $OldDir != ""
+    StrCpy $Root $OldDir
+  ${EndIf}
   Call WaitUntilClosed
-  SetOutPath "$INSTDIR\Setup"
   Call RemoveOldChecks
+  StrCpy $Root $INSTDIR
+  SetOutPath "$INSTDIR\Setup"
+  ; Moving the tools? The list of the game's files comes along. The old place is cleared at the end, once this worked.
+  ${If} $OldDir != ""
+  ${AndIf} $OldDir != $INSTDIR
+    CopyFiles /SILENT "$OldDir\Setup\game.txt" "$INSTDIR\Setup\game.txt"
+    ClearErrors
+  ${EndIf}
 SectionEnd
 
 Section "The game" SecGame
@@ -255,25 +299,32 @@ Section "The game" SecGame
     Goto done
   ${EndIf}
   DetailPrint "Copying the game. A big one can take a few minutes."
-  ; Takes off the old build first, so no old pieces mix with the new one. Saves aren't on the list, so they stay.
-  Push "Game"
-  Push "game.txt"
-  Call RemoveListed
+  ${If} $GameDir == $OldGame
+  ${OrIf} $OldGame == ""
+    ; Takes off the old build first, so no old pieces mix with the new one. Saves aren't on the list, so they stay.
+    Push "$GameDir"
+    Push "game.txt"
+    Call RemoveListed
+  ${Else}
+    ; It moves. The old one only goes after the new one arrived.
+    Delete "$INSTDIR\Setup\game-old.txt"
+    Rename "$INSTDIR\Setup\game.txt" "$INSTDIR\Setup\game-old.txt"
+  ${EndIf}
   ; The list is written before the copying, so a half copied game can be taken off too.
   ClearErrors
   FileOpen $List "$INSTDIR\Setup\game.txt" w
   FileWriteUTF16LE /BOM $List ""
   ${Locate} "$GameFrom" "/L=FD" "ListFile"
   FileClose $List
-  CreateDirectory "$INSTDIR\Game"
+  CreateDirectory "$GameDir"
   ; Unreal's own folder is copied piece by piece, to leave out Saved: that's the dev's own saves and logs.
   StrCpy $R0 "$GameFrom"
-  StrCpy $R1 "$INSTDIR\Game"
+  StrCpy $R1 "$GameDir"
   StrCpy $R2 "$GameName"
   Call CopyInside
-  CreateDirectory "$INSTDIR\Game\$GameName"
+  CreateDirectory "$GameDir\$GameName"
   StrCpy $R0 "$GameFrom\$GameName"
-  StrCpy $R1 "$INSTDIR\Game\$GameName"
+  StrCpy $R1 "$GameDir\$GameName"
   StrCpy $R2 "Saved"
   Call CopyInside
   DetailPrint "Checking that every file arrived."
@@ -281,13 +332,30 @@ Section "The game" SecGame
   ${Locate} "$GameFrom" "/L=F" "CheckFile"
   ${If} $Bad != ""
     DetailPrint "This one didn't arrive right: $Bad"
-    Push "Game"
+    Push "$GameDir"
     Push "game.txt"
     Call RemoveListed
-SetErrorLevel 3
+    StrCpy $GameDir ""
+    ${If} ${FileExists} "$INSTDIR\Setup\game-old.txt"
+      Rename "$INSTDIR\Setup\game-old.txt" "$INSTDIR\Setup\game.txt"
+      StrCpy $GameDir $OldGame
+    ${EndIf}
+    SetErrorLevel 3
     StrCpy $EndTitle "Almost. The game isn't on yet."
     StrCpy $EndText "The game didn't copy right, so it was taken off again. The rest is in your Start menu, under ${NAME}.$\r$\n$\r$\nUsually the drive is full. Make some room and start the setup again. Still stuck? Tell the dev: ${EMAIL}"
     MessageBox MB_ICONEXCLAMATION "The game didn't copy right, so it was taken off again. The rest still gets installed.$\r$\n$\r$\nUsually the drive is full. Make some room and start the setup again." /SD IDOK
+  ${ElseIf} $OldGame != ""
+  ${AndIf} $GameDir != $OldGame
+    ; Saves come along as a copy. The old ones stay where they are, because nobody's progress gets deleted here.
+    ${If} ${FileExists} "$OldGame\$GameName\Saved\*.*"
+    ${AndIfNot} ${FileExists} "$GameDir\$GameName\Saved\*.*"
+      DetailPrint "Copying your saves to the new place. The old ones stay too."
+      CopyFiles /SILENT "$OldGame\$GameName\Saved" "$GameDir\$GameName"
+    ${EndIf}
+    DetailPrint "Taking the game off its old place."
+    Push "$OldGame"
+    Push "game-old.txt"
+    Call RemoveListed
   ${EndIf}
   done:
 SectionEnd
@@ -310,17 +378,63 @@ Section /o "Windows parts the game needs" SecParts
 SectionEnd
 
 Section "-finish"
+  ; If the tools moved, their old place gets cleared now. Only what this setup put there.
+  ${If} $OldDir != ""
+  ${AndIf} $OldDir != $INSTDIR
+    DetailPrint "Clearing the old place: $OldDir"
+    !macro Bring FILE
+      ${IfNot} ${FileExists} "$INSTDIR\${FILE}"
+      ${AndIf} ${FileExists} "$OldDir\${FILE}"
+        CopyFiles /SILENT "$OldDir\${FILE}" "$INSTDIR\${FILE}"
+      ${EndIf}
+      Delete "$OldDir\${FILE}"
+    !macroend
+    !insertmacro Bring "drop-box.txt"
+    !insertmacro Bring "friends.txt"
+    StrCpy $Root $OldDir
+    Push "$OldDir\Tools"
+    Push "tools.txt"
+    Call RemoveListed
+    StrCpy $Root $INSTDIR
+    Delete "$OldDir\Setup\game.txt"
+    Delete "$OldDir\Setup\game-place.txt"
+    Delete "$OldDir\Setup\anima.ico"
+    RMDir "$OldDir\Setup"
+    Delete "$OldDir\Uninstall.exe"
+    RMDir "$OldDir"
+  ${EndIf}
+  ; Where the game is. The registry line is for this setup, the little file is for the tester tools.
+  Delete "$INSTDIR\Setup\game-place.txt"
+  ${IfNot} ${FileExists} "$GameDir\*.exe"
+    StrCpy $GameDir ""
+  ${ElseIf} $GameDir != "$INSTDIR\Game"
+    FileOpen $0 "$INSTDIR\Setup\game-place.txt" w
+    FileWriteUTF16LE /BOM $0 "$GameDir"
+    FileClose $0
+  ${EndIf}
+  ClearErrors
   Push 0
   Call MakeShortcuts
+  ${If} $OldDir != ""
+  ${AndIf} ${FileExists} "$DESKTOP\${NAME} Tester Tools.lnk"
+    Push 1   ; so the ones on the desktop still open the right folder
+    Call MakeShortcuts
+  ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${NAME}\Uninstall ${NAME}.lnk" "$INSTDIR\Uninstall.exe"
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  ${If} $GameDir != ""
+  ${AndIf} $GameDir != "$INSTDIR\Game"
+    ${GetSize} "$GameDir" "/S=0K" $3 $1 $2
+    IntOp $0 $0 + $3
+  ${EndIf}
   !macro Entry ROOT
     WriteRegStr ${ROOT} "${KEY}" "DisplayName" "${NAME}"
     WriteRegStr ${ROOT} "${KEY}" "Publisher" "${MAKER}"
     WriteRegStr ${ROOT} "${KEY}" "DisplayVersion" "${VERSION}"
     WriteRegStr ${ROOT} "${KEY}" "DisplayIcon" "$INSTDIR\Uninstall.exe"
     WriteRegStr ${ROOT} "${KEY}" "InstallLocation" "$INSTDIR"
+    WriteRegStr ${ROOT} "${KEY}" "GameLocation" "$GameDir"
     WriteRegStr ${ROOT} "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
     WriteRegStr ${ROOT} "${KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
     WriteRegDWORD ${ROOT} "${KEY}" "EstimatedSize" $0
@@ -381,6 +495,7 @@ Function .onInit
   ${EndIf}
   StrCpy $EndTitle "All set!"
   StrCpy $EndText "Everything is in your Start menu, under ${NAME}.$\r$\n$\r$\nNew here? Open the Tester Tools and start with step 1. It only reads, and it takes about 5 minutes.$\r$\n$\r$\nThank you for helping!"
+  SectionGetSize ${SecTools} $ToolsSize
   Call FindGame
   Call SetPlace
 FunctionEnd
@@ -400,20 +515,30 @@ Function SetPlace
   ${If} $Everyone = 1
     SetShellVarContext all
     ReadRegStr $0 HKLM "${KEY}" "InstallLocation"
+    ReadRegStr $2 HKLM "${KEY}" "GameLocation"
     StrCpy $1 "$PROGRAMFILES64\${NAME}"
   ${Else}
     SetShellVarContext current
     ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
+    ReadRegStr $2 HKCU "${KEY}" "GameLocation"
     StrCpy $1 "$LOCALAPPDATA\Programs\${NAME}"
   ${EndIf}
-  StrCpy $Update 0
+  StrCpy $OldDir ""
+  StrCpy $OldGame ""
   ${If} $0 != ""
   ${AndIf} ${FileExists} "$0\Uninstall.exe"
-    StrCpy $Update 1
+    StrCpy $OldDir $0
     StrCpy $INSTDIR $0
+    ${If} $2 == ""
+      StrCpy $2 "$0\Game"
+    ${EndIf}
+    ${If} ${FileExists} "$2\*.exe"
+      StrCpy $OldGame $2
+    ${EndIf}
   ${ElseIf} $INSTDIR == ""
     StrCpy $INSTDIR $1
   ${EndIf}
+  StrCpy $GameDir $OldGame
   ; The game line: greyed out if there's no game next to this file.
   ${If} $GameFrom == ""
     SectionSetText ${SecGame} "The game (not in this download)"
@@ -539,11 +664,6 @@ Function SkipIfRestarted
     Abort
   ${EndIf}
 FunctionEnd
-Function SkipIfUpdate
-  ${If} $Update = 1
-    Abort
-  ${EndIf}
-FunctionEnd
 
 Function WhoPage
   Call SkipIfRestarted
@@ -559,7 +679,7 @@ Function WhoPage
   ${NSD_CreateRadioButton} 0 52u 100% 12u "Everyone on this PC (needs admin)"
   Pop $PickAll
   SendMessage $PickAll ${WM_SETFONT} $1 1
-  ${NSD_CreateLabel} 12u 66u -12u 34u "Goes in Program Files, for every account on this PC. Windows will ask for permission and say 'Unknown publisher'. That's normal for a small dev."
+  ${NSD_CreateLabel} 12u 66u -12u 34u "Usually goes in Program Files, for every account on this PC. Windows will ask for permission and say 'Unknown publisher'. That's normal for a small dev."
   Pop $0
   ${NSD_CreateLabel} 0 106u 100% 24u "Whichever you pick, the tester tools run without admin. Only their Look deeper tick box asks for it, and that one is off until you tick it."
   Pop $0
@@ -632,7 +752,93 @@ Function WhoLeave
   Call SetPlace
 FunctionEnd
 
-; ---- PAGE: THE FOLDER ----
+; ---- PAGES: THE TWO FOLDERS ----
+; Each page only counts its own part, so a full drive for the game doesn't get in the way of the tools.
+Function BeforeFolder
+  ${IfNot} ${SectionIsSelected} ${SecTools}
+  ${AndIf} $OldDir != ""
+    Abort   ; nothing new to put anywhere
+  ${EndIf}
+  SectionSetSize ${SecGame} 0
+  SectionSetSize ${SecTools} $ToolsSize
+  ${If} $OldGame == ""
+    StrCpy $GameDir ""   ; back from the next page, so that one starts over
+  ${EndIf}
+  StrCpy $WhereText "It makes its own ${NAME} folder in the place you pick. Pick another drive if this one is getting full."
+  ${If} $OldDir != ""
+    StrCpy $WhereText "They're already here. Leave it as it is to update them, or pick another place to move them there."
+  ${EndIf}
+FunctionEnd
+; Without a game this is the last question, so the button has to say Install and not Next.
+Function FolderButton
+  ${If} $GameFrom == ""
+  ${OrIfNot} ${SectionIsSelected} ${SecGame}
+    GetDlgItem $0 $HWNDPARENT 1
+    SendMessage $0 ${WM_SETTEXT} 0 "STR:$(^InstallBtn)"
+  ${EndIf}
+FunctionEnd
+Function BeforeGameFolder
+  ${If} $GameFrom == ""
+  ${OrIfNot} ${SectionIsSelected} ${SecGame}
+    StrCpy $GameDir $OldGame
+    Abort
+  ${EndIf}
+  Call OwnFolder   ; Windows gave the typed text back, without our own folder on the end
+  SectionSetSize ${SecTools} 0
+  StrCpy $0 $GameSize
+  StrCpy $WhereText "It makes its own ${NAME} Game folder in the place you pick. It can be on another drive than the tools."
+  ${If} $OldGame != ""
+    StrCpy $WhereText "It's already here. Leave it as it is to update it, or pick another place to move it there. Your saves come along."
+    ; An update takes the old build off first, so it needs less room.
+    ${GetSize} "$OldGame" "/S=0K" $1 $2 $3
+    IntOp $0 $0 - $1
+    ${If} $0 < 0
+      StrCpy $0 0
+    ${EndIf}
+  ${ElseIf} $GameDir == ""
+    StrCpy $GameDir "$INSTDIR\Game"
+  ${EndIf}
+  SectionSetSize ${SecGame} $0
+FunctionEnd
+Function CheckGameFolder
+  Call OwnGameFolder
+  ${If} $GameDir != $OldGame
+    ${If} ${FileExists} "$GameDir\*.exe"
+      MessageBox MB_ICONEXCLAMATION "There is already a program in$\r$\n$GameDir$\r$\n$\r$\nPick another folder, so nothing of yours gets mixed up."
+      Abort
+    ${EndIf}
+    ; Is there room for all of it? In MB, because NSIS can't count higher than 2 TB in KB.
+    StrCpy $1 "$GameDir" 3
+    ClearErrors
+    ${DriveSpace} "$1" "/D=F /S=M" $2
+    IntOp $3 $GameSize / 1024
+    IntOp $3 $3 + 100
+    ${IfNot} ${Errors}
+    ${AndIf} $2 < $3
+      MessageBox MB_ICONEXCLAMATION "There isn't enough room on $1$\r$\n$\r$\nThe game needs $3 MB and $2 MB is free. Pick another drive, or make some room."
+      Abort
+    ${EndIf}
+  ${EndIf}
+  Push "$GameDir"
+  Call CanWrite
+FunctionEnd
+; The game always gets its own folder too.
+Function OwnGameFolder
+  ${If} $GameDir == ""
+    StrCpy $GameDir "$INSTDIR\Game"
+  ${EndIf}
+  StrCpy $0 $GameDir 1 -1
+  ${If} $0 == "\"
+    StrCpy $GameDir $GameDir -1
+  ${EndIf}
+  ${GetFileName} "$GameDir" $0
+  ${If} $GameDir != $OldGame
+  ${AndIf} $GameDir != "$INSTDIR\Game"
+  ${AndIf} $0 != "${NAME} Game"
+    StrCpy $GameDir "$GameDir\${NAME} Game"
+  ${EndIf}
+FunctionEnd
+
 ; Always its own folder, so its files never mix with someone's own.
 Function OwnFolder
   StrCpy $0 $INSTDIR 1 -1
@@ -647,7 +853,7 @@ FunctionEnd
 Function CheckFolder
   Call OwnFolder
   ${IfNot} ${FileExists} "$INSTDIR\Uninstall.exe"
-    ${If} ${FileExists} "$INSTDIR\Game\*.*"
+    ${If} ${FileExists} "$INSTDIR\Game\*.exe"   ; only saves left from an earlier install are fine
     ${OrIf} ${FileExists} "$INSTDIR\Tools\*.*"
     ${OrIf} ${FileExists} "$INSTDIR\PC Check\*.*"
     ${OrIf} ${FileExists} "$INSTDIR\Hardware Check\*.*"
@@ -656,17 +862,22 @@ Function CheckFolder
       Abort
     ${EndIf}
   ${EndIf}
-  ; Can it write there?
+  Push "$INSTDIR"
+  Call CanWrite
+FunctionEnd
+; Can it write there? If not, the person stays on the page. Push the folder.
+Function CanWrite
+  Pop $2
   StrCpy $1 0
-  ${IfNot} ${FileExists} "$INSTDIR\*.*"
+  ${IfNot} ${FileExists} "$2\*.*"
     StrCpy $1 1
   ${EndIf}
   ClearErrors
-  CreateDirectory "$INSTDIR"
-  FileOpen $0 "$INSTDIR\write-test.tmp" w
+  CreateDirectory "$2"
+  FileOpen $0 "$2\write-test.tmp" w
   ${If} ${Errors}
     ${If} $1 = 1
-      RMDir "$INSTDIR"
+      RMDir "$2"
     ${EndIf}
     ${If} $Everyone = 1
       MessageBox MB_ICONEXCLAMATION "Windows won't let it save there. Pick another folder."
@@ -676,9 +887,9 @@ Function CheckFolder
     Abort
   ${EndIf}
   FileClose $0
-  Delete "$INSTDIR\write-test.tmp"
+  Delete "$2\write-test.tmp"
   ${If} $1 = 1
-    RMDir "$INSTDIR"
+    RMDir "$2"
   ${EndIf}
 FunctionEnd
 
@@ -710,7 +921,7 @@ Function CheckFile
   Push "$R9"
   Call BigSize
   Pop $Spot2
-  Push "$INSTDIR\Game\$Spot"
+  Push "$GameDir\$Spot"
   Call BigSize
   Pop $Spot3
   ${If} $Spot2 != $Spot3
@@ -771,23 +982,59 @@ Function MakeShortcuts
   Push $2
   ; The game's name comes from its folder, so it's still right if this run didn't bring a new build.
   StrCpy $1 ""
-  FindFirst $2 $1 "$INSTDIR\Game\*.exe"
-  FindClose $2
+  ${If} $GameDir != ""
+    FindFirst $2 $1 "$GameDir\*.exe"
+    FindClose $2
+  ${EndIf}
   ${If} $0 = 1
     ${If} $1 != ""
-      !insertmacro Shortcut "$DESKTOP" "${NAME}" "$INSTDIR\Game\$1" "$INSTDIR\Game" "$INSTDIR\Game\$1"
+    ${AndIfNot} ${FileExists} "$GameDir\play.txt"
+      !insertmacro Shortcut "$DESKTOP" "${NAME}" "$GameDir\$1" "$GameDir" "$GameDir\$1"
     ${EndIf}
     !insertmacro Shortcut "$DESKTOP" "${NAME} Tester Tools" "$INSTDIR\Tools\ProjectAnimaTools.exe" "$INSTDIR\Tools" "$INSTDIR\Setup\anima.ico"
   ${Else}
     CreateDirectory "$SMPROGRAMS\${NAME}"
+    Delete "$SMPROGRAMS\${NAME}\Play ${NAME}*.lnk"   ; from the last build
     ${If} $1 != ""
-      !insertmacro Shortcut "$SMPROGRAMS\${NAME}" "Play ${NAME}" "$INSTDIR\Game\$1" "$INSTDIR\Game" "$INSTDIR\Game\$1"
+    ${AndIf} ${FileExists} "$GameDir\play.txt"
+      Call MakePlayShortcuts
+    ${ElseIf} $1 != ""
+      !insertmacro Shortcut "$SMPROGRAMS\${NAME}" "Play ${NAME}" "$GameDir\$1" "$GameDir" "$GameDir\$1"
     ${EndIf}
     !insertmacro Shortcut "$SMPROGRAMS\${NAME}" "Tester Tools" "$INSTDIR\Tools\ProjectAnimaTools.exe" "$INSTDIR\Tools" "$INSTDIR\Setup\anima.ico"
   ${EndIf}
   SetOutPath "$INSTDIR"
   Pop $2
   Pop $1
+  Pop $0
+FunctionEnd
+; A build with more than one way to start it has a play.txt, with a name, a bar and what Unreal gets told on each line.
+; $1 is the game's file.
+Function MakePlayShortcuts
+  Push $0
+  Push $2
+  Push $3
+  Push $4
+  SetOutPath "$GameDir"
+  FileOpen $0 "$GameDir\play.txt" r
+  ${Do}
+    ClearErrors
+    FileRead $0 $2
+    ${If} ${Errors}
+      ${Break}
+    ${EndIf}
+    ${TrimNewLines} "$2" $2
+    ${WordFind} "$2" "|" "+1" $3
+    ${WordFind} "$2" "|" "+2" $4
+    ${If} $3 != $2
+      CreateShortcut "$SMPROGRAMS\${NAME}\Play ${NAME} - $3.lnk" "$GameDir\$1" "$4" "$GameDir\$1"
+    ${EndIf}
+  ${Loop}
+  FileClose $0
+  ClearErrors
+  Pop $4
+  Pop $3
+  Pop $2
   Pop $0
 FunctionEnd
 ; Only opens the folder. The tools are never started from here, because this window may have admin and they shouldn't.
@@ -824,7 +1071,7 @@ Function un.onInit
 FunctionEnd
 
 Function un.RemoveShortcuts
-  Delete "$SMPROGRAMS\${NAME}\Play ${NAME}.lnk"
+  Delete "$SMPROGRAMS\${NAME}\Play ${NAME}*.lnk"
   Delete "$SMPROGRAMS\${NAME}\Tester Tools.lnk"
   Delete "$SMPROGRAMS\${NAME}\Uninstall ${NAME}.lnk"
   RMDir "$SMPROGRAMS\${NAME}"
@@ -833,6 +1080,20 @@ Function un.RemoveShortcuts
 FunctionEnd
 
 Section "Uninstall"
+  StrCpy $Root $INSTDIR
+  ; Where the game is. Only what's on this setup's own list gets removed there.
+  ${If} $Everyone = 1
+    ReadRegStr $GameDir HKLM "${KEY}" "GameLocation"
+  ${Else}
+    ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
+    ${If} $0 == $INSTDIR
+      ReadRegStr $GameDir HKCU "${KEY}" "GameLocation"
+    ${EndIf}
+  ${EndIf}
+  ${If} $GameDir == ""
+    StrCpy $GameDir "$INSTDIR\Game"
+  ${EndIf}
+  StrCpy $OldGame $GameDir
   ; Only in a folder this setup made.
   ${IfNot} ${FileExists} "$INSTDIR\Setup\*.*"
     SetErrorLevel 2
@@ -842,10 +1103,10 @@ Section "Uninstall"
   SetOutPath "$TEMP"
   Call un.RemoveOldChecks
   Call un.RemoveShortcuts
-  Push "Game"
+  Push "$GameDir"
   Push "game.txt"
   Call un.RemoveListed
-  Push "Tools"
+  Push "$INSTDIR\Tools"
   Push "tools.txt"
   Call un.RemoveListed
   Delete "$INSTDIR\drop-box.txt"
@@ -854,12 +1115,16 @@ Section "Uninstall"
   SetShellVarContext current
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes\running.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes\memtest_vulkan.log"
+  ; What the app remembers: the last test results, and where it broke if it did.
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\last-results.txt"
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\crash-note.txt"
   ; The drop box code, if one was pasted into the app.
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\drop-box.txt"
   RMDir "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes"
   RMDir "$LOCALAPPDATA\${MAKER}\${NAME}"
   RMDir "$LOCALAPPDATA\${MAKER}"
   Delete "$INSTDIR\Setup\anima.ico"
+  Delete "$INSTDIR\Setup\game-place.txt"
   RMDir "$INSTDIR\Setup"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
@@ -871,5 +1136,10 @@ Section "Uninstall"
   ${If} ${FileExists} "$INSTDIR\*.*"
     DetailPrint "Some files here weren't put there by this setup, like game saves, so they were left alone:"
     DetailPrint "$INSTDIR"
+  ${EndIf}
+  ${If} $GameDir != "$INSTDIR\Game"
+  ${AndIf} ${FileExists} "$GameDir\*.*"
+    DetailPrint "And here:"
+    DetailPrint "$GameDir"
   ${EndIf}
 SectionEnd

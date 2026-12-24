@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -94,6 +95,33 @@ namespace AnimaTools
         }
 
         public static void Forget(string folder) { try { File.Delete(Path.Combine(folder, FileName)); } catch { } }
+    }
+
+    /// <summary>
+    /// More than one way to start the game, if the build has a play.txt next to it. Each line is a name, a bar and what Unreal
+    /// gets told, like: Benchmark|/Game/Maps/BENCH -SomeSetting. Without that file there's just one Play button.
+    /// </summary>
+    class PlayChoice
+    {
+        public string Name = "", Tells = "";
+
+        public static List<PlayChoice> Read(string folder)
+        {
+            var found = new List<PlayChoice>();
+            try
+            {
+                var file = new FileInfo(Path.Combine(folder, "play.txt"));
+                if (!file.Exists || file.Length > 2000) return found;
+                foreach (var line in File.ReadAllLines(file.FullName))
+                {
+                    // Plain words, one map and plain settings only, and eight at most.
+                    var m = Regex.Match(line.Trim(), @"^([A-Za-z0-9 ]{1,30})\|((?:[A-Za-z0-9_][A-Za-z0-9_/]{0,99} ?|/Game/[A-Za-z0-9_/]{1,99} ?)?(?:-[A-Za-z0-9_=.]+ ?){0,10})$");
+                    if (m.Success && m.Groups[2].Value != "" && found.Count < 8) found.Add(new PlayChoice { Name = m.Groups[1].Value.Trim(), Tells = m.Groups[2].Value.Trim() });
+                }
+            }
+            catch { }
+            return found;
+        }
     }
 
     /// <summary>

@@ -4,7 +4,7 @@ BY INSTALLING, YOU AGREE THAT
 3. Vardombra Games and its dev aren't liable for any problems or damage.
 
 WHAT IT DOES
-- Copies the things you pick into one folder, and adds Start menu shortcuts.
+- Copies the things you pick into the folders you pick, and adds Start menu shortcuts.
 - Lists itself with your other apps, so you can uninstall it like any of them.
 
 WHAT IT DOESN'T DO
@@ -12,6 +12,6 @@ WHAT IT DOESN'T DO
 - It doesn't read or test your PC. The tester tools do that, and they ask you first, every time.
 - It only asks for admin if you pick "Everyone on this PC".
 
-Later, in the tester tools, one tick box called "Look deeper" asks for admin too. It's off until you tick it.
+Later, in the tester tools, one tick box called "Look deeper" needs admin, so Windows asks you for it. It's off until you tick it, and it only reads.
 
 Something looks wrong, or you're not sure? Stop and ask the dev: vardombragames@proton.me

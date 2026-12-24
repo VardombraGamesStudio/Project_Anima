@@ -25,8 +25,11 @@ namespace AnimaTools
                 app.DispatcherUnhandledException += (s, e) =>
                 {
                     e.Handled = true;
-                    MessageBox.Show("Something in this app broke. Your PC is fine.\n\nClose it and try again. If it keeps happening, send a picture of this to the dev:\n" + Settings.Email + "\n\n" + e.Exception.GetType().Name + (e.Exception.TargetSite == null ? "" : " in " + e.Exception.TargetSite.Name), "Project Anima tester tools");
+                    CrashNote.Write(DropBox.Pasted, e.Exception);
+                    MessageBox.Show("Something in this app broke. Your PC is fine.\n\nClose it and open it again. It wrote down what went wrong, and it will help you tell the dev.\n\n" + e.Exception.GetType().Name + (e.Exception.TargetSite == null ? "" : " in " + e.Exception.TargetSite.Name), "Project Anima tester tools");
                 };
+                // This one can't be stopped from closing the app, but it can be written down.
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => CrashNote.Write(DropBox.Pasted, e.ExceptionObject as Exception);
                 var window = new MainWindow();
                 window.Loaded += (s, e) => Music.Update();
                 app.Run(window);
