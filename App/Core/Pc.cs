@@ -6,10 +6,12 @@ using System.Linq;
 namespace AnimaTools
 {
     class Card { public string Name = ""; public double Bytes; public string Driver = ""; public DateTime? Date; public bool BuiltIn; }
-    class Disk { public string Name = ""; public string Type = ""; public string Bus = ""; public double Size; public string Health = ""; }
-    class Volume { public string Letter = ""; public double Size; public double Free; }
+    class Disk { public string Name = "", Number = ""; public string Type = ""; public string Bus = ""; public double Size; public string Health = ""; }
+    /// <summary>On is the name of the drive it's on, or empty if that isn't sure.</summary>
+    class Volume { public string Letter = "", On = ""; public double Size; public double Free = -1; }
     class OpenProgram { public string Name = ""; public double Bytes; public double Cpu; }
-    class DriveWear { public string Name = ""; public int Wear = -1; public int Heat; public int HeatMax; public int Hours; public long BadReads; public long BadWrites; }
+    /// <summary>-1 means the drive doesn't share it. That's not the same as 0.</summary>
+    class DriveWear { public string Name = ""; public int Wear = -1; public int Heat; public int HeatMax; public int Hours; public long BadReads = -1, BadWrites = -1; public long Errors { get { return Math.Max(0, BadReads) + Math.Max(0, BadWrites); } } }
 
     /// <summary>Maybe means it lost speed, but nothing could say if that was heat or a power limit.</summary>
     enum Slowed { No, Maybe, Heat }
@@ -20,16 +22,23 @@ namespace AnimaTools
         public bool Laptop, Battery;
         public string Windows = ""; public int Build; public int? Restart;
         public string Board = "", BoardName = ""; public DateTime? Bios;
-        public string Cpu = ""; public int Cores, Threads;
+        public string Cpu = ""; public int Cores, Threads, BaseMhz;
         public List<Card> Cards = new List<Card>();
+        /// <summary>The NVIDIA cards by the place they're plugged in, and the one that every NVIDIA question and test is about.</summary>
+        public List<NvidiaCard> NvidiaCards = new List<NvidiaCard>(); public NvidiaCard Nvidia;
+        public bool HasNvidia { get { return CardNames.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0; } }
+        /// <summary>Only the card slot test fills these in, because a resting card can use fewer lanes and be fine.</summary>
         public string Lanes = ""; public bool FewLanes, BadLink;
+        /// <summary>The PC check saw fewer lanes than the card can use. By itself that says nothing yet.</summary>
+        public bool AskSlot;
         /// <summary>If heat slowed a part down in its test. That's only known after the test ran.</summary>
         public Slowed CardSlowed, CpuSlowed;
         public string DirectX = ""; public bool FrameGen; public double GpuFree;
-        public double Ram; public string RamType = ""; public int RamSpeed, RamMade, Sticks; public double RamFree; public bool RamFull;
+        public double Ram; public string RamType = ""; public int RamSpeed, RamMade, Sticks; public double RamFree; public bool RamFull, RamMixed;
         public List<Disk> Disks = new List<Disk>();
         public List<Volume> Volumes = new List<Volume>();
         public int Wide, Hz; public List<string> SlowScreens = new List<string>();
+        /// <summary>If the processor can reach all of the card's memory at once. Null if that isn't clear.</summary>
         public bool? Bar; public bool HagsOff, GameModeOff, Recording, VrrOff; public string Power = "";
         /// <summary>How many problems of each kind. A kind that couldn't be read isn't in here.</summary>
         public Dictionary<string, int> Crashes = new Dictionary<string, int>();
@@ -44,6 +53,8 @@ namespace AnimaTools
         public List<DriveWear> Wear = new List<DriveWear>();
         public string WindowsFiles = "";   // "ok", "repair" or "broken"
         public int StartSeconds;
+        /// <summary>Windows is set to not save a file after a blue screen.</summary>
+        public bool DumpsOff;
 
         public string CardNames { get { return string.Join(" ", Cards.Select(c => c.Name)); } }
         public int Crash(string kind) { int n; return Crashes.TryGetValue(kind, out n) ? n : 0; }
@@ -74,6 +85,9 @@ namespace AnimaTools
 
         public static string Day(DateTime day) { return day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); }
 
+        /// <summary>"1 error", "2 errors".</summary>
+        public static string Many(double count, string one, string more = null) { return count.ToString("N0", CultureInfo.InvariantCulture) + " " + (count == 1 ? one : more ?? one + "s"); }
+
         /// <summary>Drops hidden characters and cuts very long names, so a device name can't mess with the window or the file.</summary>
         public static string Clean(string text, int most = 200)
         {
@@ -88,7 +102,7 @@ namespace AnimaTools
         {
             var kind = char.GetUnicodeCategory(c);
             return kind == UnicodeCategory.Control || kind == UnicodeCategory.Format || kind == UnicodeCategory.Surrogate
-                || kind == UnicodeCategory.PrivateUse || kind == UnicodeCategory.OtherNotAssigned;
+                || kind == UnicodeCategory.LineSeparator || kind == UnicodeCategory.ParagraphSeparator || kind == UnicodeCategory.PrivateUse || kind == UnicodeCategory.OtherNotAssigned;
         }
 
         /// <summary>Keeps letters, numbers, spaces, - and _ so a nickname is safe in a file name.</summary>

@@ -16,6 +16,6 @@ namespace AnimaTools
         public string[] Words(string name) { return this[name] as string[] ?? new string[0]; }
     }
 
-    /// <summary>One record from Windows' own lists of problems. Only the parts that get used.</summary>
-    class Record { public DateTime When; public int Id; public string[] Values = new string[0]; }
+    /// <summary>One record from Windows' own lists of problems. Only the parts that get used. Never more than Most at once.</summary>
+    class Record { public const int Most = 2000; public DateTime When; public int Id; public string[] Values = new string[0]; }
 }

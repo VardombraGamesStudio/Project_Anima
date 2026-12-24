@@ -8,17 +8,17 @@ using System.Text.RegularExpressions;
 namespace AnimaTools
 {
     /// <summary>What the dev's update page says. Made is empty if nothing is posted yet.</summary>
-    class NewVersion { public string Made, Sha, Page; }
+    class NewVersion { public string Made, Sha, Version = ""; }
 
     /// <summary>
     /// "Check for updates": reads one small text file from the dev's GitHub page. It only does that after a press, and
-    /// it never downloads or starts a program. The person gets the new setup from the page in their own browser.
+    /// it never downloads or starts a program. The page only has the date and the SHA. The setup itself comes from the dev.
     /// </summary>
     static class Updates
     {
         /// <summary>Like "maker/name", or empty if there's no page yet.</summary>
         public static string Place { get { return Regex.IsMatch(Built.Updates, @"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$") ? Built.Updates : ""; } }
-        public static string Page { get { return "https://github.com/" + Place + "/releases/latest"; } }
+        public static string Page { get { return "https://github.com/" + Place; } }
 
         public static NewVersion Look()
         {
@@ -44,12 +44,13 @@ namespace AnimaTools
             }
         }
 
-        /// <summary>Two lines, "made: 2026-12-24 04:00 UTC" and "sha256: ...". Null if it's anything else.</summary>
+        /// <summary>The lines "made: 2026-12-24 04:00 UTC" and "sha256: ...", and maybe "version: 1.0.0-alpha.2". Null if it's anything else.</summary>
         public static NewVersion Parse(string text)
         {
             var made = Regex.Match(text, @"^made: (\d{4}-\d\d-\d\d \d\d:\d\d UTC)\r?$", RegexOptions.Multiline);
             var sha = Regex.Match(text, @"^sha256: ([0-9a-f]{64})\r?$", RegexOptions.Multiline);
-            return made.Success && sha.Success ? new NewVersion { Made = made.Groups[1].Value, Sha = sha.Groups[1].Value, Page = Page } : null;
+            var version = Regex.Match(text, @"^version: (\d{1,3}\.\d{1,3}\.\d{1,3}(?:-[a-z]{1,10}\.\d{1,3})?)\r?$", RegexOptions.Multiline);
+            return made.Success && sha.Success ? new NewVersion { Made = made.Groups[1].Value, Sha = sha.Groups[1].Value, Version = version.Groups[1].Value } : null;
         }
 
         /// <summary>The dates are written so that the later one is also the bigger text.</summary>

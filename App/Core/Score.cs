@@ -141,7 +141,7 @@ namespace AnimaTools
             if (pc.Cpu != "")
             {
                 cpu.Score = OfProcessor(pc.Cpu);
-                cpu.Why = string.Join(", ", new[] { Age(pc.Cpu, today.Year), pc.Cores + " cores" }.Where(f => f != "")) + ". "
+                cpu.Why = string.Join(", ", new[] { Age(pc.Cpu, today.Year), pc.Cores > 0 ? pc.Cores + " cores" : "" }.Where(f => f != "")) + ". "
                     + new[] { "", "It's far behind what games need, so Anima will probably struggle.", "It's falling behind, and may slow Anima down in busy places.", "It's starting to fall behind, but should be fine for Anima.", "Plenty for Anima.", "More than enough for Anima." }[cpu.Score];
                 cpu.Note = Regex.Replace(Cut(pc.Cpu, @"\((R|TM)\)|CPU|@.*|\S+-Core.*|with .*|w/ .*|\d+th Gen |AMD |Intel"), @"\s+", " ").Trim();
             }

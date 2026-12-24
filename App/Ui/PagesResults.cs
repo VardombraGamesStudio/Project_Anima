@@ -134,9 +134,9 @@ namespace AnimaTools
 
         static Brush LineColor(string line)
         {
-            if (Regex.IsMatch(line, "could not be read|^Could not be read|^Nothing found|^Skipped")) return Look.Dust;
-            if (Regex.IsMatch(line, ": none$|^Working$|, healthy$|: fine$|, no lasting errors$|^(and n|N)one of these: ")) return Look.Moss;
-            if (Regex.IsMatch(line, @", latest (on|from) |HAS A PROBLEM$|ERRORS IT|DAMAGED|only using [12] of |^Off or|^Device problems|, can do \d+ Hz|^(Resizable BAR|Graphics scheduling.*): off$")) return Look.Gold;
+            if (Regex.IsMatch(line, "could not be read|^Could not be read|^Nothing found|^Skipped|unknown$|doesn't (say|share)|^Programs without a window|^Saved files stay")) return Look.Dust;
+            if (Regex.IsMatch(line, ": none$|^Working$|, healthy$|: fine$|, says it has 0 lasting errors$|^Resizable BAR: on|^(and n|N)one of these: ")) return Look.Moss;
+            if (Regex.IsMatch(line, @", latest on |^Saved files from .*: \d|HAS A PROBLEM$|ERRORS? IT|DAMAGED|^Off or|^Device problems|, can do \d+ Hz|^Resizable BAR: looks off|^That's slower than it was sold as|^Graphics scheduling.*: off$")) return Look.Gold;
             return Look.Text;
         }
 
@@ -144,9 +144,12 @@ namespace AnimaTools
         /// <summary>The page that shows the exact report. With words, it's a problem report instead of the PC check.</summary>
         void Share(string words)
         {
-            // A code someone pasted goes first, because it's the newest one they have.
+            // The dev's own server goes first, then a drop box code someone pasted, then the one that came with the setup.
+            // It sends to one place only, and this page says which. If that fails, it never tries another place by itself.
+            var server = ServerCode.Find(DropBox.Pasted);
             var pasted = DropBox.Address(DropBox.Pasted);
             var address = pasted != "" ? pasted : DropBox.Address(Path.GetDirectoryName(Look.Folder));
+            var place = server ?? (address != "" ? new ReportPlace { Address = address } : null);
             var now = DateTimeOffset.Now;
             Func<string> report = () =>
             {
@@ -173,16 +176,18 @@ namespace AnimaTools
             var top = Look.Stack(Look.Say("What **nickname** should go on it, so the dev knows it's you? Make it a good one.", null, 15), name1, hint);
             name1.Margin = new Thickness(0, 7, 0, 4);
             middle.Children.Add(top);
-            var code = Look.Type("The dev's drop box code");
+            var code = Look.Type("The code from the dev");
             code.MaxLength = 300; code.Width = 380;
             var use = Look.Press("Use this code", () =>
             {
-                if (DropBox.Keep(DropBox.Pasted, code.Text)) Share(words);
-                else { hint.Text = DropBox.Read(code.Text) == "" ? "That isn't a drop box code. Copy the whole line from the dev's message." : "The code couldn't be saved on this PC. Use \"Just save it\" instead."; code.Focus(); }
+                if (ServerCode.Keep(DropBox.Pasted, code.Text) || DropBox.Keep(DropBox.Pasted, code.Text)) Share(words);
+                else { hint.Text = DropBox.Read(code.Text) == "" && ServerCode.Read(code.Text) == null ? "That isn't a code from the dev. Copy the whole line from the dev's message." : "The code couldn't be saved on this PC. Use \"Just save it\" instead."; code.Focus(); }
             });
-            var ask = Look.Stack(Look.Say("**Got a drop box code from the dev?** Paste it here once, and this can send your report by itself. Only use a code the dev gave you.", null, 14.5, 4), Look.Row(6, code, use));
-            var forget = Look.Link("Remove the drop box code I pasted", () => { DropBox.Forget(DropBox.Pasted); Share(words); }, 13);
-            var options = Look.Stack(address == "" ? ask : null, pasted != "" ? forget : null, words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null, address != "" ? also : null);
+            var ask = Look.Stack(Look.Say("**Got a code from the dev?** Paste it here once, and this can send your report by itself. Only use a code the dev gave you.", null, 14.5, 4), Look.Row(6, code, use));
+            var forget = Look.Link("Remove the code I pasted", () => { if (server != null) ServerCode.Forget(DropBox.Pasted); else DropBox.Forget(DropBox.Pasted); Share(words); }, 13);
+            var change = new StackPanel();
+            if (place != null) change.Children.Add(Look.Link("I got a new code from the dev", () => { change.Children.Clear(); change.Children.Add(ask); code.Focus(); }, 13));
+            var options = Look.Stack(place == null ? ask : Look.Row(0, change, server != null || pasted != "" ? forget : null), words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null, place != null ? also : null);
             Grid.SetRow(options, 1);
             middle.Children.Add(options);
             preview.Margin = new Thickness(0, 10, 0, 0);
@@ -194,11 +199,16 @@ namespace AnimaTools
                 var text = report();
                 var saved = also.IsChecked == true ? Save(words, text) : null;
                 Show("Sending...", "", "", Look.Say("It's on its way. This takes a few seconds, or half a minute if your internet is slow.", null, 16), null, true, false);
-                Later(() => { try { return Sender.Send(address, text); } catch { return false; } }, sent => Finished(words, sent, saved, true));
+                Later(() => { try { return Sender.Send(place, text); } catch { return SendAnswer.NoAnswer; } }, sent =>
+                {
+                    // It didn't arrive, so a copy stays on the desktop. That way nothing is lost while the server is off.
+                    if (sent != SendAnswer.Sent && saved == null) saved = Save(words, text);
+                    Finished(words, sent == SendAnswer.Sent, saved, sent == SendAnswer.Sent ? null : Sender.Words(sent, place.Server));
+                });
             }, true);
-            var save = Look.Press("Just save it", () => { if (ready()) Finished(words, false, Save(words, report()), false); }, address == "");
-            Show(words == null ? "Send it?" : "Send this?", address != "" ? "This is the whole report, exactly as it goes. It's sent over an encrypted connection to a **private folder in the dev's Google Drive**." : "This is the whole report. Save it, then drag it into your chat with the dev.",
-                Reader + " Your tune-up steps and virus protection are not in it.", middle, Look.Row(0, address != "" ? send : null, save, Look.Press("Go back", words == null ? (Action)(() => Results(0)) : () => Problem(words))), false);
+            var save = Look.Press("Just save it", () => { if (ready()) Finished(words, false, Save(words, report()), null); }, place == null);
+            Show(words == null ? "Send it?" : "Send this?", place != null ? "This is the whole report, exactly as it goes. It's sent over an encrypted connection to " + (place.Server ? "**the dev's own private server**. Only people the dev let in can reach it, so **Tailscale has to be on**." : "a **private folder in the dev's Google Drive**.") : "This is the whole report. Save it, then drag it into your chat with the dev.",
+                Reader + " If it can't be sent, a copy goes on your desktop. Your tune-up steps and virus protection are not in it.", middle, Look.Row(0, place != null ? send : null, save, Look.Press("Go back", words == null ? (Action)(() => Results(0)) : () => Problem(words))), false);
         }
 
         /// <summary>Saves the report on the desktop, plus the page with the score and the steps. Gives back the report's path, or null.</summary>
@@ -216,12 +226,13 @@ namespace AnimaTools
             catch { return null; }
         }
 
-        void Finished(string words, bool sent, string saved, bool tried)
+        void Finished(string words, bool sent, string saved, string trouble)
         {
+            var tried = trouble != null;
             var view = new StackPanel();
             if (sent) view.Children.Add(Look.Say("**Sent! The dev has it, so you're finished.** Thanks again, this really helps!", null, 17));
-            else if (saved != null) view.Children.Add(Look.Say((tried ? "Hmm, that didn't send. No harm done.\n" : "") + "**One last step:** drag the file below from your desktop into your chat with the dev. Thanks again, this really helps!", null, 17));
-            else view.Children.Add(Look.Say(tried ? "**It didn't send.** Check your internet, then go back and try again." : "**It couldn't be saved.** Virus protection sometimes guards the desktop. Take a picture of your results and send that to the dev.", Look.Gold, 17));
+            else if (saved != null) view.Children.Add(Look.Say((tried ? "Hmm, that didn't send. No harm done, your report is safe. " + trouble + "\n\n" : "") + (tried ? "**Or do it by hand:** drag" : "**One last step:** drag") + " the file below from your desktop into your chat with the dev. Thanks again, this really helps!", null, 17));
+            else view.Children.Add(Look.Say(tried ? "**It didn't send, and it couldn't be saved either.** " + trouble : "**It couldn't be saved.** Virus protection sometimes guards the desktop. Take a picture of your results and send that to the dev.", Look.Gold, 17));
             if (saved != null)
             {
                 view.Children.Add(Look.Divider());
@@ -252,23 +263,26 @@ namespace AnimaTools
         // ---- "CHECK WITH..." ----
         void AskHelper(Helper with, Browser browser)
         {
-            var text = CheckWith.Question(tests.Where(t => t.Result != Outcome.Skipped).Select(t => t.ReportLine()), Report.Body(found.Parts, hidePrograms));
-            var preview = Look.Type("What gets copied", text, true, true);
+            Func<string> question = () => CheckWith.Question(tests.Where(t => t.Result != Outcome.Skipped).Select(t => t.ReportLine()), Report.Body(found.Parts, hidePrograms));
+            var preview = Look.Type("What gets copied", question(), true, true);
             preview.FontFamily = Look.Mono;
             preview.FontSize = 12.5;
             preview.Margin = new Thickness(0, 10, 0, 0);
             var middle = new Grid();
-            foreach (var height in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) middle.RowDefinitions.Add(new RowDefinition { Height = height });
+            foreach (var height in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) middle.RowDefinitions.Add(new RowDefinition { Height = height });
+            var hide = Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = question(); });
+            Grid.SetRow(hide, 1);
+            middle.Children.Add(hide);
             var where = with.Site != null ? "opens " + with.Name + " in " + (browser.Program == null ? "your usual browser" : browser.Name) : with.Terminal ? "leaves the rest to you: open Claude Code" : "leaves the rest to you: open the AI you like";
             middle.Children.Add(Look.Say("This **copies the text below** and " + where + ". Then click in its message box, press **Ctrl + V**, and send it.", null, 15));
-            Grid.SetRow(preview, 1);
+            Grid.SetRow(preview, 2);
             middle.Children.Add(preview);
             var said = Look.Say("", Look.Moss, 15, 8);
-            Grid.SetRow(said, 2);
+            Grid.SetRow(said, 3);
             middle.Children.Add(said);
             var press = Look.Press(with.Site != null ? "Copy and open " + with.Name : "Copy it", () =>
             {
-                try { Clipboard.SetDataObject(text, true); }
+                try { Clipboard.SetDataObject(question(), true); }
                 catch { said.Foreground = Look.Gold; said.Text = "Another program is using the clipboard. Wait a second and try again."; return; }
                 var open = with.Site == null || Browsers.Open(with.Site, browser);
                 said.Foreground = open ? Look.Moss : Look.Gold;

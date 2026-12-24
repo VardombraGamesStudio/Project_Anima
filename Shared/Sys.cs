@@ -27,7 +27,10 @@ namespace AnimaTools
                 return found.Cast<ManagementObject>().Select(ToRow).ToList();
         }
 
-        /// <summary>The wear and error counters that belong to each drive. Windows only answers this as admin.</summary>
+        /// <summary>
+        /// The wear and error counters that belong to each drive. Windows only answers this as admin. A counter the drive doesn't
+        /// share is left out, so it can't look like a 0. State is "none" if a drive has no counters, or "denied" or "failed".
+        /// </summary>
         public static List<Row> DriveCounters()
         {
             var rows = new List<Row>();
@@ -35,16 +38,30 @@ namespace AnimaTools
             using (var disks = search.Get())
                 foreach (ManagementObject disk in disks)
                     using (disk)
-                    using (var counters = disk.GetRelated("MSFT_StorageReliabilityCounter"))
-                        foreach (ManagementObject counter in counters)
+                    {
+                        var values = new Dictionary<string, object> { { "Name", disk["FriendlyName"] }, { "State", "none" } };
+                        try
                         {
-                            var values = new Dictionary<string, object> { { "Name", disk["FriendlyName"] } };
-                            foreach (var field in new[] { "Wear", "Temperature", "TemperatureMax", "PowerOnHours", "ReadErrorsUncorrected", "WriteErrorsUncorrected" })
-                                try { values[field] = counter[field]; } catch (ManagementException) { }
-                            rows.Add(new Row(values));
-                            counter.Dispose();
+                            using (var counters = disk.GetRelated("MSFT_StorageReliabilityCounter"))
+                                foreach (ManagementObject counter in counters)
+                                    using (counter)
+                                    {
+                                        values["State"] = "ok";
+                                        foreach (var field in new[] { "Wear", "Temperature", "TemperatureMax", "PowerOnHours", "ReadErrorsUncorrected", "WriteErrorsUncorrected" })
+                                            try { values[field] = counter[field]; } catch (ManagementException) { }
+                                    }
                         }
+                        catch (Exception problem) { values["State"] = Denied(problem) ? "denied" : "failed"; }
+                        rows.Add(new Row(values));
+                    }
             return rows;
+        }
+
+        /// <summary>True if Windows said no, instead of something going wrong.</summary>
+        public static bool Denied(Exception problem)
+        {
+            var management = problem as ManagementException;
+            return problem is UnauthorizedAccessException || management != null && management.ErrorCode == ManagementStatus.AccessDenied;
         }
 
         static Row ToRow(ManagementObject found)
@@ -87,7 +104,7 @@ namespace AnimaTools
             }
         }
 
-        /// <summary>Records of the last days, newest first, up to 2000. No such list or no records means an empty list.</summary>
+        /// <summary>Records of the last days, newest first, up to Record.Most. No such list or no records means an empty list.</summary>
         public static List<Record> Records(string list, string source, int[] ids, int[] levels, int days, string field = null)
         {
             var tests = new List<string> { "Provider[@Name='" + source + "']" };
@@ -98,7 +115,7 @@ namespace AnimaTools
             try
             {
                 using (var reader = new EventLogReader(new EventLogQuery(list, PathType.LogName, "*[System[" + string.Join(" and ", tests) + "]]") { ReverseDirection = true }))
-                    for (var found = reader.ReadEvent(); found != null && records.Count < 2000; found = reader.ReadEvent())
+                    for (var found = reader.ReadEvent(); found != null && records.Count < Record.Most; found = reader.ReadEvent())
                         using (found)
                             records.Add(new Record
                             {

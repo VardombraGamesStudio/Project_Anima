@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace AnimaTools
 {
-    enum Outcome { None, Skipped, Passed, Mistakes, Crashed, Hot, Slow, Stopped, NoTemperature, OtherCard, Unclear, Changed }
+    enum Outcome { None, Skipped, Passed, Mistakes, Crashed, Hot, Slow, Stopped, NoTemperature, OtherCard, Unclear, Changed, FewLanes }
 
     /// <summary>
     /// Shared between a test and the window. Whatever sets Result first ends the test. The test has its own
@@ -25,12 +25,14 @@ namespace AnimaTools
         public double Part;                 // 0 to 1
         public int Heat, Hottest;           // degrees C
         public double Checked, Held;        // bytes
-        public int Fast, Slow, Bursts;      // processor speed in % of what's on the box
+        public int Fast, Slow, Bursts;      // processor speed in % of its base speed
+        public int Base;                    // that base speed in MHz, or 0 if Windows doesn't say
+        public LinkLook Rest, Link;         // the card slot: before the test, and at work
         public int Clock, ClockLow, ClockHigh;   // graphics card speed in MHz
         public int Looks, HotLooks;         // how often it looked at the card's speed, and how often heat held it back
         public Slowed Slowed;
         long speeds; int speedCount;        // for the usual speed, in MHz for the card and in % for the processor
-        public int Now;                     // the processor's speed right now, in %
+        public int Now;                     // right now: the processor's speed, or how busy the card is, in %
         public void AddSpeed(int speed) { speeds += speed; speedCount++; }
         readonly List<int> line = new List<int>();   // for the graph: the card's temperature, or the processor's speed
         public void Draw(int value) { lock (line) if (line.Count < 2000) line.Add(value); }
@@ -60,7 +62,6 @@ namespace AnimaTools
         }
         /// <summary>The lines after the first so many.</summary>
         public List<string> Heard(int after) { lock (log) return log.Skip(after).ToList(); }
-        public string Slot = "";            // how many lanes the graphics card used while it worked
     }
 
     abstract class HardwareTest
@@ -85,7 +86,7 @@ namespace AnimaTools
         protected HardwareTest(IWindows win, Pc pc, ToolFolder tools, string notes) { Win = win; Pc = pc; Tools = tools; Notes = notes; }
 
         public abstract int Seconds { get; }
-        public string Minutes { get { return Math.Round(Seconds / 60.0) + " min"; } }
+        public string Minutes { get { return Seconds < 45 ? Seconds + " sec" : Math.Round(Seconds / 60.0) + " min"; } }
         /// <summary>Why it can't run on this PC, or null if it can.</summary>
         protected abstract string Ready();
         protected abstract void Run();
@@ -107,7 +108,7 @@ namespace AnimaTools
 
         public static List<HardwareTest> All(IWindows win, Pc pc, ToolFolder tools, string notes)
         {
-            return new List<HardwareTest> { new GpuTest(win, pc, tools, notes), new RamTest(win, pc, tools, notes), new CpuTest(win, pc, tools, notes) };
+            return new List<HardwareTest> { new SlotTest(win, pc, tools, notes), new GpuTest(win, pc, tools, notes), new RamTest(win, pc, tools, notes), new CpuTest(win, pc, tools, notes) };
         }
 
         // ---- WHAT EACH RESULT IS CALLED, ITS COLOR, AND WHAT IT MEANS ----
@@ -126,7 +127,8 @@ namespace AnimaTools
                 case Outcome.NoTemperature: return "STOPPED, NO TEMPERATURE";
                 case Outcome.OtherCard: return "STOPPED, FOUND ANOTHER CARD";
                 case Outcome.Changed: return "NOT STARTED, FILES CHANGED";
-                default: return "DIDN'T FINISH";
+                case Outcome.FewLanes: return "USES FEW LANES AT WORK";
+                default: return "COULDN'T TELL";
             }
         }
 
@@ -145,6 +147,8 @@ namespace AnimaTools
 
         public string Meaning()
         {
+            if (Key == "slot" && Result == Outcome.FewLanes) return ((SlotTest)this).FewMeaning();
+            if (Key == "slot" && Result == Outcome.Unclear) return "This one can't say if anything is wrong, because " + Live.Detail + ". That's not a sign of a problem by itself. Try it again, or run it while a game is open.";
             var hottest = (Live.Hottest > 0 ? " Hottest it got: " + Live.Hottest + " C." : "") + (Live.ClockHigh > 0 ? " Its speed was " + Clocks() + "." : "")
                 + (Live.Slowed == Slowed.Heat ? " Heat slowed it down, so check the dust, the fans, the pump if it has one, and the paste. Your tune-up path shows how."
                 : Live.Slowed == Slowed.Maybe ? " It lost speed along the way. That's heat or a power limit, so take a look at its cooling. Your tune-up path shows how." : "") + (Live.Note != "" ? " " + Live.Note : "") + (Before != "" ? " " + Before : "");
@@ -154,7 +158,7 @@ namespace AnimaTools
                 case Outcome.Mistakes: return "That shouldn't happen, not even once. Your tune-up path says what to do." + hottest;
                 case Outcome.Crashed: return "The test program was ended by Windows or your driver. That can mean the part isn't stable. Your tune-up path says what to do." + hottest;
                 case Outcome.Hot: return "It got too warm, so it stopped. Nothing is broken. Your tune-up path says how to cool it down." + hottest;
-                case Outcome.Slow: return "It dropped below 80% of the speed on the box, usually because of heat or a power limit. Your tune-up path says what to do." + (Before != "" ? " " + Before : "");
+                case Outcome.Slow: return "It dropped below 80% of its base speed, usually because of heat or a power limit. Your tune-up path says what to do." + (Before != "" ? " " + Before : "");
                 case Outcome.Stopped: return "No mistakes up to that point." + hottest;
                 case Outcome.Skipped: return "You skipped this one. That's fine.";
                 case Outcome.None: return Reason;
@@ -167,6 +171,14 @@ namespace AnimaTools
 
         string Clocks() { return Live.ClockLow + (Live.ClockHigh > Live.ClockLow ? " to " + Live.ClockHigh : "") + " MHz"; }
 
+        /// <summary>Like "104% to 127% of its 3.6 GHz base speed, so about 3.7 to 4.6 GHz". Above 100% is boost.</summary>
+        protected string Speeds()
+        {
+            var more = Live.Slow < Live.Fast;
+            Func<int, string> ghz = part => (Live.Base * part / 100000.0).ToString("0.0", CultureInfo.InvariantCulture);
+            return (more ? Live.Slow + "% to " : "") + Live.Fast + "% of its " + (Live.Base > 0 ? PcCheck.Ghz(Live.Base) + " base speed, so about " + (more && ghz(Live.Slow) != ghz(Live.Fast) ? ghz(Live.Slow) + " to " : "") + ghz(Live.Fast) + " GHz" : "base speed, which Windows doesn't say");
+        }
+
         /// <summary>The result as one plain line for the report.</summary>
         public string ReportLine()
         {
@@ -174,11 +186,13 @@ namespace AnimaTools
             if (Live.Checked > 0) facts.Add(Text.Size(Live.Checked) + " checked");
             if (Live.Held > 0) facts.Add(Text.Size(Live.Held) + " of memory used");
             if (Live.Hottest > 0) facts.Add("hottest " + Live.Hottest + " C");
-            if (Live.Slot != "") facts.Add("card slot: " + Live.Slot);
+            if (Live.Rest != null) facts.Add("before: " + Live.Rest.Words + " (" + Live.Rest.State + ")");
+            if (Live.Link != null) facts.Add("at work: " + Live.Link.Words + " (" + Live.Link.State + ")");
+            if (Key == "slot" && Live.Looks > 0) facts.Add(Text.Many(Live.Looks, "look") + " while it was drawing");
             if (Live.Bursts > 0) facts.Add(Live.Bursts + " of " + Settings.CpuRounds.Length + " bursts done");
             if (Live.ClockHigh > 0) facts.Add("speed " + Clocks());
-            if (Live.Fast > 0) facts.Add("speed " + (Live.Slow < Live.Fast ? Live.Slow + "% to " : "") + Live.Fast + "%");
-            if (Live.Looks > 0) facts.Add("slowed by heat in " + Live.HotLooks + " of " + Live.Looks + " looks");
+            if (Live.Fast > 0) facts.Add("speed " + Speeds());
+            if (Key == "gpu" && Live.Looks > 0) facts.Add("slowed by heat in " + Live.HotLooks + " of " + Live.Looks + " looks");
             if (Key == "cpu" && Live.Fast > 0) facts.Add(Live.Slowed == Slowed.Heat ? "SLOWED BY HEAT" : Live.Slowed == Slowed.Maybe ? "lost speed, from heat or a power limit" : "kept its speed");
             if (Live.Detail != "") facts.Add("it said: " + Live.Detail);
             if (Live.Note != "") facts.Add(Live.Note);
@@ -212,21 +226,22 @@ namespace AnimaTools
         }
 
         public override int Seconds { get { return Settings.GpuSeconds; } }
-        protected override string PassedMeaning() { return "No mistakes in " + Math.Round(Live.Checked / Text.GB) + " GB of checks."; }
+        protected override string PassedMeaning() { return "No mistakes in " + Math.Round(Live.Checked / Text.GB) + " GB of checks. That's good news for these few minutes, not a promise."; }
 
         protected override string Ready()
         {
             if (Missing(ToolFolder.GpuTool) != null) return Missing(ToolFolder.GpuTool);
-            if (!Regex.IsMatch(Pc.CardNames, "NVIDIA", RegexOptions.IgnoreCase)) return "It needs an NVIDIA card, because that's the only kind whose temperature this can watch.";
-            heatNow = new CardHeat(Win);
+            if (!Pc.HasNvidia) return "It needs an NVIDIA card, because that's the only kind whose temperature this can watch.";
+            // Without NVIDIA's own tool it can still go by Windows' temperature, but only if there's no doubt which card that is.
+            var cards = Pc.Cards.Where(c => c.Name.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            if (Pc.Nvidia == null && cards.Count > 1) return "You have more than one NVIDIA card, and NVIDIA's own tool didn't say which is which. A fresh driver usually fixes that.";
+            heatNow = new CardHeat(Win, Pc.Nvidia);
             var heat = heatNow.Read("NVIDIA");
             if (heat == 0) return "Your card didn't share its temperature, so nothing could watch the heat." + heatNow.Said;
-            var text = "";
-            try { text = Win.Run("nvidia-smi.exe", "--id=0 --query-gpu=memory.free --format=csv,noheader,nounits"); } catch { }
-            var found = Regex.Match(text, @"^\s*(\d{1,7})\s*$");
+            var free = -1;
+            try { var said = Pc.Nvidia == null ? null : Nvidia.Ask(Win, Pc.Nvidia, "memory.free"); if (said != null) free = Nvidia.Number(said[0]); } catch { }
             // Without that number it goes by the size of the card, and leaves a lot more of it alone.
-            Pc.GpuFree = found.Success ? long.Parse(found.Groups[1].Value, CultureInfo.InvariantCulture) * Text.MB
-                : 0.6 * Pc.Cards.Where(c => c.Name.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0).Select(c => c.Bytes).DefaultIfEmpty(0).Max();
+            Pc.GpuFree = free >= 0 ? free * Text.MB : 0.6 * (Pc.Nvidia != null && Pc.Nvidia.Bytes > 0 ? Pc.Nvidia.Bytes : cards.Select(c => c.Bytes).DefaultIfEmpty(0).Max());
             if (heat >= Settings.GpuLimit - 10) return "Your card is already at " + heat + " C. Let it cool down, then run this again.";
             return Pc.GpuFree < 2 * Text.GB ? "Your card's memory is almost full. Close your games and programs, then run this again." : null;
         }
@@ -238,7 +253,11 @@ namespace AnimaTools
             var bytes = (long)(Pc.GpuFree - 700 * Text.MB);   // leaves some of the card's memory for Windows
             var clock = Stopwatch.StartNew();
             int blind = 0, told = 0;
-            var speed = new CardClock(Win);
+            var speed = new CardClock(Win, Pc.Nvidia);
+            // The program numbers the cards itself, with the highest bus first. Every start checks that it really took the right one.
+            var number = Pc.Nvidia == null ? 1 : 1 + Pc.NvidiaCards.Count(c => c.BusNumber > Pc.Nvidia.BusNumber);
+            var others = Enumerable.Range(1, 6).Where(n => n != number).ToList();
+            if (Pc.Nvidia != null) Live.Say("The card to test is " + Pc.Nvidia.Label + ".");
             var next10 = 0.0;
             Pc.CardSlowed = Slowed.No;
             // Ending by itself before the first round usually means not enough free memory, so it tries again with less.
@@ -246,9 +265,9 @@ namespace AnimaTools
             {
                 Live.Detail = "";
                 Live.Say("Starting " + ToolFolder.GpuTool + " with " + Text.Size(bytes) + " of your card's memory.");
-                using (var tool = new RunningTool(path, "1 " + bytes.ToString(CultureInfo.InvariantCulture), Notes))
+                using (var tool = new RunningTool(path, number + " " + bytes.ToString(CultureInfo.InvariantCulture), Notes))
                 {
-                    var ended = false;
+                    bool ended = false, wrong = false;
                     var ignored = tool.Process.StandardError.ReadToEndAsync();
                     var next = tool.Process.StandardOutput.ReadLineAsync();
                     while (true)
@@ -260,15 +279,14 @@ namespace AnimaTools
                             if (text == null) { ended = true; continue; }
                             Live.Say(text);
                             if (Regex.IsMatch(text, "Error found|ERRORS FOUND", RegexOptions.IgnoreCase)) { Live.Detail = text.Trim(); return Outcome.Mistakes; }
-                            var card = Regex.Match(text, @" test of \d+: .*\d+GB (.+)$");
-                            if (card.Success && card.Groups[1].Value.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) < 0) return Outcome.OtherCard;
+                            if (IsOther(text, Pc.Nvidia)) { wrong = true; break; }
                             var passed = Regex.Match(text, @"Passed .*checked:\s*([\d.]+)\s*GB");
                             if (passed.Success) Live.Checked += double.Parse(passed.Groups[1].Value, CultureInfo.InvariantCulture) * Text.GB;
                             else if (text.Contains("Runtime error")) Live.Detail = text.Trim();
                             next = tool.Process.StandardOutput.ReadLineAsync();
                         }
                         if (Live.Stop) return Outcome.Stopped;
-                        if (ended) break;
+                        if (ended || wrong) break;
                         if (clock.Elapsed.TotalSeconds >= Seconds) return Live.Checked > 0 ? Outcome.Passed : Outcome.Unclear;
                         Live.Part = clock.Elapsed.TotalSeconds / Seconds;
                         var heat = heatNow.Read("NVIDIA");
@@ -303,14 +321,32 @@ namespace AnimaTools
                             Live.Say((heat > 0 ? heat + " C" : "no temperature") + (Live.Clock > 0 ? ", " + Live.Clock + " MHz" + (speed.Hot ? ", SLOWED BY HEAT" : "") : ""));
                         }
                         Live.Mark(20, (heat > 0 ? heat + " C" : "no temperature") + (Live.Clock > 0 ? " " + Live.Clock + " MHz" + (speed.Hot ? " HOT" : "") : ""));
-                        // Once, when the card has had time to wake up.
-                        if (Live.Slot == "" && Live.Checked > 0) try { Live.Slot = PcCheck.ReadSlot(Win, Pc); } catch { Live.Slot = "could not be read"; }
                         for (var i = 0; i < 15 && !Live.Stop; i++) Thread.Sleep(100);
+                    }
+                    if (wrong)
+                    {
+                        Live.Checked = 0;   // that was the other card
+                        if (others.Count == 0) return Outcome.OtherCard;
+                        number = others[0];
+                        others.RemoveAt(0);
+                        Live.Say("That's another card, so it tries the next one.");
+                        tries--;
+                        bytes = (long)(bytes / 0.7);
+                        continue;
                     }
                 }
                 if (Live.Checked > 0) return Outcome.Crashed;
             }
-            return Outcome.Unclear;
+            // It ran out of numbers to try, or it never got going.
+            return others.Count < 5 ? Outcome.OtherCard : Outcome.Unclear;
+        }
+
+        /// <summary>The program says which card it took, like "test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070".</summary>
+        public static bool IsOther(string line, NvidiaCard wanted)
+        {
+            var card = Regex.Match(line, @" test of \d+: Bus=0x([0-9A-Fa-f]{2}):[0-9A-Fa-f]{2} .*\d+GB (.+)$");
+            if (!card.Success) return false;
+            return card.Groups[2].Value.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) < 0 || wanted != null && int.Parse(card.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture) != wanted.BusNumber;
         }
     }
 
@@ -334,10 +370,10 @@ namespace AnimaTools
 
         protected override string PassedMeaning()
         {
-            return "No mistakes in " + Live.Bursts + " bursts." + (Live.Fast > 0 ? " Its speed was " + (Live.Slow < Live.Fast ? Live.Slow + "% to " : "") + Live.Fast + "% of what's on the box." : "");
+            return "No mistakes in " + Live.Bursts + " bursts." + (Live.Fast > 0 ? " Its speed was " + Speeds() + "." + (Live.Fast > 100 ? " Above 100% is boost, and that's normal." : "") : "");
         }
 
-        protected override string Ready() { return Missing(ToolFolder.CpuTool) ?? (Pc.Threads < 2 ? "It needs a processor with at least 2 threads." : null); }
+        protected override string Ready() { return Missing(ToolFolder.CpuTool) ?? ((Pc.Threads > 0 ? Pc.Threads : Environment.ProcessorCount) < 2 ? "It needs a processor with at least 2 threads." : null); }
 
         protected override void Run() { Live.Result = Tools.Use(ToolFolder.CpuTool, Work, Outcome.Changed); Pc.CpuSlowed = Live.Slowed; }
 
@@ -354,10 +390,11 @@ namespace AnimaTools
 
         Outcome Work(string path)
         {
-            double done = 0, total = Settings.CpuRounds.Sum(), box = 0;
+            double done = 0, total = Settings.CpuRounds.Sum();
             var began = Win.Now;
             Pc.CpuSlowed = Slowed.No;
-            try { box = Win.Ask("Win32_Processor", "MaxClockSpeed")[0].Number("MaxClockSpeed"); } catch { }
+            Live.Base = Pc.BaseMhz;
+            if (Live.Base > 0) Live.Say("Its base speed is " + PcCheck.Ghz(Live.Base) + ". That's the 100% below, and boosting goes above it.");
             int low = 0, cool = 0;
             foreach (var seconds in Settings.CpuRounds)
             {
@@ -394,12 +431,12 @@ namespace AnimaTools
                         if (speed > 0 && clock.Elapsed.TotalSeconds >= next5)
                         {
                             next5 = clock.Elapsed.TotalSeconds + 5;
-                            Live.Say("Speed " + speed + "%" + (box > 0 ? ", about " + (box * speed / 100000).ToString("0.0", CultureInfo.InvariantCulture) + " GHz" : ""));
+                            Live.Say("Speed " + speed + "%" + (Live.Base > 0 ? ", about " + PcCheck.Ghz(Live.Base * speed / 100.0) : ""));
                         }
                         if (speed > 0) speeds.Add(speed);
                         if (speed > 0)
                         {
-                            // 100 is the speed on the box. Boosting goes above it.
+                            // 100 is the base speed. Boosting goes above it.
                             Live.Fast = Math.Max(Live.Fast, speed);
                             Live.Slow = Live.Slow > 0 ? Math.Min(Live.Slow, speed) : speed;
                             Live.Now = speed;
@@ -477,7 +514,7 @@ namespace AnimaTools
             path = Path.Combine(folder, "running.txt");
             try
             {
-                var found = Regex.Match(File.ReadAllText(path), @"^(gpu|ram|cpu) (\d{4}-\d\d-\d\d \d\d:\d\d)$");
+                var found = Regex.Match(File.ReadAllText(path), @"^(slot|gpu|ram|cpu) (\d{4}-\d\d-\d\d \d\d:\d\d)$");
                 if (found.Success) { CutKey = found.Groups[1].Value; CutWhen = found.Groups[2].Value; }
             }
             catch { }

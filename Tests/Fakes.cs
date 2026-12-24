@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace AnimaTools
 {
@@ -47,7 +48,39 @@ namespace AnimaTools
         public Func<MemoryLeft> OnMemory = () => new MemoryLeft { Free = 12.4 * Text.GB, Promise = 20 * Text.GB };
         public MemoryLeft MemoryLeft() { Check("memory"); return OnMemory(); }
         public int WindowsHeat = 47;
-        public int CardHeat(string maker) { Check("heat " + maker); return WindowsHeat; }
+        public int CardHeat(string maker, int bus) { Check("heat " + maker + " " + bus); return WindowsHeat; }
+
+        // ---- NVIDIA'S TOOL ----
+        /// <summary>The NVIDIA cards, each with what the tool says about them. A field that isn't here is [N/A], like on a real card.</summary>
+        public List<Dictionary<string, string>> NvidiaCards = new List<Dictionary<string, string>>();
+        public static Dictionary<string, string> NvidiaCard(string bus, string name, int mb, string more = "")
+        {
+            var card = new Dictionary<string, string> { { "pci.bus_id", "00000000:" + bus + ":00.0" }, { "name", name }, { "memory.total", mb.ToString() }, { "display_active", "Disabled" }, { "bar1", "16384" } };
+            foreach (var pair in more.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)) card[pair.Split('=')[0]] = pair.Split('=')[1];
+            return card;
+        }
+
+        /// <summary>Answers like the real tool: every card, or only the one after --id.</summary>
+        public string Nvidia(string arguments)
+        {
+            var id = Regex.Match(arguments, "--id=(\\S+)"); var fields = Regex.Match(arguments, "--query-gpu=(\\S+)");
+            var cards = NvidiaCards.Where(c => !id.Success || c["pci.bus_id"] == id.Groups[1].Value).ToList();
+            if (cards.Count == 0) return "No devices were found\r\n";
+            if (!fields.Success) return string.Concat(cards.Select(c => "    BAR1 Memory Usage\n        Total                             : " + c["bar1"] + " MiB\n"));
+            string value;
+            return string.Concat(cards.Select(c => string.Join(", ", fields.Groups[1].Value.Split(',').Select(f => c.TryGetValue(f, out value) ? value : "[N/A]")) + "\r\n"));
+        }
+
+        /// <summary>What happens when the card has to draw. Look number 1 is the first one after it started.</summary>
+        public Action<int> OnDraw = look => { };
+        public string DrawTrouble = ""; public bool DrawStuck = false; public int DrawBus = -99;
+        class PretendWork : CardWork
+        {
+            readonly FakeWindows win; readonly System.Threading.Timer timer; int look;
+            public PretendWork(FakeWindows win) { this.win = win; Trouble = win.DrawTrouble; win.OnDraw(1); timer = new System.Threading.Timer(o => { if (!win.DrawStuck) Pictures++; win.OnDraw(++look); }, null, 1, 5); }
+            public override void Dispose() { timer.Dispose(); }
+        }
+        public CardWork Draw(int bus) { Check("draw " + bus); DrawBus = bus; return new PretendWork(this); }
         public int VirusProtection() { Check("virus"); return Virus; }
         public List<RunningProgram> Programs() { Check("programs"); return looks++ % 2 == 0 ? First : Second; }
         public void Wait(int milliseconds) { }
@@ -71,7 +104,7 @@ namespace AnimaTools
             a["Win32_OperatingSystem"] = L(D("Caption", "Microsoft Windows 11 Pro", "BuildNumber", "22631", "LastBootUpTime", w.Today.AddDays(-9), "FreePhysicalMemory", 12.4 * Text.GB / 1024, "TotalVisibleMemorySize", 31.8 * Text.GB / 1024));
             a["Win32_BaseBoard"] = L(D("Manufacturer", "Micro-Star International Co., Ltd.", "Product", "PRO Z790-A WIFI (MS-7E07)"));
             a["Win32_BIOS"] = L(D("SMBIOSBIOSVersion", "A.G0", "ReleaseDate", new DateTime(2025, 4, 8)));
-            a["Win32_Processor"] = L(D("Name", "13th Gen Intel(R) Core(TM) i7-13700K  ", "NumberOfCores", 16, "NumberOfLogicalProcessors", 24, "LoadPercentage", 7));
+            a["Win32_Processor"] = L(D("Name", "13th Gen Intel(R) Core(TM) i7-13700K  ", "NumberOfCores", 16, "NumberOfLogicalProcessors", 24, "LoadPercentage", 7, "MaxClockSpeed", 3400));
             a["Win32_VideoController"] = L(D("Name", "Parsec Virtual Display Adapter", "DriverVersion", "0.45.0.0", "PNPDeviceID", @"ROOT\DISPLAY\0000"), D("Name", "NVIDIA GeForce RTX 4070", "DriverVersion", "32.0.16.1742", "DriverDate", new DateTime(2026, 7, 2), "PNPDeviceID", @"PCI\VEN_10DE&DEV_2786"), D("Name", "Intel(R) UHD Graphics 770", "DriverVersion", "32.0.101.7088", "PNPDeviceID", @"PCI\VEN_8086&DEV_A780"));
             w.Folders[cards] = new[] { "0000", "0001", "Properties" };
             w.Keys[cards + @"\0000|DriverDesc"] = "NVIDIA GeForce RTX 4070"; w.Keys[cards + @"\0000|HardwareInformation.qwMemorySize"] = (long)(12 * Text.GB); w.Keys[cards + @"\0001|DriverDesc"] = "Intel(R) UHD Graphics 770";
@@ -79,11 +112,15 @@ namespace AnimaTools
             w.Keys[@"HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers|HwSchMode"] = 1;
             a["Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory"] = L(D("DedicatedUsage", 1.5 * Text.GB));
             a["Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine"] = L(D("Name", "pid_1_luid_A_phys_0_eng_0_engtype_3D", "UtilizationPercentage", 5), D("Name", "pid_22_luid_A_phys_0_eng_0_engtype_3D", "UtilizationPercentage", 6), D("Name", "pid_1_luid_B_phys_0_eng_0_engtype_3D", "UtilizationPercentage", 3));
-            w.OnRun = (p, x) => p.StartsWith("powercfg") ? "Power Scheme GUID: 381b4222  (Balanced)" : x.Contains("memory.free") ? "9000\n" : x.Contains("clocks.gr") ? "2610, 0x0000000000000004\n" : x.Contains("temperature.gpu") ? "71\n" : x.Contains("pcie") ? "1, 16, 4, P0\n" : "    BAR1 Memory Usage\n        Total                             : 16384 MiB\n";
+            w.NvidiaCards.Add(NvidiaCard("01", "NVIDIA GeForce RTX 4070", 12282, "display_active=Enabled;memory.free=9000;memory.used=2900;temperature.gpu=71;clocks.gr=2610;clocks_event_reasons.active=0x0000000000000004;pcie.link.width.current=1;pcie.link.width.max=16;pcie.link.gen.current=1;pcie.link.gen.max=4;pstate=P8;utilization.gpu=3"));
+            w.OnRun = (p, x) => p.StartsWith("powercfg") ? "Power Scheme GUID: 381b4222  (Balanced)" : w.Nvidia(x);
+            w.OnDraw = look => { var card = w.NvidiaCards[0]; card["pstate"] = "P0"; card["utilization.gpu"] = "93"; card["pcie.link.gen.current"] = "4"; };
             a["Win32_PhysicalMemory"] = L(D("Capacity", 16 * Text.GB, "SMBIOSMemoryType", 34, "ConfiguredClockSpeed", 4800, "PartNumber", "F5-6000J3038F16G  "), D("Capacity", 16 * Text.GB, "SMBIOSMemoryType", 34, "ConfiguredClockSpeed", 4800, "PartNumber", "F5-6000J3038F16G  "));
             a["Win32_PageFileUsage"] = L(D("Name", @"C:\pagefile.sys", "AllocatedBaseSize", 8192, "CurrentUsage", 300));
-            a["MSFT_PhysicalDisk"] = L(D("FriendlyName", "Samsung SSD 970 EVO Plus 2TB ", "MediaType", 4, "BusType", 17, "Size", 1863 * Text.GB, "HealthStatus", 0), D("FriendlyName", "WDC WD10EZEX", "MediaType", 3, "BusType", 11, "Size", 931.5 * Text.GB, "HealthStatus", 0));
+            a["MSFT_PhysicalDisk"] = L(D("DeviceId", "0", "FriendlyName", "Samsung SSD 970 EVO Plus 2TB ", "MediaType", 4, "BusType", 17, "Size", 1863 * Text.GB, "HealthStatus", 0), D("DeviceId", "1", "FriendlyName", "WDC WD10EZEX", "MediaType", 3, "BusType", 11, "Size", 931.5 * Text.GB, "HealthStatus", 0));
             a["Win32_LogicalDisk"] = L(D("DeviceID", "C:", "Size", 1862.1 * Text.GB, "FreeSpace", 38.4 * Text.GB), D("DeviceID", "D:", "Size", 931 * Text.GB, "FreeSpace", 520 * Text.GB));
+            Func<int, string, Dictionary<string, object>> place = (disk, letter) => D("Antecedent", "\\\\SECRETPC\\root\\cimv2:Win32_DiskPartition.DeviceID=\"Disk #" + disk + ", Partition #1\"", "Dependent", "\\\\SECRETPC\\root\\cimv2:Win32_LogicalDisk.DeviceID=\"" + letter + "\"");
+            a["Win32_LogicalDiskToPartition"] = L(place(0, "C:"), place(1, "D:"));
             w.ScreenList.Add(new ScreenMode { Wide = 2560, Tall = 1440, Hz = 60, MostHz = 144, Main = true }); w.ScreenList.Add(new ScreenMode { Wide = 1920, Tall = 1080, Hz = 60, MostHz = 60 });
             a["Win32_PnPEntity?PNPClass='HIDClass'"] = L(D("HardwareID", new[] { @"HID\VID_045E&PID_02FF&IG_00", "HID_DEVICE_SYSTEM_GAME" }));
             a["Win32_PnPEntity?ConfigManagerErrorCode <> 0"] = L(D("Name", "CMDFU", "PNPClass", "", "ConfigManagerErrorCode", 28), D("Name", "Secret Printer", "PNPClass", "Printer", "ConfigManagerErrorCode", 10));
@@ -101,6 +138,6 @@ namespace AnimaTools
             return w;
         }
 
-        public static readonly string[] DeepLines = { "drive\tSamsung SSD 970 EVO Plus 2TB\t4\t41\t68\t9120\t0\t0", "drive\tWDC WD10EZEX\t-\t33\t0\t31877\t2\t0", "dump\tmini\t1\t2026-12-08", "dump\tfull\t1\t2026-12-08", "dump\tlive:WATCHDOG\t3\t2026-12-08", "boot\t48\t2026-12-15\t41", "score\t6.4", "files\trepair" };
+        public static readonly string[] DeepLines = { "drive\tSamsung SSD 970 EVO Plus 2TB\t4\t41\t68\t9120\t0\t0", "drive\tWDC WD10EZEX\t-\t33\t0\t31877\t2\t0", "dump\tmini\t1\t2026-12-08", "dump\tfull\t1\t2026-12-08", "dump\tlive:WATCHDOG\t3\t2026-09-01", "boot\t48\t2026-12-15\t41", "score\t6.4\t2026-12-23", "files\trepair" };
     }
 }

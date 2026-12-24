@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace AnimaTools
 {
@@ -25,6 +26,7 @@ namespace AnimaTools
             {
                 lines.Add("");
                 lines.Add("Hardware tests");
+                lines.Add("  A pass means nothing went wrong in those minutes. It isn't a promise that the part is fine.");
                 lines.AddRange(tests.SelectMany(t => new[] { "  " + t.ReportLine() }.Concat(t.ReportTrack().Select(l => "    " + l))));
             }
             lines.AddRange(Body(parts, hidePrograms));
@@ -40,7 +42,11 @@ namespace AnimaTools
                 lines.Add("");
                 lines.Add(part.Title);
                 if (hidePrograms && part.CanHide) lines.Add("  Left out by the tester");
-                else lines.AddRange(part.Found.Take(40).Select(f => "  " + Text.Clean(f)));
+                else
+                {
+                    lines.AddRange(part.Found.Take(40).Select(f => "  " + Text.Clean(f)));
+                    if (part.Found.Count > 40) lines.Add("  And " + Text.Many(part.Found.Count - 40, "more line"));
+                }
             }
             return lines;
         }
@@ -60,7 +66,7 @@ namespace AnimaTools
             return new List<string>
             {
                 FirstLine, "Kind: " + kind, "Nickname: " + nickname, "Created: " + now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture),
-                "Tool: version " + Settings.Version + " app, made " + toolDate, "Tool SHA-256: " + toolSha, "Permission: " + permission
+                "Tool: PC tester " + Settings.Version + ", made " + toolDate, "Report format: " + Settings.ReportFormat, "Tool SHA-256: " + toolSha, "Permission: " + permission
             };
         }
 
@@ -68,7 +74,12 @@ namespace AnimaTools
         {
             // A real one is about 4,000 characters. The drop box says no above 20,000.
             var size = lines.Sum(l => l.Length + 2);
-            while (size > Most) { size -= lines[lines.Count - 1].Length + 2; lines.RemoveAt(lines.Count - 1); }
+            if (size > Most)
+            {
+                while (size > Most) { size -= lines[lines.Count - 1].Length + 2; lines.RemoveAt(lines.Count - 1); }
+                lines.Add("");
+                lines.Add("Cut off here, because the rest didn't fit");
+            }
             var text = string.Join("\r\n", lines);
             return text + "\r\n\r\nReport SHA-256: " + Sha(Encoding.UTF8.GetBytes(text));
         }
@@ -88,27 +99,66 @@ namespace AnimaTools
         }
     }
 
-    /// <summary>Sends a report to the dev's private Drive folder. Only runs after someone presses Send.</summary>
+    enum SendAnswer { Sent, NoAnswer, BadCode, NotTaken, Full, Changed }
+
+    /// <summary>Sends a report to the dev. Only runs after someone presses Send, and only to the one place that page named.</summary>
     static class Sender
     {
-        public static bool Send(string address, string report)
+        public static SendAnswer Send(ReportPlace place, string report)
         {
-            if (!address.StartsWith("https://", StringComparison.Ordinal)) return false;
+            if (!place.Address.StartsWith("https://", StringComparison.Ordinal)) return SendAnswer.NoAnswer;
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var bytes = Encoding.UTF8.GetBytes(report);
-            var request = (HttpWebRequest)WebRequest.Create(address);
-            request.Method = "POST";
-            request.ContentType = "text/plain; charset=utf-8";
-            request.Timeout = request.ReadWriteTimeout = 30000;
-            request.UserAgent = "ProjectAnimaTools/" + Settings.Version;
-            request.ContentLength = bytes.Length;
-            using (var body = request.GetRequestStream()) body.Write(bytes, 0, bytes.Length);
-            using (var reply = (HttpWebResponse)request.GetResponse())
-            using (var reader = new StreamReader(reply.GetResponseStream(), Encoding.UTF8))
+            try
             {
-                var buffer = new char[2000];
-                var said = new string(buffer, 0, reader.ReadBlock(buffer, 0, buffer.Length));
-                return System.Text.RegularExpressions.Regex.IsMatch(said, @"^\s*\{\s*""ok""\s*:\s*true\s*\}\s*$");
+                var request = (HttpWebRequest)WebRequest.Create(place.Address);
+                request.Method = "POST";
+                request.ContentType = "text/plain; charset=utf-8";
+                request.Timeout = request.ReadWriteTimeout = 30000;
+                request.UserAgent = "ProjectAnimaTools/" + Settings.Version;
+                request.ContentLength = bytes.Length;
+                // Google answers from a second address. The dev's server never does, so the key only ever goes to the one place.
+                request.AllowAutoRedirect = !place.Server;
+                if (place.Server) request.Headers["Authorization"] = "Bearer " + place.Key;
+                using (var body = request.GetRequestStream()) body.Write(bytes, 0, bytes.Length);
+                using (var reply = (HttpWebResponse)request.GetResponse())
+                using (var reader = new StreamReader(reply.GetResponseStream(), Encoding.UTF8))
+                {
+                    var buffer = new char[2000];
+                    var said = new string(buffer, 0, reader.ReadBlock(buffer, 0, buffer.Length));
+                    if (!place.Server) return Regex.IsMatch(said, @"^\s*\{\s*""ok""\s*:\s*true\s*\}\s*$") ? SendAnswer.Sent : SendAnswer.NotTaken;
+                    // The server says which fingerprint it saved, so a report that got damaged on the way shows.
+                    var sha = Regex.Match(said, @"""sha256""\s*:\s*""([0-9a-f]{64})""");
+                    if (reply.StatusCode != HttpStatusCode.OK || !Regex.IsMatch(said, @"""ok""\s*:\s*true") || !sha.Success) return SendAnswer.NotTaken;
+                    return sha.Groups[1].Value == Report.Sha(bytes) ? SendAnswer.Sent : SendAnswer.Changed;
+                }
+            }
+            catch (WebException problem)
+            {
+                var reply = problem.Response as HttpWebResponse;
+                if (reply == null) return SendAnswer.NoAnswer;
+                using (reply)
+                    switch ((int)reply.StatusCode)
+                    {
+                        case 401: case 403: return SendAnswer.BadCode;
+                        case 400: case 413: case 422: return SendAnswer.NotTaken;
+                        case 429: case 507: return SendAnswer.Full;
+                        default: return SendAnswer.NoAnswer;
+                    }
+            }
+            catch (IOException) { return SendAnswer.NoAnswer; }
+        }
+
+        /// <summary>What went wrong, and what the person can do about it.</summary>
+        public static string Words(SendAnswer answer, bool server)
+        {
+            switch (answer)
+            {
+                case SendAnswer.BadCode: return "The dev's server doesn't know your code any more. Ask the dev for a new one.";
+                case SendAnswer.NotTaken: return "It got there, but wasn't accepted. Send the dev the saved file instead.";
+                case SendAnswer.Full: return "The dev's server can't take more reports right now. Try again later, or send the dev the saved file.";
+                case SendAnswer.Changed: return "It got there damaged. Try it once more.";
+                default: return server ? "The dev's server didn't answer. Check that Tailscale is on. The server can also be off for a while." : "There was no answer. Check your internet, then try again.";
             }
         }
     }

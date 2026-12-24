@@ -13,7 +13,7 @@
   <ItemGroup>
     <Compile Include="../Shared/*.cs" />
     <Compile Include="../Tests/Fakes.cs;../Tests/Demo.cs" Condition="'$(Demo)' == 'true'" />
-    <Reference Include="PresentationCore;PresentationFramework;WindowsBase;System.Xaml;System.Management;System.Windows.Forms" />
+    <Reference Include="PresentationCore;PresentationFramework;WindowsBase;System.Xaml;System.Management;System.Security;System.Windows.Forms" />
     <None Include="art/*" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../DeepCheck/DeepCheck.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

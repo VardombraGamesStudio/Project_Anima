@@ -62,7 +62,7 @@ namespace AnimaTools
                 {
                     case ShaAnswer.Same:
                         answer.Text = "They match"; answer.Foreground = Look.Moss;
-                        more.Text = update != null ? "This is the file from the dev's page. The setup closes this app and puts the new version over the old one." : "This file is exactly the one that SHA belongs to. That only means something if you got the SHA from the dev's own page or message.";
+                        more.Text = update != null ? "This is the file the dev made. The setup closes this app and puts the new version over the old one." : "This file is exactly the one that SHA belongs to. That only means something if you got the SHA from the dev's own page or message.";
                         if (update != null && file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) install.Visibility = Visibility.Visible;
                         break;
                     case ShaAnswer.Different:
@@ -116,7 +116,7 @@ namespace AnimaTools
         void CheckUpdates()
         {
             const string title = "Updates";
-            var mine = "**Yours was made on " + Built.Date + ".**";
+            var mine = "**You have " + Settings.Version + ", made on " + Built.Date + ".**";
             if (Updates.Place == "") { Show(title, "", "", Look.Say(mine + " There's no update page yet. The dev will send new versions by message.", null, 16)); return; }
             Show(title, "This only looks at one small text file on the dev's GitHub page.", "GitHub sees your internet address, like any website you open.", Look.Say(mine + " Looking for a newer one...", null, 16));
             var here = shown;
@@ -129,9 +129,9 @@ namespace AnimaTools
                 else if (!Updates.IsNewer(got.Item2.Made)) view = Look.Stack(Look.Heading("You have the newest one", 28, 0, Look.Moss), Look.Say(mine, null, 15, 6));
                 else
                 {
-                    view = Look.Stack(Look.Heading("There's a newer one", 28, 0, Look.Ember), Look.Say(mine + " The new one was made on **" + got.Item2.Made + "**.", null, 15, 6),
-                        Promise(1, "Press **Open the download page**, and download the setup there."), Promise(2, "Come back here and press **I have it**."), Promise(3, "Pick the file. The app checks it's the real one, and then you can install it."));
-                    buttons = Look.Row(0, Look.Press("Open the download page", () => Browsers.Open(got.Item2.Page), true), Look.Press("I have it", () => Sha(got.Item2)));
+                    view = Look.Stack(Look.Heading("There's a newer one", 28, 0, Look.Ember), Look.Say(mine + " The new one" + (got.Item2.Version != "" ? " is **" + got.Item2.Version + "** and" : "") + " was made on **" + got.Item2.Made + "**.", null, 15, 6),
+                        Promise(1, "Get the new setup **the same way you got this one**. It's not on this page, only its date and SHA are."), Promise(2, "Come back here and press **I have it**."), Promise(3, "Pick the file. The app checks it's the real one, and then you can install it."));
+                    buttons = Look.Row(0, Look.Press("I have it", () => Sha(got.Item2), true));
                 }
                 Show(title, "This only looks at one small text file on the dev's GitHub page.", "This app never downloads or installs anything by itself.", view, buttons);
             });

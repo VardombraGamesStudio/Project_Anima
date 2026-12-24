@@ -10,6 +10,7 @@ namespace AnimaTools
     class CardHeat
     {
         readonly IWindows win;
+        readonly NvidiaCard card;
         int silent;
 
         /// <summary>Who answered last: "NVIDIA", "Windows", or empty if nobody did.</summary>
@@ -17,27 +18,28 @@ namespace AnimaTools
         /// <summary>A sentence about why NVIDIA's tool had no temperature. It helps the dev find out why.</summary>
         public string Said = "";
 
-        public CardHeat(IWindows win) { this.win = win; }
+        /// <summary>With a card, only that one is asked. Without one, it's whatever Windows knows.</summary>
+        public CardHeat(IWindows win, NvidiaCard card = null) { this.win = win; this.card = card; }
 
         /// <summary>In degrees C, or 0 if nobody knows.</summary>
         public int Read(string maker)
         {
             var heat = 0;
             // After two misses in a row it isn't asked again, because waiting for it could take too long during a test.
-            if (maker == "NVIDIA" && silent < 2)
+            if (card != null && silent < 2)
             {
                 try
                 {
-                    var text = win.Run("nvidia-smi.exe", "--id=0 --query-gpu=temperature.gpu --format=csv,noheader,nounits");
-                    heat = Parse(text);
-                    if (heat == 0) Said = " NVIDIA's tool said: " + Text.Clean((text ?? "").Trim(), 80);
+                    var text = Nvidia.Ask(win, card, "temperature.gpu");
+                    heat = text == null ? 0 : Parse(text[0]);
+                    if (heat == 0) Said = " NVIDIA's tool said: " + (text == null ? "nothing useful" : Text.Clean(text[0], 80));
                 }
                 catch { Said = " NVIDIA's tool didn't answer"; }
                 silent = heat > 0 ? 0 : silent + 1;
             }
             From = heat > 0 ? "NVIDIA" : "";
             if (heat > 0) return heat;
-            try { heat = Sane(win.CardHeat(maker)); } catch { }
+            try { heat = Sane(win.CardHeat(maker, card == null ? -1 : card.BusNumber)); } catch { }
             if (heat > 0) From = "Windows";
             return heat;
         }

@@ -11,21 +11,22 @@ namespace AnimaTools
         static readonly string[] Names = { "clocks_event_reasons.active", "clocks_throttle_reasons.active" };
 
         readonly IWindows win;
+        readonly NvidiaCard card;
         int name, misses;
 
         public int Mhz;
         /// <summary>True when the card slows itself down because it's too warm.</summary>
         public bool Hot;
 
-        public CardClock(IWindows win) { this.win = win; }
+        public CardClock(IWindows win, NvidiaCard card) { this.win = win; this.card = card; }
 
         public bool Read()
         {
-            while (name < Names.Length)
+            while (card != null && name < Names.Length)
             {
-                var text = "";
-                try { text = win.Run("nvidia-smi.exe", "--id=0 --query-gpu=clocks.gr," + Names[name] + " --format=csv,noheader,nounits"); } catch { }
-                if (Parse(text)) { misses = 0; return true; }
+                string[] text = null;
+                try { text = Nvidia.Ask(win, card, "clocks.gr," + Names[name]); } catch { }
+                if (text != null && Parse(string.Join(", ", text))) { misses = 0; return true; }
                 // One miss can happen. After two in a row it tries the other name, and then it gives up.
                 if (++misses < 2) return false;
                 misses = 0;

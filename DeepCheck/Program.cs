@@ -56,9 +56,10 @@ namespace AnimaTools
         /// <summary>If one reading fails, the others still work.</summary>
         static void Send(StreamWriter writer, string name, Func<IEnumerable<string>> read)
         {
-            List<string> lines;
-            try { lines = read().ToList(); } catch { lines = new List<string>(); }
-            if (lines.Count == 0) lines.Add("fail\t" + name);
+            var lines = new List<string>();
+            var why = "failed";
+            try { lines = read().ToList(); } catch (Exception problem) { if (Sys.Denied(problem)) why = "denied"; }
+            if (lines.Count == 0) lines.Add("fail\t" + name + "\t" + why);
             foreach (var line in lines) writer.WriteLine(line);
         }
 
@@ -71,7 +72,9 @@ namespace AnimaTools
             return Sys.DriveCounters().Select(d =>
             {
                 var name = new string(d.Text("Name").Where(c => c >= ' ' && c < 127).Take(80).ToArray()).Trim();
-                return string.Join("\t", new[] { "drive", name == "" ? "Drive" : name, Whole(d, "Wear"), Whole(d, "Temperature"), Whole(d, "TemperatureMax"), Whole(d, "PowerOnHours"), Whole(d, "ReadErrorsUncorrected"), Whole(d, "WriteErrorsUncorrected") });
+                if (name == "") name = "A drive without a name";
+                if (d.Text("State") != "ok") return "nodrive\t" + name + "\t" + d.Text("State");
+                return string.Join("\t", new[] { "drive", name, Whole(d, "Wear"), Whole(d, "Temperature"), Whole(d, "TemperatureMax"), Whole(d, "PowerOnHours"), Whole(d, "ReadErrorsUncorrected"), Whole(d, "WriteErrorsUncorrected") });
             });
         }
 
@@ -85,13 +88,22 @@ namespace AnimaTools
             yield return "dump\tfull\t" + (full.Exists ? "1\t" + Day(full.LastWriteTime) : "0\t-");
             var live = new DirectoryInfo(Path.Combine(windows, "LiveKernelReports"));
             if (!live.Exists) yield break;
-            foreach (var folder in live.GetDirectories().Where(f => Regex.IsMatch(f.Name, "^[A-Za-z0-9_-]{1,40}\\z")).Take(20)) yield return Count("live:" + folder.Name, folder.FullName);
+            var folders = new DirectoryInfo[0];
+            var why = "";
+            try { folders = live.GetDirectories(); } catch (Exception problem) { why = Sys.Denied(problem) ? "denied" : "failed"; }
+            if (why != "") yield return "dump\tlive\t" + why;
+            foreach (var folder in folders.Where(f => Regex.IsMatch(f.Name, "^[A-Za-z0-9_-]{1,40}\\z")).Take(20)) yield return Count("live:" + folder.Name, folder.FullName);
         }
 
         static string Count(string kind, string folder)
         {
-            var files = Directory.Exists(folder) ? new DirectoryInfo(folder).GetFiles("*.dmp") : new FileInfo[0];
-            return "dump\t" + kind + "\t" + files.Length + "\t" + (files.Length > 0 ? Day(files.Max(f => f.LastWriteTime)) : "-");
+            try
+            {
+                var files = new DirectoryInfo(folder).GetFiles("*.dmp");
+                return "dump\t" + kind + "\t" + files.Length + "\t" + (files.Length > 0 ? Day(files.Max(f => f.LastWriteTime)) : "-");
+            }
+            catch (DirectoryNotFoundException) { return "dump\t" + kind + "\t0\t-"; }
+            catch (Exception problem) { return "dump\t" + kind + "\t" + (Sys.Denied(problem) ? "denied" : "failed"); }
         }
 
         // ---- 3. HOW LONG THE PC TAKES TO START ----
@@ -107,7 +119,7 @@ namespace AnimaTools
         static IEnumerable<string> Stability()
         {
             var newest = Sys.Ask("Win32_ReliabilityStabilityMetrics", "SystemStabilityIndex, TimeGenerated", null, @"root\cimv2").Where(r => r.Date("TimeGenerated") != null).OrderByDescending(r => r.Date("TimeGenerated")).FirstOrDefault();
-            if (newest != null) yield return "score\t" + Math.Max(0, Math.Min(10, newest.Number("SystemStabilityIndex"))).ToString("0.0", CultureInfo.InvariantCulture);
+            if (newest != null && newest.Has("SystemStabilityIndex")) yield return "score\t" + Math.Max(0, Math.Min(10, newest.Number("SystemStabilityIndex"))).ToString("0.0", CultureInfo.InvariantCulture) + "\t" + Day(newest.Date("TimeGenerated").Value);
         }
 
         // ---- 5. IF WINDOWS' OWN FILES ARE FINE ----

@@ -23,11 +23,14 @@ namespace AnimaTools
         static int good, bad;
         static void Is(string what, bool right) { if (right) good++; else { bad++; Console.WriteLine("WRONG: " + what); } }
         static readonly DateTimeOffset Now = new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
+        static readonly DateTime Today = new DateTime(2026, 12, 24);
         static readonly string Sha64 = new string('a', 64);
 
-        public static int Run()
+        /// <summary>All of them, or only the ones named after "--", like: dotnet run --project Tests -- Slot Memory.</summary>
+        public static int Run(string[] only)
         {
-            Scan(); BrokenWindows(); Errors(); Deep(); Reports(); Hostile(); Page(); Fingerprints(); Online(); Sending(); Tools(); Heat(); Notes(); Memory(); Kept();
+            foreach (var group in new Action[] { Scan, Cards, Slot, Unknown, BrokenWindows, Errors, Deep, Reports, Hostile, Page, Fingerprints, Online, Sending, Tools, Heat, Notes, Memory, Kept })
+                if (only.Length == 0 || only.Contains(group.Method.Name)) group();
             Console.WriteLine(good + " right, " + bad + " wrong");
             return bad == 0 ? 0 : 1;
         }
@@ -45,21 +48,124 @@ namespace AnimaTools
         static void Scan()
         {
             var win = FakeWindows.Gamer(); var pc = new Pc(); var all = All(Read(win, pc, false));
-            foreach (var want in new[] { "11 Pro 23H2 (build 22631)", "Last full restart: 9 days ago", "13th Gen Intel(R) Core(TM) i7-13700K - 16 cores, 24 threads", "NVIDIA GeForce RTX 4070", "1 of 16", "Samsung SSD 970 EVO Plus 2TB", "2560 x 1440", "Xbox controller" }) Is("the check finds \"" + want + "\"", all.Contains(want));
+            foreach (var want in new[] { "11 Pro 23H2 (build 22631)", "Last full restart: 9 days ago", "13th Gen Intel(R) Core(TM) i7-13700K - 16 cores, 24 threads", "NVIDIA GeForce RTX 4070", "Card slot right now: 1 of 16 lanes, PCIe 1 of 4 (resting, P8). Cards drop lanes", "Base speed: 3.4 GHz", "Resizable BAR: on. The processor can reach all 12 GB at once", "C: 38.4 GB free of 1862.1 GB, on Samsung SSD 970 EVO Plus 2TB", "D: 520 GB free of 931 GB, on WDC WD10EZEX", "Video memory in use: 2.8 GB of 12 GB", "Sold as: 6000 MT/s, going by the model number", "XMP may be off, but", "Samsung SSD 970 EVO Plus 2TB", "2560 x 1440", "Xbox controller" }) Is("the check finds \"" + want + "\"", all.Contains(want));
             Is("nothing failed to read", !all.Contains("could not be read") && !all.Contains("Could not be read"));
             Is("the pretend screen isn't a graphics card", !pc.CardNames.Contains("Parsec"));
             Is("a printer isn't listed", !all.Contains("Printer"));
-            Is("few lanes are noticed", pc.FewLanes);
-            var other = new Pc(); win.OnRun = (p, x) => "1, 16, 4, P8\n";
-            Is("a resting card isn't blamed for its lanes", PcCheck.ReadSlot(win, other).StartsWith("up to 16 lanes") && !other.FewLanes && !other.BadLink);
-            win.OnRun = (p, x) => "1, 16, 4, P2\n";
-            Is("a working card with one lane is", PcCheck.ReadSlot(win, other) == "only using 1 of 16 lanes, PCIe 4" && other.BadLink);
-            win.OnRun = (p, x) => "16, 16, 4, P2\n";
-            Is("a working card with every lane is fine", PcCheck.ReadSlot(win, other) == "16 lanes, PCIe 4" && !other.FewLanes);
+            Is("one look at a resting card is never a problem", pc.AskSlot && !pc.FewLanes && !pc.BadLink);
+            Is("then it says to run the card slot test", new TuneUp(pc, k => Outcome.Skipped, win.Today).Tune.Steps.Any(t => t.Title == "Run the card slot test"));
+            Is("the PC's name in Windows' drive list never gets out", !all.Contains("SECRET"));
 
             // It must never even ask for anything that says who someone is.
             var asked = string.Join("\n", win.Asked);
             Is("never asks for names, numbers or addresses of a person or PC", !Regex.IsMatch(asked, "UserName|SerialNumber|UUID|IPAddress|MACAddress|MainWindowTitle|CommandLine|ExecutablePath|CSName|DNSHostName|RegisteredUser|Organization", RegexOptions.IgnoreCase));
+        }
+
+        /// <summary>One PC with two NVIDIA cards, one with NVIDIA and built-in graphics, and one without NVIDIA.</summary>
+        static void Cards()
+        {
+            var win = FakeWindows.Gamer();
+            Is("one NVIDIA card next to built-in graphics is found", Nvidia.Cards(win).Count == 1 && Nvidia.Cards(win)[0].BusNumber == 1);
+            win.Answers["Win32_VideoController"].Add(new Dictionary<string, object>(win.Answers["Win32_VideoController"][1]) { ["Name"] = "NVIDIA GeForce GTX 1060" });
+            win.NvidiaCards.Insert(0, FakeWindows.NvidiaCard("0A", "NVIDIA GeForce GTX 1060", 6144, "memory.used=100;temperature.gpu=33;clocks.gr=139;clocks_event_reasons.active=0x40;pcie.link.width.current=4;pcie.link.width.max=16;pcie.link.gen.current=3;pcie.link.gen.max=3;pstate=P2;bar1=256"));
+            win.Asked.Clear();
+            var pc = new Pc(); var all = All(Read(win, pc, false));
+            Is("with two cards, the one with the screen is picked", pc.NvidiaCards.Count == 2 && pc.Nvidia.Name == "NVIDIA GeForce RTX 4070");
+            Is("each card gets its own lines", all.Contains("Temperature right now, NVIDIA GeForce RTX 4070 (bus 01): 71 C") && all.Contains("Temperature right now, NVIDIA GeForce GTX 1060 (bus 0A): 33 C") && all.Contains("Card slot right now, NVIDIA GeForce GTX 1060 (bus 0A): 4 of 16 lanes, PCIe 3 of 3 (awake, P2)") && all.Contains("Video memory in use, NVIDIA GeForce GTX 1060 (bus 0A): 100 MB of 6 GB"));
+            Is("the other card's memory window isn't mixed in", pc.Bar == true);
+            Is("every question after the first one names its card", win.Asked.Where(a => a.StartsWith("nvidia-smi") && !a.Contains("--query-gpu=pci.bus_id,")).All(a => Regex.IsMatch(a, "--id=00000000:(01|0A):00\\.0 ")) && !win.Asked.Any(a => a.Contains("--id=0 ")));
+            pc.Nvidia = pc.NvidiaCards[1];
+            var clock = new CardClock(win, pc.Nvidia); Is("speed and heat follow the picked card", clock.Read() && clock.Mhz == 139 && clock.Hot && new CardHeat(win, pc.Nvidia).Read("NVIDIA") == 33);
+            const string took = "Standard 5-minute test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070";
+            Is("the memory test notices the wrong card", GpuTest.IsOther(took, pc.Nvidia) && !GpuTest.IsOther(took, pc.NvidiaCards[0]) && GpuTest.IsOther(took.Replace("NVIDIA GeForce RTX 4070", "Intel(R) UHD Graphics 770"), null) && !GpuTest.IsOther(took, null) && !GpuTest.IsOther("Passed 0.1 seconds", pc.Nvidia));
+
+            win = FakeWindows.Gamer(); win.NvidiaCards.Clear(); win.Answers["Win32_VideoController"].RemoveAll(c => ((string)c["Name"]).Contains("NVIDIA"));
+            win.Answers["Win32_VideoController"].Add(new Dictionary<string, object> { { "Name", "AMD Radeon RX 7800 XT" }, { "DriverVersion", "32.0.1" }, { "PNPDeviceID", @"PCI\VEN_1002" } }); win.Asked.Clear();
+            pc = new Pc(); all = All(Read(win, pc, false)); var tests = HardwareTest.All(win, pc, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere");
+            Is("without an NVIDIA card nothing fails, and it says what it can't do", all.Contains("AMD Radeon RX 7800 XT") && all.Contains("Card slot: can only be read on NVIDIA cards") && all.Contains("Resizable BAR: can only be checked on NVIDIA cards") && all.Contains("Video memory in use: 1.5 GB, all graphics chips added up") && !all.Contains("ould not be read") && pc.Bar == null);
+            Is("it doesn't even ask NVIDIA's tool then", !win.Asked.Any(a => a.StartsWith("nvidia-smi")));
+            tests[0].Start(); Is("the card slot test says it needs NVIDIA", tests[0].Result == Outcome.None && tests[0].Reason.Contains("NVIDIA") && win.DrawBus == -99);
+
+            win = FakeWindows.Gamer(); win.NvidiaCards[0]["bar1"] = "256"; pc = new Pc(); all = All(Read(win, pc, false));
+            Is("a small window is \"looks off\", with a way to be sure", pc.Bar == false && all.Contains("Resizable BAR: looks off. The processor can reach 256 MB of 12 GB at once") && all.Contains("NVIDIA's own app says it for sure"));
+            Is("its step starts with making sure", new TuneUp(pc, k => Outcome.Skipped, win.Today).Tune.Steps.Any(s => s.Title == "Check Resizable BAR" && s.How[0].StartsWith("Make sure first")));
+            win.NvidiaCards[0]["bar1"] = "4096"; pc = new Pc(); all = All(Read(win, pc, false));
+            Is("something in between is not clear", pc.Bar == null && all.Contains("Resizable BAR: not clear."));
+            win.NvidiaCards[0]["bar1"] = "[N/A]"; pc = new Pc(); Is("no answer is no answer", All(Read(win, pc, false)).Contains("Resizable BAR: could not be read") && pc.Bar == null);
+            win.NvidiaCards.Clear(); pc = new Pc(); all = All(Read(win, pc, false));
+            Is("a silent NVIDIA tool leaves the rest alone", all.Contains("Card slot: NVIDIA's tool didn't answer, so it's unknown") && all.Contains("Temperature right now: 47 C (Windows says so)") && all.Contains("DirectX 12: yes"));
+        }
+
+        /// <summary>The card slot test, with a pretend card that wakes up, stays slow or says nothing.</summary>
+        static void Slot()
+        {
+            Settings.SlotSeconds = 2; Settings.SlotPause = 40;
+            Func<Action<FakeWindows>, Tuple<HardwareTest, Pc, FakeWindows>> run = change =>
+            {
+                var win = FakeWindows.Gamer(); var pc = new Pc(); PcCheck.Fill(new PcCheck(win, pc).Parts[2]); change(win);
+                var test = HardwareTest.All(win, pc, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere")[0]; test.Start(); return Tuple.Create(test, pc, win);
+            };
+            Func<string, string, Action<FakeWindows>> wakes = (lanes, state) => win => win.OnDraw = look => { var c = win.NvidiaCards[0]; c["pcie.link.width.current"] = lanes; c["pstate"] = state; c["pcie.link.gen.current"] = "4"; c["utilization.gpu"] = "90"; };
+            var clock = System.Diagnostics.Stopwatch.StartNew(); var got = run(wakes("16", "P0")); var full = got.Item1;
+            Is("a card that wakes up gets its lanes back", full.Result == Outcome.Passed && got.Item2.Lanes == "16 of 16" && !got.Item2.FewLanes && got.Item3.DrawBus == 1);
+            Is("it stops as soon as it knows", clock.Elapsed.TotalSeconds < 1.5);
+            Is("the report has both, before and at work", full.ReportLine().Contains("before: 1 of 16 lanes, PCIe 1 of 4 (resting, P8)") && full.ReportLine().Contains("at work: 16 of 16 lanes, PCIe 4 of 4 (awake, P0)") && full.Meaning().Contains("drops to 1 when it rests, and that's normal"));
+            got = run(wakes("1", "P0"));
+            Is("one lane at work is noticed", got.Item1.Result == Outcome.FewLanes && got.Item2.BadLink && got.Item1.Meaning().Contains("doesn't mean the card is bad"));
+            var step = new TuneUp(got.Item2, k => k == "slot" ? Outcome.FewLanes : Outcome.Skipped, got.Item3.Today).Fix.Steps.First(s => s.Title.Contains("plugged in"));
+            Is("its step has the slot, sharing, the BIOS and the riser", new[] { "slot", "share", "BIOS", "riser" }.All(w => string.Join(" ", step.How).Contains(w)) && step.Why.Contains("doesn't mean the card is bad"));
+            got = run(wakes("8", "P0")); Is("half the lanes is fine", got.Item1.Result == Outcome.Passed && !got.Item2.FewLanes && got.Item1.Meaning().Contains("8 is still fine"));
+            got = run(wakes("1", "P8")); Is("a card that never wakes up proves nothing", got.Item1.Result == Outcome.Unclear && !got.Item2.BadLink && got.Item1.Meaning().Contains("didn't wake up enough"));
+            got = run(win => { wakes("1", "P0")(win); win.DrawStuck = true; }); Is("no pictures means no proof either", got.Item1.Result == Outcome.Unclear && !got.Item2.BadLink && got.Item1.Meaning().Contains("never started drawing"));
+            got = run(win => win.DrawTrouble = "DirectX didn't find that NVIDIA card"); Is("a card it can't draw on is said", got.Item1.Result == Outcome.Unclear && got.Item1.ReportLine().Contains("DirectX didn't find that NVIDIA card"));
+            got = run(win => win.OnDraw = look => win.NvidiaCards[0].Remove("pcie.link.width.current")); Is("a card that stops answering is no answer", got.Item1.Result == Outcome.Unclear && got.Item1.Meaning().Contains("stopped answering"));
+            got = run(win => win.NvidiaCards[0].Remove("pcie.link.width.max")); Is("a card that doesn't share its lanes isn't tested", got.Item1.Result == Outcome.None && got.Item3.DrawBus == -99);
+            got = run(win => win.OnDraw = look => { wakes("16", "P0")(win); win.NvidiaCards[0]["temperature.gpu"] = "85"; }); Is("too warm ends it", got.Item1.Result == Outcome.Hot);
+            var slow = FakeWindows.Gamer(); var who = new Pc(); PcCheck.Fill(new PcCheck(slow, who).Parts[2]); wakes("1", "P0")(slow); Settings.SlotSeconds = 20;
+            var stopped = HardwareTest.All(slow, who, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere")[0]; new Thread(() => { Thread.Sleep(300); stopped.Live.Stop = true; }).Start(); clock.Restart(); stopped.Start();
+            Is("it can be stopped", stopped.Result == Outcome.Stopped && clock.Elapsed.TotalSeconds < 2 && !who.BadLink);
+        }
+
+        /// <summary>Windows that doesn't answer everything. Missing must stay missing, and never turn into 0 or "fine".</summary>
+        static void Unknown()
+        {
+            Func<Action<FakeWindows>, Tuple<string, Pc>> read = change => { var win = FakeWindows.Gamer(); change(win); var pc = new Pc(); return Tuple.Create(All(Read(win, pc, false)), pc); };
+            var got = read(w => w.Answers.Remove("Win32_PhysicalMemory"));
+            Is("no memory sticks still leaves the rest of the memory part", got.Item1.Contains("The memory sticks could not be read") && got.Item1.Contains("19.4 GB in use, 12.4 GB free") && got.Item1.Contains("Paging file: C: 8 GB") && got.Item2.RamSpeed == 0);
+            got = read(w => { w.Answers.Remove("Win32_Processor"); w.Keys[@"HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0|ProcessorNameString"] = "AMD Ryzen 7 5800X"; });
+            Is("no processor answer uses the name Windows has elsewhere", got.Item1.Contains("AMD Ryzen 7 5800X - cores unknown") && !new Score(got.Item2, Today).Parts[1].Why.Contains("0 cores"));
+            got = read(w => w.Answers.Remove("Win32_Processor")); Is("no processor at all is said, not guessed", got.Item1.Contains("The processor could not be read"));
+
+            Func<int, string, int, double, Dictionary<string, object>> stick = (type, model, speed, gb) => new Dictionary<string, object> { { "Capacity", gb * Text.GB }, { "SMBIOSMemoryType", type }, { "PartNumber", model }, { "ConfiguredClockSpeed", speed == 0 ? null : (object)speed } };
+            Func<Dictionary<string, object>[], Tuple<string, Pc>> memory = sticks => read(w => w.Answers["Win32_PhysicalMemory"] = sticks.ToList());
+            got = memory(new[] { stick(26, "F4-3600C16-8GVK", 3200, 8), stick(26, "F4-3200C16-16GVK", 3200, 16) });
+            Is("mixed sticks are all listed, and the slowest one counts", got.Item1.Contains("1 x 8 GB DDR4 at 3200 MT/s") && got.Item1.Contains("1 x 16 GB DDR4 at 3200 MT/s") && got.Item1.Contains("Sold as: 3200 and 3600 MT/s") && got.Item1.Contains("aren't all the same kind") && got.Item2.RamMade == 3200 && !got.Item1.Contains("slower than it was sold as"));
+            got = memory(new[] { stick(34, "F5-6000J3038F16G", 4800, 16), stick(34, "MYSTERY", 4800, 16) });
+            Is("one unknown model number isn't guessed", got.Item1.Contains("Sold as: 6000 MT/s going by 1 of 2 model numbers. The rest don't say") && got.Item2.RamMade == 0);
+            got = memory(new[] { stick(34, "MYSTERY", 0, 16) }); Is("an unknown speed is unknown", got.Item1.Contains("1 x 16 GB DDR5, speed unknown") && got.Item1.Contains("Sold as: unknown") && got.Item2.RamSpeed == 0 && !new TuneUp(got.Item2, k => Outcome.Skipped, Today).Tune.Steps.Any(s => s.Title.Contains("memory")));
+            got = memory(new[] { stick(34, "MYSTERY", 99999, 0) }); Is("nonsense numbers are unknown too", got.Item1.Contains("Total size unknown") && got.Item1.Contains("speed unknown") && got.Item2.Ram > 30);
+            Is("nobody is told that XMP is off for sure", !Regex.IsMatch(All(Read(FakeWindows.Gamer(), new Pc(), false)), "(XMP|EXPO)[^,.]* is (off|disabled)", RegexOptions.IgnoreCase));
+            Is("the setting has the right name", PcCheck.Profile(new Pc { Cpu = "Intel Core i7" }) == "XMP" && PcCheck.Profile(new Pc { Cpu = "AMD Ryzen 7 7800X3D", RamType = "DDR5" }) == "EXPO" && PcCheck.Profile(new Pc { Cpu = "AMD Ryzen 7 5800X", RamType = "DDR4" }).StartsWith("XMP") && PcCheck.Profile(new Pc()) == "XMP or EXPO");
+
+            got = read(w => w.Answers.Remove("Win32_LogicalDiskToPartition")); Is("no list of places means nobody guesses the drive", got.Item1.Contains("C: 38.4 GB free of 1862.1 GB, and Windows doesn't say which drive it's on"));
+            got = read(w => w.Answers["MSFT_PhysicalDisk"][1]["DeviceId"] = "0"); Is("two drives with one number are not a match", got.Item1.Contains("C: 38.4 GB free of 1862.1 GB, and Windows doesn't say"));
+            got = read(w => w.Answers["Win32_LogicalDisk"][1]["Size"] = 5000 * Text.GB); Is("a letter that's bigger than its drive isn't on it", got.Item1.Contains("D: 520 GB free of 5000 GB, and Windows doesn't say"));
+            got = read(w => { w.Answers["Win32_LogicalDisk"][0].Remove("FreeSpace"); w.Answers["MSFT_PhysicalDisk"][0].Remove("HealthStatus"); });
+            Is("unknown free space isn't a full drive", got.Item1.Contains("C: free space unknown of 1862.1 GB") && !new TuneUp(got.Item2, k => Outcome.Skipped, Today).Fix.Steps.Any(s => s.Title.Contains("Make room")));
+            Is("unknown health isn't healthy", got.Item1.Contains("health unknown") && !new TuneUp(got.Item2, k => Outcome.Skipped, Today).Good.Any(g => g.Contains("healthy")));
+            Is("it says that hidden programs aren't listed", got.Item1.Contains("Programs without a window aren't listed"));
+        }
+
+        /// <summary>Windows can have more records than this looks at.</summary>
+        static void Capped()
+        {
+            var win = FakeWindows.Gamer(); win.Lists.Remove("nvlddmkm"); win.Add("nvlddmkm", 153, 5000, Today, 10); win.Lists.Remove("disk"); win.Add("disk", 153, 5000, Today, 10);
+            win.Lists.Remove("Application Error"); win.Add("Application Error", 1000, 5000, Today, 1, "game.exe", "1", "2", "x.dll");
+            var all = All(Read(win, new Pc(), true));
+            Is("a list that's too long says at least", all.Contains("NVIDIA driver errors: at least 2000, because it stops at 2,000 records, latest on 2026-12-24") && all.Contains("Drive errors: at least 2000, because it stops"));
+            Is("none in a list that's too long isn't simply none", all.Contains("Unreal Engine crashes: none in the newest 2,000 records, but Windows has more") && all.Contains("There can be more, because it stops at 2,000 records"));
+            win = FakeWindows.Gamer(); win.Keys[@"HKLM\SYSTEM\CurrentControlSet\Control\CrashControl|CrashDumpEnabled"] = 0; var pc = new Pc(); all = All(Read(win, pc, true));
+            Is("Windows not saving crash files is noticed", pc.DumpsOff && all.Contains("Saving a file after a blue screen: turned off in Windows"));
         }
 
         static void BrokenWindows()
@@ -78,36 +184,49 @@ namespace AnimaTools
             var win = FakeWindows.Gamer(); var pc = new Pc(); var parts = new WindowsErrors(win, pc).Parts;
             foreach (var p in parts) PcCheck.Fill(p);
             var all = All(parts);
-            Is("three quick drive errors are one problem", Regex.IsMatch(all, @"Drive errors: 1\b"));
-            Is("the blue screen is named", all.Contains("Blue screen 0x116: 1, latest on 2026-12-08 (usually graphics card or its driver)"));
+            Is("three quick drive errors are one problem", Regex.IsMatch(all, @"Drive errors: 1 \(from 3 records\), latest"));
+            Is("the blue screen is named", all.Contains("Blue screen 0x116: on 1 day, latest on 2026-12-08 (usually graphics card or its driver)"));
             Is("crash file names never show", !all.Contains("Minidump") && !all.Contains(".dmp"));
             Is("crashed programs are counted", all.Contains("Crashed: blender (15), Discord (2)"));
             Is("frozen programs are counted", all.Contains("Stopped answering: explorer (1)"));
             win.Add("Application Error", 1000, 40, win.Today, 1, @"C:\Users\someone\secret.exe");
             Is("a program name that is a folder is dropped", !All(new WindowsErrors(win, new Pc()).Parts.Select(p => { PcCheck.Fill(p); return p; })).Contains("someone"));
+            Capped();
         }
 
         static void Deep()
         {
-            var pc = new Pc(); var all = All(new[] { DeepCheck.Read(pc, FakeWindows.DeepLines) });
-            Is("drive wear is read", all.Contains("Samsung SSD 970 EVO Plus 2TB: 4% of its life used, 41 C now, its limit is 68 C, on for 9,120 hours, no lasting errors"));
+            var pc = new Pc(); var all = All(new[] { DeepCheck.Read(pc, FakeWindows.DeepLines, Today) });
+            Is("drive wear is read", all.Contains("Samsung SSD 970 EVO Plus 2TB: 4% of its life used, 41 C now, its limit is 68 C, on for 9,120 hours, says it has 0 lasting errors"));
             Is("bad drive reads stand out", all.Contains("2 ERRORS IT COULDN'T FIX"));
-            Is("crash files are counted", all.Contains("Blue screen files: 1, latest from 2026-12-08") && all.Contains("Freeze files (WATCHDOG): 3"));
+            Is("crash files are counted", all.Contains("Saved files from blue screens: 1, from 2026-12-08\n") && all.Contains("Saved files from freezes (WATCHDOG): 3, newest from 2026-09-01, so older than the 30 days above") && all.Contains("Saved files stay until"));
             Is("damaged Windows files are noticed", pc.WindowsFiles == "repair");
             Is("start-up time is read", pc.StartSeconds == 48);
-            Is("a drive that says 0% doesn't look brand new", !DeepCheck.Read(new Pc(), new[] { "drive\tOld one\t0\t40\t0\t25616\t0\t0" }).Found[0].Contains("life used"));
-            Is("no start-up time isn't a mistake", DeepCheck.Read(new Pc(), new[] { "none\tboot" }).Found.Contains("Start-up time: Windows didn't write one down"));
+            Is("the stability score has its date", all.Contains("stability score: 6.4 out of 10, on 2026-12-23"));
+            Func<string, string> drive = counts => DeepCheck.Read(new Pc(), new[] { "drive\tX\t1\t40\t0\t100\t" + counts }, Today).Found[0];
+            Is("two real zeros are zero errors", drive("0\t0").EndsWith("says it has 0 lasting errors"));
+            Is("missing error counts never look like zero", drive("-\t-").EndsWith("doesn't share its error count") && drive("0\t-").EndsWith("says 0 read errors, but doesn't share its write errors") && drive("-\t0").EndsWith("says 0 write errors, but doesn't share its read errors"));
+            Is("one missing count doesn't hide real errors", drive("-\t1").EndsWith("1 ERROR IT COULDN'T FIX") && drive("3\t-").EndsWith("3 ERRORS IT COULDN'T FIX"));
+            var three = All(new[] { DeepCheck.Read(new Pc(), new[] { "nodrive\tA\tnone", "nodrive\tB\tdenied", "nodrive\tC\tfailed" }, Today) });
+            Is("no counters, not allowed and failed are three things", three.Contains("A: doesn't keep these counters") && three.Contains("B: could not be read (Windows didn't allow it)") && three.Contains("C: could not be read\n"));
+            var shut = DeepCheck.Read(new Pc(), new[] { "dump\tmini\tdenied", "dump\tfull\t0\t-", "fail\tscore\tdenied" }, Today).Found;
+            Is("crash files it may not see aren't none", shut.Contains("Saved files from blue screens: could not be read (Windows didn't allow it)") && !shut.Any(f => f.Contains("none")) && shut.Contains("Windows' stability score: could not be read (Windows didn't allow it)"));
+            Is("no crash files and no saving is said together", DeepCheck.Read(new Pc { DumpsOff = true }, new[] { "dump\tmini\t0\t-" }, Today).Found.Contains("Saved crash files: none found, but Windows is set not to save them"));
+            var quiet = FakeWindows.Gamer(); quiet.Lists.Clear(); var calm = new Pc(); var history = All(Read(quiet, calm, true));
+            Is("old crash files don't make a calm month look bad", history.Contains("Blue screens: none") && All(new[] { DeepCheck.Read(calm, FakeWindows.DeepLines, Today) }).Contains("Saved files from freezes (WATCHDOG): 3") && calm.Crash("Blue screens") == 0);
+            Is("a drive that says 0% doesn't look brand new", !DeepCheck.Read(new Pc(), new[] { "drive\tOld one\t0\t40\t0\t25616\t0\t0" }, Today).Found[0].Contains("life used"));
+            Is("no start-up time isn't a mistake", DeepCheck.Read(new Pc(), new[] { "none\tboot" }, Today).Found.Contains("Start-up time: Windows didn't write one down"));
 
             string[] nasty =
             {
                 "", null, "drive", "drive\t\t1\t1\t1\t1\t1\t1", "drive\tX\t-5\t1\t1\t1\t1\t1", "drive\tX\t1\t1\t1\t1\t1", "drive\tX\t1\t1\t1\t1\t1\t1\textra", "drive\tX\t9999999999999\t1\t1\t1\t1\t1", "dump\tlive:../../x\t1\t-", "dump\tlive:a b\t1\t-", "dump\tmini\t1\tC:\\Users\\me",
-                "score\t999", "score\t6.4; rm", "files\tok\nfiles\tbroken", "files\tOK", "boot\t1\t1\t1", "fail\tanything", "Nickname: someone else", "end", new string('x', 100000), "drive\t" + new string('y', 81) + "\t1\t1\t1\t1\t1\t1"
+                "score\t999", "score\t6.4", "score\t6.4\tC:\\x", "nodrive\tX\tmaybe", "nodrive\t\tnone", "dump\tmini\tdenied\tx", "fail\tdrive", "fail\tdrive\tsecret", "score\t6.4; rm", "files\tok\nfiles\tbroken", "files\tOK", "boot\t1\t1\t1", "fail\tanything", "Nickname: someone else", "end", new string('x', 100000), "drive\t" + new string('y', 81) + "\t1\t1\t1\t1\t1\t1"
             };
-            var clean = new Pc(); var found = DeepCheck.Read(clean, nasty).Found;
+            var clean = new Pc(); var found = DeepCheck.Read(clean, nasty, Today).Found;
             Is("nothing nasty gets through: " + string.Join(" / ", found), found.Count == 5 && found.All(f => f.EndsWith(": could not be read")) && clean.Wear.Count == 0 && clean.WindowsFiles == "");
-            Is("endless lines are cut off", DeepCheck.Read(new Pc(), Enumerable.Repeat("score\t5.0", 1000000)).Found.Count < 210);
-            Is("no crash files says none", DeepCheck.Read(new Pc(), new[] { "dump\tmini\t0\t-", "dump\tfull\t0\t-" }).Found.Contains("Crash files: none"));
-            var hidden = DeepCheck.Read(new Pc(), new[] { "drive\tGood\u202Eexe.cod\u0007\t1\t1\t1\t1\t1\t1" }).Found[0];
+            Is("endless lines are cut off", DeepCheck.Read(new Pc(), Enumerable.Repeat("score\t5.0\t2026-12-24", 1000000), Today).Found.Count < 210);
+            Is("no crash files says none", DeepCheck.Read(new Pc(), new[] { "dump\tmini\t0\t-", "dump\tfull\t0\t-" }, Today).Found.Contains("Saved crash files: none found"));
+            var hidden = DeepCheck.Read(new Pc(), new[] { "drive\tGood\u202Eexe.cod\u0007\t1\t1\t1\t1\t1\t1" }, Today).Found[0];
             Is("hidden characters in a drive name are dropped", !hidden.Contains('\u202E') && !hidden.Contains('\u0007'));
         }
 
@@ -123,13 +242,16 @@ namespace AnimaTools
 
         static void Reports()
         {
-            var win = FakeWindows.Gamer(); var pc = new Pc(); var parts = Read(win, pc, true); parts.Add(DeepCheck.Read(pc, FakeWindows.DeepLines));
+            var win = FakeWindows.Gamer(); var pc = new Pc(); var parts = Read(win, pc, true); parts.Add(DeepCheck.Read(pc, FakeWindows.DeepLines, Today));
             var tests = HardwareTest.All(win, pc, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere");
-            tests[1].Result = Outcome.Passed;
+            tests[2].Result = Outcome.Passed;
             var report = Report.Check("Kronk 9000", Now, Built.Date, Sha64, parts, tests, false);
             Is("the drop box takes a report", DropBoxTakes(report));
             Is("the report has the tests and the deeper look", report.Contains("Hardware tests\r\n") && report.Contains(DeepCheck.Title));
             Is("virus protection stays out of the report", report.IndexOf("virus", StringComparison.OrdinalIgnoreCase) < 0);
+            Is("the version and the report's own number are in it", report.Contains("Tool: PC tester " + Settings.Version + ", made ") && report.Contains("\r\nReport format: " + Settings.ReportFormat + "\r\n"));
+            Is("line breaks from other alphabets are dropped", Text.Clean("a\u2028b\u2029c") == "abc");
+            Is("a cut-off report says so", Report.Check("Kronk", Now, Built.Date, Sha64, Enumerable.Range(0, 9).Select(i => new Part { Title = "Part", Found = Enumerable.Repeat(new string('w', 90), 45).ToList() }), null, false) is string big && big.Contains("Cut off here") && big.Contains("And 5 more lines") && DropBoxTakes(big));
             Is("one changed letter shows", !DropBoxTakes(report.Replace("RTX 4070", "RTX 4090")));
             Is("open programs are in it", report.Contains("chrome"));
             var hidden = Report.Check("Kronk 9000", Now, Built.Date, Sha64, parts, tests, true);
@@ -165,7 +287,7 @@ namespace AnimaTools
 
         static void Page()
         {
-            var win = FakeWindows.Gamer(); var pc = new Pc(); Read(win, pc, true); DeepCheck.Read(pc, FakeWindows.DeepLines);
+            var win = FakeWindows.Gamer(); var pc = new Pc(); Read(win, pc, true); DeepCheck.Read(pc, FakeWindows.DeepLines, Today);
             var path = new TuneUp(pc, k => k == "gpu" ? Outcome.Mistakes : Outcome.Passed, win.Today);
             var steps = path.Stages.SelectMany(s => s.Steps).ToList();
             Is("damaged Windows files get a step", steps.Any(s => (s.Title + s.Why).Contains("Windows")) && pc.WindowsFiles == "repair");
@@ -197,7 +319,8 @@ namespace AnimaTools
         {
             var good = "made: 2026-12-25 10:00 UTC\nsha256: " + Sha64 + "\n";
             var got = Updates.Parse(good);
-            Is("an update is read", got != null && got.Made == "2026-12-25 10:00 UTC" && got.Sha == Sha64 && got.Page == "https://github.com/maker/tool/releases/latest");
+            Is("an update is read", got != null && got.Made == "2026-12-25 10:00 UTC" && got.Sha == Sha64 && got.Version == "");
+            Is("the version is read too", Updates.Parse(good + "version: 1.0.0-alpha.3\n").Version == "1.0.0-alpha.3" && Updates.Parse(good + "version: <b>\n").Version == "");
             Is("it also reads Windows line ends", Updates.Parse(good.Replace("\n", "\r\n")) != null);
             foreach (var wrong in new[] { "", "<html>404</html>", "made: tomorrow\nsha256: " + Sha64, "made: 2026-12-25 10:00 UTC", good.Replace("aaaa", "zzzz") }) Is("not an update: " + wrong, Updates.Parse(wrong) == null);
             Is("later is newer", Updates.IsNewer("2026-12-24 04:01 UTC") && Updates.IsNewer("2027-01-01 00:00 UTC"));
@@ -213,6 +336,16 @@ namespace AnimaTools
             Is("a whole pasted address is kept too", DropBox.Keep(kept, address) && DropBox.Address(kept) == address);
             foreach (var wrong in new[] { null, "", "hello", "https://bad.site/macros/s/" + id + "/exec", id + "/../x", id + " " + id, id + "@bad.site", new string('A', 300) }) Is("not a code: " + wrong, !DropBox.Keep(kept, wrong) && DropBox.Address(kept) == address);
             DropBox.Forget(kept); DropBox.Forget(kept); Is("a pasted code can be removed", DropBox.Address(kept) == "");
+            // The code for the dev's own server. This pretend lock turns every byte around, like Windows' real one makes it unreadable.
+            const string key = "abcdefghijklmnopqrstuvwxyz0123456789ABCDE_-"; const string mine = "https://builds.some-name.ts.net/report " + key;
+            ServerCode.Lock = ServerCode.Unlock = null; Is("without Windows' lock nothing is written down", !ServerCode.Keep(kept, mine) && Directory.GetFiles(kept).Length == 0);
+            ServerCode.Lock = ServerCode.Unlock = b => b.Select(x => (byte)~x).ToArray();
+            Is("a server code is kept", ServerCode.Keep(kept, "\r\n " + mine + "\r\n") && ServerCode.Find(kept).Address == "https://builds.some-name.ts.net/report" && ServerCode.Find(kept).Key == key);
+            Is("the key isn't readable in the file", !Directory.GetFiles(kept).Any(f => File.ReadAllText(f).Contains(key)));
+            foreach (var wrong in new[] { null, "", key, mine + "x", mine.Substring(1), mine.Replace("https", "http"), mine.Replace(".ts.net", ".ts.net.bad.site"), mine.Replace("builds.", "bad.site/builds."), mine.Replace("builds", "me@builds"), mine.Replace("/report", "/other"), mine.Replace("/report", ":99999999/report"), "https://ts.net/report " + key, mine + " " + key }) Is("not a server code: " + wrong, ServerCode.Read(wrong) == null && !ServerCode.Keep(kept, wrong) && ServerCode.Find(kept).Key == key);
+            Is("a port is fine", ServerCode.Read(mine.Replace("/report", ":8443/report")) != null && DropBox.Read(mine) == "");
+            ServerCode.Unlock = b => { throw new CryptographicException(); }; Is("a code from another PC is no code", ServerCode.Find(kept) == null);
+            ServerCode.Forget(kept); ServerCode.Forget(kept); Is("a server code can be removed", Directory.GetFiles(kept).Length == 0);
             File.WriteAllText(Path.Combine(folder, "friends.txt"), "bob|Bob the Great.\r\n|nobody\r\nx\r\nann|Hi\u202E Ann!");
             Is("a friend gets their own line", Friends.Hello(folder, "BOBBY") == "Bob the Great." && Friends.Hello(folder, "Ann") == "Hi Ann!" && Friends.Hello(folder, "Kronk 9000") == "Wrong lever!");
             Is("everyone else gets the normal one", Friends.Hello(folder, "Zed") == null && Friends.Hello(folder, "") == null && Friends.Hello("nowhere", "bob") == null);
@@ -223,7 +356,7 @@ namespace AnimaTools
         static void Kept()
         {
             var folder = Path.Combine(Directory.CreateTempSubdirectory("anima-kept").FullName, "new"); var last = new LastResults(folder);
-            var win = FakeWindows.Gamer(); var test = HardwareTest.All(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), folder)[0];
+            var win = FakeWindows.Gamer(); var test = HardwareTest.All(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), folder)[1];
             Action<Outcome, int, int, string, int> run = (result, heat, speed, part, day) => { test.Live = new Live { Hottest = heat }; if (speed > 0) test.Live.AddSpeed(speed); test.Result = result; test.Before = ""; last.Compare(test, part, new DateTime(2026, 12, day)); };
             run(Outcome.Passed, 83, 2400, "RTX 5070", 20); Is("the first time has nothing to compare", test.Before == "");
             run(Outcome.Passed, 74, 2610, "RTX 5070", 24);
@@ -266,7 +399,7 @@ namespace AnimaTools
                 var certificate = new X509Certificate2(made.Export(X509ContentType.Pfx));
                 var server = new TcpListener(IPAddress.Loopback, 0); server.Start();
                 var port = ((IPEndPoint)server.LocalEndpoint).Port;
-                var answer = "{\"ok\":true}"; var bodies = new List<string>(); var firsts = new List<string>();
+                var answer = "{\"ok\":true}"; var status = "200 OK"; var keys = new List<string>(); var bodies = new List<string>(); var firsts = new List<string>();
                 new Thread(() =>
                 {
                     while (true)
@@ -276,10 +409,10 @@ namespace AnimaTools
                             {
                                 safe.AuthenticateAsServer(certificate);
                                 var reader = new StreamReader(safe, Encoding.UTF8); var first = reader.ReadLine(); var size = 0; string line;
-                                while ((line = reader.ReadLine()) != "") if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) size = int.Parse(line.Substring(15));
+                                while ((line = reader.ReadLine()) != "") if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) size = int.Parse(line.Substring(15)); else if (line.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase)) lock (bodies) keys.Add(line.Substring(14).Trim());
                                 var body = ""; while (Encoding.UTF8.GetByteCount(body) < size) body += (char)reader.Read();
                                 lock (bodies) { firsts.Add(first); bodies.Add(body); }
-                                var reply = first.StartsWith("POST /s") ? "HTTP/1.1 302 Found\r\nLocation: https://localhost:" + port + "/answer\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" : "HTTP/1.1 200 OK\r\nContent-Length: " + answer.Length + "\r\nConnection: close\r\n\r\n" + answer;
+                                var reply = first.StartsWith("POST /s") ? "HTTP/1.1 302 Found\r\nLocation: https://localhost:" + port + "/answer\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" : "HTTP/1.1 " + status + "\r\nContent-Length: " + answer.Length + "\r\nConnection: close\r\n\r\n" + answer;
                                 var bytes = Encoding.UTF8.GetBytes(reply); safe.Write(bytes, 0, bytes.Length);
                             }
                         }
@@ -288,15 +421,29 @@ namespace AnimaTools
                         catch { }
                 }) { IsBackground = true }.Start();
 
-                var place = "https://localhost:" + port + "/s";
+                var place = new ReportPlace { Address = "https://localhost:" + port + "/s" };
                 var report = Report.Problem("Jos\u00e9", Now, Built.Date, Sha64, "It broke \u00e9\u00e8.");
-                bool refused; try { refused = !Sender.Send(place, report); } catch (WebException) { refused = true; }
+                var refused = Sender.Send(place, report) == SendAnswer.NoAnswer;
                 Is("a server without a real certificate gets nothing", refused && bodies.Count == 0);
                 ServicePointManager.ServerCertificateValidationCallback = (a, b, c, d) => true;   // only here, so the pretend server works
-                Is("sending works", Sender.Send(place, report));
+                Is("sending works", Sender.Send(place, report) == SendAnswer.Sent && keys.Count == 0);
                 Is("exactly the report arrives, once", bodies.Count == 2 && bodies[0] == report && bodies[1] == "" && firsts[1].StartsWith("GET /answer"));
-                foreach (var no in new[] { "{\"ok\":false}", "<html>Sign in</html>", "", "x{\"ok\":true}" }) { answer = no; Is("this isn't a yes: " + no, !Sender.Send(place, report)); }
-                Is("it never sends without https", !Sender.Send("http://localhost:" + port + "/s", report));
+                foreach (var no in new[] { "{\"ok\":false}", "<html>Sign in</html>", "", "x{\"ok\":true}" }) { answer = no; Is("this isn't a yes: " + no, Sender.Send(place, report) == SendAnswer.NotTaken); }
+                Is("it never sends without https", Sender.Send(new ReportPlace { Address = "http://localhost:" + port + "/s" }, report) == SendAnswer.NoAnswer);
+
+                // The dev's own server: one address, one key, and it says which fingerprint it saved.
+                var key1 = new string('k', 43); var own = new ReportPlace { Address = "https://localhost:" + port + "/report", Key = key1 };
+                var sha = Report.Sha(Encoding.UTF8.GetBytes(report));
+                answer = "{\"ok\":true,\"sha256\":\"" + sha + "\"}"; bodies.Clear(); firsts.Clear();
+                Is("the dev's server gets the report and the key", Sender.Send(own, report) == SendAnswer.Sent && bodies.Count == 1 && bodies[0] == report && firsts[0] == "POST /report HTTP/1.1" && keys.Single() == "Bearer " + key1);
+                answer = "{\"ok\":true,\"sha256\":\"" + Sha64 + "\"}"; Is("another fingerprint back means it got damaged", Sender.Send(own, report) == SendAnswer.Changed);
+                answer = "{\"ok\":true}"; Is("no fingerprint back isn't a yes", Sender.Send(own, report) == SendAnswer.NotTaken);
+                answer = "{\"ok\":false}";
+                foreach (var no in new[] { Tuple.Create("401 Unauthorized", SendAnswer.BadCode), Tuple.Create("413 Too Large", SendAnswer.NotTaken), Tuple.Create("422 No", SendAnswer.NotTaken), Tuple.Create("429 Slow down", SendAnswer.Full), Tuple.Create("507 Full", SendAnswer.Full), Tuple.Create("502 Bad", SendAnswer.NoAnswer) }) { status = no.Item1; Is("the server said " + no.Item1, Sender.Send(own, report) == no.Item2); }
+                status = "200 OK"; keys.Clear(); firsts.Clear(); own.Address = "https://localhost:" + port + "/s";
+                Is("the key never follows to a second address", Sender.Send(own, report) == SendAnswer.NotTaken && firsts.Count == 1);
+                own.Address = "https://localhost:1/report"; Is("a server that's off is no answer, with a hint about Tailscale", Sender.Send(own, report) == SendAnswer.NoAnswer && Sender.Words(SendAnswer.NoAnswer, true).Contains("Tailscale"));
+                Is("every answer has words", Enum.GetValues(typeof(SendAnswer)).Cast<SendAnswer>().All(a => Sender.Words(a, true).Length > 20 && !Sender.Words(a, true).Contains(key1)));
                 server.Stop();
                 ServicePointManager.ServerCertificateValidationCallback = null;
             }
@@ -321,22 +468,22 @@ namespace AnimaTools
         {
             Is("a normal temperature is read", CardHeat.Parse("71\r\n") == 71 && CardHeat.Parse(" 38 ") == 38);
             foreach (var wrong in new[] { null, "", "[N/A]", "[Not Supported]", "0", "999", "-5", "71, 40", "71\n40", "Unable to determine the device handle" }) Is("not a temperature: " + wrong, CardHeat.Parse(wrong) == 0);
-            var win = FakeWindows.Gamer(); var heat = new CardHeat(win);
+            var win = FakeWindows.Gamer(); var one = Nvidia.Cards(win)[0]; var heat = new CardHeat(win, one);
             Is("NVIDIA's tool goes first", heat.Read("NVIDIA") == 71 && heat.From == "NVIDIA");
             var asked = 0; win.OnRun = (p, x) => { asked++; return "[N/A]\r\n"; };
             Is("Windows helps when NVIDIA's tool doesn't say", heat.Read("NVIDIA") == 47 && heat.From == "Windows" && heat.Said == " NVIDIA's tool said: [N/A]");
             heat.Read("NVIDIA"); heat.Read("NVIDIA"); heat.Read("NVIDIA"); Is("a silent tool isn't asked forever", asked == 2);
             win.OnRun = (p, x) => { throw new TimeoutException(); };
-            Is("Windows also helps when NVIDIA's tool is gone", new CardHeat(win).Read("NVIDIA") == 47);
+            Is("Windows also helps when NVIDIA's tool is gone", new CardHeat(win, one).Read("NVIDIA") == 47);
             Is("the PC check shows it", All(Read(win, new Pc(), false)).Contains("Temperature right now: 47 C (Windows says so)"));
-            win.WindowsHeat = 0; heat = new CardHeat(win); Is("nobody knows", heat.Read("NVIDIA") == 0 && heat.From == "" && heat.Said == " NVIDIA's tool didn't answer");
+            win.WindowsHeat = 0; heat = new CardHeat(win, one); Is("nobody knows", heat.Read("NVIDIA") == 0 && heat.From == "" && heat.Said == " NVIDIA's tool didn't answer");
             Is("the PC check says so too", All(Read(win, new Pc(), false)).Contains("Temperature right now: your card doesn't share it"));
-            var clock = new CardClock(FakeWindows.Gamer());
+            var clock = new CardClock(FakeWindows.Gamer(), one);
             Is("the card's speed is read, and a power limit isn't heat", clock.Read() && clock.Mhz == 2610 && !clock.Hot);
             Is("heat is seen", clock.Parse("1905, 0x0000000000000020\r\n") && clock.Hot && clock.Mhz == 1905 && clock.Parse("300, 0x0000000000000048") && clock.Hot);
             foreach (var wrong in new[] { null, "", "[N/A], [N/A]", "2610", "2610, Active", "Field \"clocks_event_reasons.active\" is not a valid field to query." }) Is("not a speed: " + wrong, !clock.Parse(wrong));
             var old = FakeWindows.Gamer(); old.OnRun = (p, x) => x.Contains("event_reasons") ? "Field is not a valid field to query.\n" : "1800, 0x1\n";
-            clock = new CardClock(old); clock.Read(); Is("an older driver works too", clock.Read() && clock.Mhz == 1800);
+            clock = new CardClock(old, one); clock.Read(); Is("an older driver works too", clock.Read() && clock.Mhz == 1800);
             Is("a processor that keeps its speed is fine", !CpuTest.LostSpeed(Enumerable.Repeat(130, 60).ToList()) && !CpuTest.LostSpeed(Enumerable.Range(0, 60).Select(i => 130 - i / 6).ToList()) && !CpuTest.LostSpeed(new List<int> { 130, 90 }));
             Is("a processor that fades is noticed", CpuTest.LostSpeed(Enumerable.Range(0, 60).Select(i => i < 20 ? 130 : 105).ToList()));
             Func<int, int, Row> zone = (limit, why) => new Row(new Dictionary<string, object> { { "PercentPassiveLimit", limit }, { "ThrottleReasons", why } });
@@ -365,7 +512,7 @@ namespace AnimaTools
         static void Memory()
         {
             Settings.RamSeconds = 2; Settings.RamShare = 0.05;
-            var win = FakeWindows.Gamer(); var test = HardwareTest.All(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere")[1];
+            var win = FakeWindows.Gamer(); var test = HardwareTest.All(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere")[2];
             test.Start(); Is("the memory test passes on good memory", test.Result == Outcome.Passed && test.Live.Checked > 0 && test.Live.Note == "");
             Is("it holds what it planned, and no more", test.Live.Held > 500 * Text.MB && test.Live.Held <= 0.05 * 12.4 * Text.GB);
             var before = GC.GetTotalAllocatedBytes(); test.Start();

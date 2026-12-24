@@ -77,7 +77,7 @@ namespace AnimaTools
         }
 
         /// <summary>The same reading Task Manager shows. The numbers below are places in blocks of memory that Windows fills in.</summary>
-        public int CardHeat(string maker)
+        public int CardHeat(string maker, int bus)
         {
             const int one = 20, most = 32, namePlace = 8, heatPlace = 62;
             var hottest = 0;
@@ -93,6 +93,7 @@ namespace AnimaTools
                     {
                         var name = AskCard(card, namePlace, 2080);   // four texts of 260 letters, the first one is the name
                         if (name == null || Encoding.Unicode.GetString(name, 0, 520).Split('\0')[0].IndexOf(maker, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        if (bus >= 0 && Bus(card) != bus) continue;
                         var facts = AskCard(card, heatPlace, 64);    // Windows calls this block D3DKMT_ADAPTER_PERFDATA
                         if (facts != null) hottest = Math.Max(hottest, (int)Math.Round(BitConverter.ToUInt32(facts, 56) / 10.0));   // in tenths of a degree
                     }
@@ -101,6 +102,22 @@ namespace AnimaTools
             }
             finally { Marshal.FreeHGlobal(list); }
             return hottest;
+        }
+
+        public CardWork Draw(int bus) { return new Drawing(bus); }
+
+        /// <summary>Where a card is plugged in, by the number DirectX uses for it. -1 if Windows doesn't say.</summary>
+        public static int BusOf(long id)
+        {
+            var one = new CardOpen { Id = id };
+            if (D3DKMTOpenAdapterFromLuid(ref one) < 0) return -1;
+            try { return Bus(one.Card); } finally { D3DKMTCloseAdapter(ref one.Card); }
+        }
+
+        static int Bus(int card)
+        {
+            var place = AskCard(card, 6, 12);   // Windows calls this block D3DKMT_ADAPTERADDRESS, and the bus comes first
+            return place == null ? -1 : BitConverter.ToInt32(place, 0);
         }
 
         static byte[] AskCard(int card, int what, int size)
@@ -119,6 +136,7 @@ namespace AnimaTools
         }
 
         [StructLayout(LayoutKind.Sequential)] struct CardList { public int Count; public IntPtr Cards; }
+        [StructLayout(LayoutKind.Sequential, Pack = 4)] struct CardOpen { public long Id; public int Card; }
         [StructLayout(LayoutKind.Sequential)] struct CardQuestion { public int Card, What; public IntPtr Place; public int Size; }
 
         public int VirusProtection()
@@ -168,6 +186,7 @@ namespace AnimaTools
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("gdi32.dll")] static extern int D3DKMTEnumAdapters2(ref CardList list);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref CardQuestion question);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref int card);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("gdi32.dll")] static extern int D3DKMTOpenAdapterFromLuid(ref CardOpen card);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("wscapi.dll")] static extern int WscGetSecurityProviderHealth(int providers, out int health);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool GlobalMemoryStatusEx([In, Out] byte[] facts);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);

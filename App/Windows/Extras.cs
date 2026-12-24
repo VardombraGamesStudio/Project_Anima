@@ -7,6 +7,7 @@ using System.IO.Pipes;
 using System.Linq;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -69,6 +70,13 @@ namespace AnimaTools
         }
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint id);
+    }
+
+    /// <summary>Windows' own lock for small secrets (DPAPI). Only the same Windows account on the same PC can open it again.</summary>
+    static class Secrets
+    {
+        public static byte[] Lock(byte[] plain) { return ProtectedData.Protect(plain, null, DataProtectionScope.CurrentUser); }
+        public static byte[] Unlock(byte[] locked) { return ProtectedData.Unprotect(locked, null, DataProtectionScope.CurrentUser); }
     }
 
     class Browser { public string Name, Program; }

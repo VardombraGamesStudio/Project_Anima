@@ -26,7 +26,7 @@ namespace AnimaTools
             Key = "ram"; Name = "Memory (RAM)"; Short = "Memory"; Hint = "PC may feel slow"; Picked = true;
             Uses = "This app does it by itself. No other program is started.";
             Does = "Fills most of your free memory with random data and checks that it comes back exactly the same. Bad memory causes random crashes and blue screens that look like the game's fault.";
-            Feel = "Your PC may feel slow while it runs. This is the lightest test of the three.";
+            Feel = "Your PC may feel slow while it runs.";
             SkipIf = "you have something open that you can't save.";
         }
 

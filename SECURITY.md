@@ -9,7 +9,7 @@ Found something unsafe, or did your antivirus name a threat? Email **vardombraga
 | Program | What it does | Admin? |
 | --- | --- | --- |
 | `Project-Anima-Setup.exe` | Copies the app into the folder you pick and adds shortcuts. It doesn't go online. | Only if you pick "Everyone on this PC" |
-| `ProjectAnimaTools.exe` | The app. It reads your parts and settings, shows them, and runs the tests you pick. | Never |
+| `ProjectAnimaTools.exe` | The app. It reads your parts and settings, shows them, and runs the tests you pick. It does the memory test and the card slot test itself. The slot test draws small hidden pictures with DirectX, which is part of Windows. | Never |
 | `ProjectAnimaDeepCheck.exe` | Reads drive wear, crash files and Windows' own file check, then closes. It only starts if you tick "Look deeper". | Yes, Windows asks you |
 | `memtest_vulkan-v0.5.0.exe` | Open source test for graphics card memory. | Never |
 | `FIRESTARTER-windows.exe` | Open source test for the processor. | Never |
@@ -32,8 +32,10 @@ A warning that a file is **unknown** is expected. A warning that **names a threa
 
 ## Your report
 
-You see the whole report before it goes anywhere. It has your parts, settings, crash counts, test results and the names of open programs, which you can leave out. It has no PC name, username, serial numbers or internet address in it. With a drop box code it goes to the dev's private Google Drive folder over an encrypted connection. Without one, it's only saved on your desktop. Want yours deleted? Email us.
+You see the whole report before it goes anywhere. It has your parts, settings, crash counts, test results and the names of open programs, which you can leave out. It has no PC name, username, serial numbers or internet address in it. With a drop box code it goes to the dev's private Google Drive folder, and with a server code to the dev's own private server. Both connections are encrypted. Without a code, it's only saved on your desktop. Want yours deleted? Email us.
 
 ## What stays on your PC
 
-The app keeps up to three small files in `%LOCALAPPDATA%\Vardombra Games\Project Anima`: your drop box code, the last result of each test, and a note if the app broke. Uninstalling removes them.
+The app keeps up to four small files in `%LOCALAPPDATA%\Vardombra Games\Project Anima`: your drop box code, your server code, the last result of each test, and a note if the app broke. Uninstalling removes them.
+
+A server code is yours alone and can only add reports. Windows locks it for your account before it's saved, which keeps other accounts and other PCs out. A program that already runs as you could still read it, so tell the dev if your PC gets a virus. The dev can switch off one code without touching anyone else's.

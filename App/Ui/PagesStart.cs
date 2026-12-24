@@ -28,13 +28,14 @@ namespace AnimaTools
             Action count = () =>
             {
                 var picked = tests.Where(t => t.Picked).ToList();
-                time.Text = picked.Count == 0 ? "" : "about " + Math.Round(picked.Sum(t => t.Seconds) / 60.0) + " minutes for " + (picked.Count == 1 ? "this one" : picked.Count == 2 ? "these two" : "all three");
+                var minutes = Math.Round(picked.Sum(t => t.Seconds) / 60.0);
+                time.Text = picked.Count == 0 ? "" : (minutes < 1 ? "under a minute" : "about " + Text.Many((int)minutes, "minute")) + " for " + (picked.Count == 1 ? "this one" : picked.Count == tests.Count ? "all of them" : "these " + picked.Count);
                 if (start != null) start.IsEnabled = picked.Count > 0;
             };
             var list = Look.Stack(tests.Select(t => Line3(Look.Tick(t.Short, t.Picked, on => { t.Picked = on; count(); }), t.Hint, t.Minutes)).ToArray());
             start = Look.Press("Start these tests", AskTests);
             count();
-            steps.Children.Add(Step("2", tests.Any(t => t.Result != Outcome.Skipped) ? Look.Moss : Look.Dust, "Find weak parts", time, "Makes your PC work hard on purpose. Save your work first, because a PC with a bad part can freeze.", list, Look.Row(13, start)));
+            steps.Children.Add(Step("2", tests.Any(t => t.Result != Outcome.Skipped) ? Look.Moss : Look.Dust, "Find weak parts", time, "Makes your PC sweat. Bad parts can freeze it, so save your work.", list, Look.Row(13, start)));
             steps.Children.Add(Look.Divider(9, 14));
             // ---- 3 ----
             var game = Game();
@@ -82,7 +83,7 @@ namespace AnimaTools
 
         static UIElement Line3(UIElement first, string middle, string last)
         {
-            var grid = new Grid { Margin = new Thickness(0, 7, 0, 0) };
+            var grid = new Grid { Margin = new Thickness(0, 5, 0, 0) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(172) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -117,8 +118,15 @@ namespace AnimaTools
             var middle = new StackPanel();
             if (note.CutKey != null)
                 middle.Children.Add(Look.Stack(Look.Heading("It got cut off last time", 20, 0, Look.Ember), Look.Say("The " + Lower(note.CutKey) + " test was running at **" + note.CutWhen + "** and never finished. If your PC froze or restarted by itself, **skip that one and tell the dev**. That's already an answer.", null, 14.5, 3), Look.Divider(14, 14)));
+            var cards = found == null ? new List<NvidiaCard>() : found.Pc.NvidiaCards;
+            if (cards.Count > 1 && picked.Any(t => t.Key == "slot" || t.Key == "gpu"))
+            {
+                var choose = Look.Choose("Which graphics card to test", cards.Select(c => c.Label), 330, i => found.Pc.Nvidia = cards[i]);
+                choose.SelectedIndex = Math.Max(0, cards.IndexOf(found.Pc.Nvidia));
+                middle.Children.Add(Look.Stack(Look.Heading("Which graphics card?", 20, middle.Children.Count == 0 ? 0 : 16), Look.Say("You have " + cards.Count + " NVIDIA cards. The tests look at one at a time.", null, 14.5, 3), Look.Row(8, choose)));
+            }
             foreach (var test in picked)
-                middle.Children.Add(Look.Stack(Look.Ends(Look.Heading(test.Name, 20, test == picked[0] ? 0 : 16), Look.Say(test.Minutes, Look.Dust, 13.5)), Look.Say(test.Does + " " + test.Feel, null, 14.5, 3), Look.Say("Skip it if " + test.SkipIf, Look.Gold, 14.5, 2)));
+                middle.Children.Add(Look.Stack(Look.Ends(Look.Heading(test.Name, 20, middle.Children.Count == 0 ? 0 : 16), Look.Say(test.Minutes, Look.Dust, 13.5)), Look.Say(test.Does + " " + test.Feel, null, 14.5, 3), Look.Say("Skip it if " + test.SkipIf, Look.Gold, 14.5, 2)));
             middle.Children.Add(Fact("What will you see?", "Each test opens **its own window** that shows which program runs and what it's doing. Close that window and the test stops. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
             if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes about 20 seconds, and shows you everything."));
             Show("Find weak parts", "This one doesn't just look. It makes your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,
@@ -126,7 +134,7 @@ namespace AnimaTools
                 Look.Row(0, Look.Press("Yes, start " + (picked.Count == 1 ? "this test" : "these tests"), () => { if (found == null) Scan(picked); else RunTests(picked); }, true), Look.Press("No thanks", Home))));
         }
 
-        static string Lower(string key) { return key == "gpu" ? "graphics card" : key == "ram" ? "memory" : "processor"; }
+        static string Lower(string key) { return key == "slot" ? "card slot" : key == "gpu" ? "graphics card" : key == "ram" ? "memory" : "processor"; }
 
         // ---- THE GAME ----
         /// <summary>The setup puts the game next to the Tools folder, or in the place it wrote down: Name.exe, with its files in Name\Content\Paks.</summary>

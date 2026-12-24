@@ -99,13 +99,14 @@ namespace AnimaTools
                 tests = NewTests(now.Pc);
                 foreach (var test in tests) test.Picked = picked.Contains(test.Key);
                 Rethink();
-                if (after == null) Results(0); else RunTests(tests.Where(t => t.Picked).ToList());
+                // With two NVIDIA cards it asks which one to test, and that's only known now.
+                if (after == null) Results(0); else if (now.Pc.NvidiaCards.Count > 1 && picked.Any(k => k != "ram" && k != "cpu")) AskTests(); else RunTests(tests.Where(t => t.Picked).ToList());
             });
         }
 
         static void AddDeep(Found now, List<Part> parts, DeepState state, List<string> lines)
         {
-            if (state == DeepState.Done) { lock (lines) parts.Add(DeepCheck.Read(now.Pc, lines)); return; }
+            if (state == DeepState.Done) { lock (lines) parts.Add(DeepCheck.Read(now.Pc, lines, DateTime.Now)); return; }
             now.DeepNote = state == DeepState.SaidNo ? "You said no to the admin part, and that's fine. Everything else is here."
                 : state == DeepState.Changed ? "The deeper look didn't start, because its file isn't the one that came with this. Install it again with a fresh copy from the dev."
                 : state == DeepState.Missing ? "The deeper look didn't start, because its file is missing. Virus protection may have removed it. Don't turn yours off, just tell the dev."
@@ -150,7 +151,7 @@ namespace AnimaTools
             stop = Look.Press("Stop this test", () => { test.Live.Stop = true; stop.IsEnabled = false; }, true);
             var middle = Look.Stack(Look.Ends(Look.Heading(test.Name, 30), Look.Say("test " + number + " of " + list.Count, Look.Dust, 13.5)), Look.Say(test.Does, null, 15, 6), bar, status, facts,
                 Look.Divider(20, 14), Look.Say("You can leave it alone, but don't use the PC for anything important. It stops by itself at the first mistake, when something gets too hot, or when the time is up.", null, 14.5));
-            Show("Working hard", test.Feel, "**Stop** works right away. So does closing this window.", middle, Look.Row(0, stop), true, false);
+            Show(test.Key == "slot" ? "Waking it up" : "Working hard", test.Feel, "**Stop** works right away. So does closing this window.", middle, Look.Row(0, stop), true, false);
 
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             timer.Tick += (s, e) =>
@@ -161,9 +162,10 @@ namespace AnimaTools
                 status.Text = live.Stop ? "Stopping..." : live.Resting ? "Letting it cool down for a few seconds..." : live.Part <= 0 ? "Getting ready..." : left > 90 ? "About " + Math.Round(left / 60) + " minutes left" : left > 45 ? "About a minute left" : "Almost done";
                 var seen = new List<string> { "No mistakes so far" };
                 if (live.Heat > 0) seen.Add(live.Heat + " C now, hottest " + live.Hottest + " C. It stops at " + Settings.GpuLimit + " C");
+                if (test.Key == "slot") seen = new List<string> { live.Link == null ? "Waking the card up" : "It uses " + live.Link.Words };
                 if (live.Clock > 0) seen.Add("Speed: " + live.Clock + " MHz");
                 if (live.Slowed == Slowed.Heat) seen.Add("It's slowing down because of heat");
-                if (live.Fast > 0) seen.Add("Speed: " + (live.Slow == live.Fast ? "" : live.Slow + "% to ") + live.Fast + "% of what's on the box");
+                if (live.Fast > 0) seen.Add("Speed: " + (live.Slow == live.Fast ? "" : live.Slow + "% to ") + live.Fast + "% of its base speed");
                 facts.Text = live.Part <= 0 ? "" : string.Join(". ", seen) + ".";
                 facts.Foreground = live.Slowed == Slowed.Heat ? Look.Gold : Look.Dust;
             };

@@ -1,6 +1,28 @@
 # What's new
 
-Everything is still version 1. Each build has its own date, which the app shows under "Get help".
+This is an early version. Each build also has its own date, which the app shows under "Get help".
+
+## 1.0.0-alpha.2
+
+**Fixed**
+- With more than one NVIDIA card, every reading and test now uses the same card. Before, the app could test one card and watch another.
+- A resting graphics card is never blamed for using few lanes anymore. Cards do that by themselves to save power.
+- A drive that doesn't share its error count isn't shown as a drive with zero errors.
+- If Windows doesn't answer one question, only that line says so. The rest of that part still shows.
+- Windows drives like C: are only matched to a real drive when Windows says which one it is.
+
+**New**
+- Card slot test: about 15 seconds of light drawing that wakes your NVIDIA card up, to see how many lanes it really gets.
+- Pick which NVIDIA card to test, if you have more than one.
+- Reports can go to the dev's own private server, with a code that's only yours. The dev can switch it off, and Windows locks it before it's saved.
+- If sending fails, the report is saved on your desktop.
+- The report says which version made it, and when it had to cut something off.
+
+**Clearer**
+- Crash files Windows still has from long ago are kept apart from the errors of the last 30 days, and the stability score has its date.
+- "None found", "could not be read" and "Windows has more than this looked at" are three different answers now.
+- Memory speed and Resizable BAR say what was measured, and what to check to be sure.
+- Passing a test means it didn't find a problem, not that the part is perfect.
 
 ## Build of 2026-12-24 18:39 UTC
 

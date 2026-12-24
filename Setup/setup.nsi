@@ -23,7 +23,8 @@ AllowRootDirInstall true   ; E:\ is fine to pick, it makes its own folder there
 ; ---- SETTINGS ----
 !define NAME "Project Anima"
 !define MAKER "Vardombra Games"
-!define VERSION "1"
+!define VERSION "1.0.0-alpha.2"
+!define NUMBER "1.0.0.2"
 !define EMAIL "vardombragames@proton.me"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VardombraGames.ProjectAnima"
 
@@ -32,12 +33,12 @@ OutFile "${OUT}"
 BrandingText "${MAKER} - version ${VERSION}, made ${MADE}"
 ShowInstDetails show
 ShowUninstDetails show
-VIProductVersion "1.0.0.0"
+VIProductVersion "${NUMBER}"
 VIAddVersionKey "ProductName" "${NAME}"
 VIAddVersionKey "CompanyName" "${MAKER}"
 VIAddVersionKey "LegalCopyright" "(c) 2026 ${MAKER}"
 VIAddVersionKey "FileDescription" "${NAME} setup"
-VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "FileVersion" "${NUMBER}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 
 Var Everyone    ; 1 = everyone on this PC (admin), 0 = just this person
@@ -1118,8 +1119,9 @@ Section "Uninstall"
   ; What the app remembers: the last test results, and where it broke if it did.
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\last-results.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\crash-note.txt"
-  ; The drop box code, if one was pasted into the app.
+  ; The drop box code or server code, if one was pasted into the app.
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\drop-box.txt"
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\server-code.bin"
   RMDir "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes"
   RMDir "$LOCALAPPDATA\${MAKER}\${NAME}"
   RMDir "$LOCALAPPDATA\${MAKER}"

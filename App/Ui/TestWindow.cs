@@ -81,11 +81,26 @@ namespace AnimaTools
         void More()
         {
             if (live != test.Live) { live = test.Live; seen = 0; log.Clear(); }
+            if (test.Key == "slot")
+            {
+                var link = live.Link;
+                Tile(0, link == null ? "..." : link.Lanes + " of " + link.MostLanes, "lanes");
+                Tile(1, link == null || link.Gen < 0 ? "..." : link.Gen + (link.MostGen > 0 ? " of " + link.MostGen : ""), "PCIe generation");
+                Tile(2, link == null || link.Busy < 0 ? "..." : link.Busy + "%", "card busy");
+                numbers[2].Foreground = Look.Bone;
+                Log();
+                return;
+            }
             Tile(0, live.Heat > 0 ? live.Heat + " C" : live.Held > 0 ? Text.Size(live.Held) : live.Fast > 0 ? live.Bursts + " of " + Settings.CpuRounds.Length : "...", test.Key == "gpu" ? "temperature" : test.Key == "ram" ? "memory in the test" : "bursts done");
-            Tile(1, live.Clock > 0 ? live.Clock + " MHz" : live.Now > 0 ? live.Now + "%" : test.Key == "ram" && live.Checked > 0 ? Text.Size(live.Checked) : "...", test.Key == "gpu" ? "card speed" : test.Key == "ram" ? "checked so far" : "of the speed on the box");
+            Tile(1, live.Clock > 0 ? live.Clock + " MHz" : live.Now > 0 ? live.Now + "%" : test.Key == "ram" && live.Checked > 0 ? Text.Size(live.Checked) : "...", test.Key == "gpu" ? "card speed" : test.Key == "ram" ? "checked so far" : "of its base speed");
             Tile(2, live.Slowed == Slowed.Heat ? "Too warm" : live.Slowed == Slowed.Maybe ? "Slowed" : test.Key == "ram" ? "0" : "No", test.Key == "ram" ? "mistakes" : "slowed by heat");
             numbers[2].Foreground = live.Slowed == Slowed.No ? Look.Moss : Look.Gold;
             graph.Show(live.Line(), test.Key == "gpu" ? " C" : "%");
+            Log();
+        }
+
+        void Log()
+        {
             var lines = live.Heard(seen);
             if (lines.Count == 0) return;
             seen += lines.Count;

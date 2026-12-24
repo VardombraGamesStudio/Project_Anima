@@ -53,7 +53,7 @@ namespace AnimaTools
             this.pc = pc;
             Parts = new List<Part>
             {
-                new Part { Title = "Windows errors, last 30 days", Why = "what Windows wrote down", Read = ReadErrors, What = "Windows keeps lists of everything that goes wrong, and every PC has some. This only counts the ones that matter for games, with the latest date. The messages themselves are not kept." },
+                new Part { Title = "Windows errors, last 30 days", Why = "what Windows wrote down", Read = ReadErrors, What = "Windows keeps lists of everything that goes wrong, and every PC has some. This only counts the ones that matter for games, with the latest date. Records less than 5 minutes apart count as one problem. The messages themselves are not kept." },
                 new Part { Title = "Programs that crashed or froze", Why = "names and counts, last 30 days", Read = ReadPrograms, CanHide = true, What = "Which programs crashed or stopped answering, and how often. Names only. You can leave them out of the report." }
             };
         }
@@ -64,17 +64,26 @@ namespace AnimaTools
             foreach (var kind in Kinds)
             {
                 List<Record> records;
-                try { records = kind.Sources.SelectMany(s => win.Records(kind.List, s, kind.Ids, kind.Levels)).OrderByDescending(r => r.When).ToList(); }
-                catch { unread.Add(Text.Lower(kind.Name)); continue; }
+                var full = false;
+                try { records = kind.Sources.SelectMany(s => { var some = win.Records(kind.List, s, kind.Ids, kind.Levels); full |= some.Count >= Record.Most; return some; }).OrderByDescending(r => r.When).ToList(); }
+                catch (Exception problem) { unread.Add(Text.Lower(kind.Name) + PcCheck.Why(problem)); continue; }
                 var count = PcCheck.Problems(records);
                 if (count == 0) { none.Add(kind.Name.StartsWith("AMD") ? kind.Name : Text.Lower(kind.Name)); continue; }
                 if (kind.Key != null) pc.Errors[kind.Key] = pc.Error(kind.Key) + count;
-                found.Add(kind.Name + ": " + count + ", latest on " + Text.Day(records[0].When) + " (" + kind.Means + ")");
+                found.Add(kind.Name + ": " + PcCheck.HowMany(count, records.Count, full) + ", latest on " + Text.Day(records[0].When) + " (" + kind.Means + ")");
             }
             try { found.AddRange(BlueScreens()); } catch { unread.Add("blue screen codes"); }
             if (none.Count > 0) found.Add("None of these: " + string.Join(", ", none.Take(6)) + (none.Count > 6 ? "," : ""));
             if (none.Count > 6) found.Add("and none of these: " + string.Join(", ", none.Skip(6)));
             if (unread.Count > 0) found.Add("Could not be read: " + string.Join(", ", unread));
+            try
+            {
+                // 0 means Windows doesn't save anything after a blue screen, so then "no crash files" says nothing.
+                var saves = win.Registry(@"HKLM\SYSTEM\CurrentControlSet\Control\CrashControl", "CrashDumpEnabled") as int?;
+                pc.DumpsOff = saves == 0;
+                found.Add("Saving a file after a blue screen: " + (saves == null ? "unknown" : pc.DumpsOff ? "turned off in Windows" : "turned on"));
+            }
+            catch (Exception problem) { found.Add("Saving a file after a blue screen: could not be read" + PcCheck.Why(problem)); }
             return found;
         }
 
@@ -95,23 +104,25 @@ namespace AnimaTools
             return seen.Distinct().GroupBy(s => s.Item2).OrderByDescending(g => g.Max(s => s.Item1)).Take(6).Select(g =>
             {
                 string means;
-                return "Blue screen 0x" + g.Key.ToString("X") + ": " + g.Count() + ", latest on " + Text.Day(g.Max(s => s.Item1)) + " (" + (Codes.TryGetValue(g.Key, out means) ? "usually " + means : "not a common one") + ")";
+                return "Blue screen 0x" + g.Key.ToString("X") + ": on " + Text.Many(g.Count(), "day") + ", latest on " + Text.Day(g.Max(s => s.Item1)) + " (" + (Codes.TryGetValue(g.Key, out means) ? "usually " + means : "not a common one") + ")";
             }).ToList();
         }
 
         IEnumerable<string> ReadPrograms()
         {
-            var crashed = Names("Application Error", 1000);
-            var froze = Names("Application Hang", 1002);
-            yield return "Crashed: " + Join(crashed);
-            yield return "Stopped answering: " + Join(froze);
+            yield return Names("Crashed", "Application Error", 1000);
+            yield return Names("Stopped answering", "Application Hang", 1002);
         }
 
-        List<IGrouping<string, string>> Names(string source, int id)
+        string Names(string what, string source, int id)
         {
-            return win.Records("Application", source, new[] { id }, null).Select(r => Regex.Replace(PcCheck.Value(r, 0), @"\.exe$", "", RegexOptions.IgnoreCase))
+            List<Record> records;
+            try { records = win.Records("Application", source, new[] { id }, null); }
+            catch (Exception problem) { return what + ": could not be read" + PcCheck.Why(problem); }
+            return what + ": " + Join(records.Select(r => Regex.Replace(PcCheck.Value(r, 0), @"\.exe$", "", RegexOptions.IgnoreCase))
                 // Only a plain program name. Never a folder.
-                .Where(n => n != "" && n.IndexOfAny(new[] { '\\', '/', ':' }) < 0).GroupBy(n => n, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList();
+                .Where(n => n != "" && n.IndexOfAny(new[] { '\\', '/', ':' }) < 0).GroupBy(n => n, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList())
+                + (records.Count >= Record.Most ? ". There can be more, because it stops at " + Text.Many(Record.Most, "record") : "");
         }
 
         static string Join(List<IGrouping<string, string>> names)

@@ -20,7 +20,8 @@ namespace AnimaTools
             using (new Mutex(true, @"Local\VardombraGames.ProjectAnimaTools", out first))
             {
                 if (!first) { MessageBox.Show("It's already open. Look for it on your taskbar.", "Project Anima tester tools"); return; }
-                RunningTool.Tie = RealWindows.Tie;
+                ServerCode.Lock = Secrets.Lock; ServerCode.Unlock = Secrets.Unlock;
+            RunningTool.Tie = RealWindows.Tie;
                 var app = new Application();
                 app.DispatcherUnhandledException += (s, e) =>
                 {

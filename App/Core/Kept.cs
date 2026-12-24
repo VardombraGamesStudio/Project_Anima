@@ -42,6 +42,7 @@ namespace AnimaTools
         /// <summary>Puts one sentence about last time in the test, and then remembers this time.</summary>
         public void Compare(HardwareTest test, string part, DateTime now)
         {
+            if (test.Key == "slot") return;   // it has no heat or speed to compare
             // One that was stopped or never started says nothing about the PC.
             if (!new[] { Outcome.Passed, Outcome.Mistakes, Outcome.Crashed, Outcome.Hot, Outcome.Slow }.Contains(test.Result)) return;
             part = Text.Clean(part, 150).Trim();

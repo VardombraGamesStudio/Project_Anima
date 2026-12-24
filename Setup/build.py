@@ -26,6 +26,17 @@ def run(*command, folder):
         sys.exit((done.stdout + done.stderr)[-3000:])
 
 
+# 0. One version number, the same everywhere.
+def find(path, pattern):
+    return re.search(pattern, (ROOT / path).read_text("utf-8"), re.M).group(1)
+
+
+versions = {"the app": find("App/Core/Settings.cs", r'string Version = "(.+?)"'), "the programs": find("Shared/Common.props", r"<Version>(.+?)<"),
+            "the setup": find("Setup/setup.nsi", r'!define VERSION "(.+?)"'), "the changelog": find("CHANGELOG.md", r"^## (\S+)")}
+if len(set(versions.values())) != 1 or find("Shared/Common.props", r"<FileVersion>(.+?)<") != find("Setup/setup.nsi", r'!define NUMBER "(.+?)"'):
+    sys.exit(f"The versions aren't the same: {versions}")
+version = versions["the app"]
+
 # 1. The app, from clean folders.
 for folder in [ROOT / "build", SETUP / "files", *(ROOT / part / made_by for part in ("App", "DeepCheck") for made_by in ("bin", "obj"))]:
     shutil.rmtree(folder, ignore_errors=True)
@@ -52,6 +63,22 @@ shutil.copy(ROOT / "LICENSE", source)
 for name in ("setup.nsi", "build.py", "agree.txt"):
     shutil.copy(SETUP / name, source / "Setup")
 
+# Nothing private may be in there: no keys, passwords, home addresses or folders from the dev's PC. Only these kinds of files either.
+KINDS = {".exe", ".config", ".jpg", ".png", ".ttf", ".txt", ".cs", ".csproj", ".props", ".manifest", ".ico", ".nsi", ".py", ""}
+PRIVATE = [rb"macros/s/(?!A{20})[A-Za-z0-9_-]{20}", rb"-----BEGIN [A-Z ]*PRIVATE KEY", rb"\bgh[pousr]_[A-Za-z0-9]{20}", rb"github_pat_[A-Za-z0-9_]{20}", rb"tskey-[A-Za-z0-9-]{10}",
+           rb"\b192\.168\.\d+\.\d+", rb"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+", rb"[A-Za-z]:\\{1,2}Users\\{1,2}(?!someone|secretname|me\b)[A-Za-z]", rb"/(?:home|root)/(?!secretname)[a-z]", rb"[\w.]+@(?:gmail|outlook|hotmail)\.com"]
+# The two test programs, and the source of one that its license asks for, are their makers' own.
+own = [p for p in TOOLS.rglob("*") if p.is_file() and p.parent != TOOLS / "tests" and p.name != "FIRESTARTER-2.1-source.zip"]
+for path in own:
+    if path.suffix not in KINDS and path.name != "LICENSE":
+        sys.exit(f"This kind of file doesn't belong in the package: {path.relative_to(TOOLS)}")
+    data = path.read_bytes()
+    for text in (data, data[::2], data[1::2]):   # the last two read the text inside programs, which has two bytes for each letter
+        for pattern in PRIVATE:
+            found = re.search(pattern, text)
+            if found and path.name != "build.py":
+                sys.exit(f"This looks private, in {path.relative_to(TOOLS)}: {found.group()[:40]}")
+
 # 3. The list of files that uninstall goes by.
 files = sorted(p.relative_to(TOOLS).as_posix() for p in TOOLS.rglob("*") if p.is_file())
 folders = sorted(p.relative_to(TOOLS).as_posix() for p in TOOLS.rglob("*") if p.is_dir())
@@ -70,4 +97,7 @@ kit += ["  Call CopyLittleFiles", "SectionEnd", ""]
 # 4. The setup.
 setup = SETUP / "Project-Anima-Setup.exe"
 run("makensis", "-V2", "-WX", f"-DMADE={made}", f"-DOUT={setup.name}", "setup.nsi", folder=SETUP)
-print(f"made: {made}\nsha256: {sha(setup)}")
+(SETUP / "files" / "SHA256SUMS.txt").write_text("".join(f"{sha(TOOLS / f)}  {f}\n" for f in files) + f"{sha(setup)}  {setup.name}\n", "utf-8")
+latest = f"made: {made}\nversion: {version}\nsha256: {sha(setup)}\n"
+(SETUP / "files" / "latest.txt").write_text(latest, "utf-8")   # goes on GitHub once testers can get this one
+print(latest + f"{len(files)} files inside, none of them private")
