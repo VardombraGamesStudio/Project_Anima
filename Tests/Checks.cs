@@ -26,7 +26,7 @@ namespace AnimaTools
 
         public static int Run()
         {
-            Scan(); BrokenWindows(); Errors(); Deep(); Reports(); Hostile(); Page(); Fingerprints(); Online(); Sending(); Tools(); Notes(); Memory();
+            Scan(); BrokenWindows(); Errors(); Deep(); Reports(); Hostile(); Page(); Fingerprints(); Online(); Sending(); Tools(); Heat(); Notes(); Memory();
             Console.WriteLine(good + " right, " + bad + " wrong");
             return bad == 0 ? 0 : 1;
         }
@@ -88,6 +88,8 @@ namespace AnimaTools
             Is("crash files are counted", all.Contains("Blue screen files: 1, latest from 2026-12-08") && all.Contains("Freeze files (WATCHDOG): 3"));
             Is("damaged Windows files are noticed", pc.WindowsFiles == "repair");
             Is("start-up time is read", pc.StartSeconds == 48);
+            Is("a drive that says 0% doesn't look brand new", !DeepCheck.Read(new Pc(), new[] { "drive\tOld one\t0\t40\t0\t25616\t0\t0" }).Found[0].Contains("life used"));
+            Is("no start-up time isn't a mistake", DeepCheck.Read(new Pc(), new[] { "none\tboot" }).Found.Contains("Start-up time: Windows didn't write one down"));
 
             string[] nasty =
             {
@@ -199,6 +201,11 @@ namespace AnimaTools
             Is("no drop box file means no address", DropBox.Address(folder) == "");
             File.WriteAllText(file, address + "\r\n"); Is("the drop box address is read", DropBox.Address(folder) == address);
             foreach (var wrong in new[] { "http://script.google.com/macros/s/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/exec", "https://script.google.com.bad.site/macros/s/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/exec", "https://bad.site/?" + address, address + "?x=1", address + "\n" + address, new string(' ', 2000) + address }) { File.WriteAllText(file, wrong); Is("not a drop box: " + wrong.Trim(), DropBox.Address(folder) == ""); }
+            var id = new string('A', 60); var kept = Path.Combine(folder, "new", "one");
+            Is("a pasted code is kept", DropBox.Keep(kept, " " + id + "\r\n") && DropBox.Address(kept) == "https://script.google.com/macros/s/" + id + "/exec");
+            Is("a whole pasted address is kept too", DropBox.Keep(kept, address) && DropBox.Address(kept) == address);
+            foreach (var wrong in new[] { null, "", "hello", "https://bad.site/macros/s/" + id + "/exec", id + "/../x", id + " " + id, id + "@bad.site", new string('A', 300) }) Is("not a code: " + wrong, !DropBox.Keep(kept, wrong) && DropBox.Address(kept) == address);
+            DropBox.Forget(kept); DropBox.Forget(kept); Is("a pasted code can be removed", DropBox.Address(kept) == "");
             File.WriteAllText(Path.Combine(folder, "friends.txt"), "bob|Bob the Great.\r\n|nobody\r\nx\r\nann|Hi\u202E Ann!");
             Is("a friend gets their own line", Friends.Hello(folder, "BOBBY") == "Bob the Great." && Friends.Hello(folder, "Ann") == "Hi Ann!" && Friends.Hello(folder, "Kronk 9000") == "Wrong lever!");
             Is("everyone else gets the normal one", Friends.Hello(folder, "Zed") == null && Friends.Hello(folder, "") == null && Friends.Hello("nowhere", "bob") == null);
@@ -261,6 +268,24 @@ namespace AnimaTools
             File.Delete(Path.Combine(folder, "version.dll")); File.WriteAllBytes(file, new byte[] { 1, 2, 4 });
             Is("a changed program never runs", tools.Use("a.exe", p => "ran", "no") == "no");
             Directory.Delete(folder, true);
+        }
+
+        /// <summary>The temperature of the graphics card: NVIDIA's tool first, then Windows.</summary>
+        static void Heat()
+        {
+            Is("a normal temperature is read", CardHeat.Parse("71\r\n") == 71 && CardHeat.Parse(" 38 ") == 38);
+            foreach (var wrong in new[] { null, "", "[N/A]", "[Not Supported]", "0", "999", "-5", "71, 40", "71\n40", "Unable to determine the device handle" }) Is("not a temperature: " + wrong, CardHeat.Parse(wrong) == 0);
+            var win = FakeWindows.Gamer(); var heat = new CardHeat(win);
+            Is("NVIDIA's tool goes first", heat.Read("NVIDIA") == 71 && heat.From == "NVIDIA");
+            var asked = 0; win.OnRun = (p, x) => { asked++; return "[N/A]\r\n"; };
+            Is("Windows helps when NVIDIA's tool doesn't say", heat.Read("NVIDIA") == 47 && heat.From == "Windows" && heat.Said == " NVIDIA's tool said: [N/A]");
+            heat.Read("NVIDIA"); heat.Read("NVIDIA"); heat.Read("NVIDIA"); Is("a silent tool isn't asked forever", asked == 2);
+            win.OnRun = (p, x) => { throw new TimeoutException(); };
+            Is("Windows also helps when NVIDIA's tool is gone", new CardHeat(win).Read("NVIDIA") == 47);
+            Is("the PC check shows it", All(Read(win, new Pc(), false)).Contains("Temperature right now: 47 C (Windows says so)"));
+            win.WindowsHeat = 0; heat = new CardHeat(win); Is("nobody knows", heat.Read("NVIDIA") == 0 && heat.From == "" && heat.Said == " NVIDIA's tool didn't answer");
+            Is("the PC check says so too", All(Read(win, new Pc(), false)).Contains("Temperature right now: your card doesn't share it"));
+            win.Broken = true; Is("a broken Windows is 0", new CardHeat(win).Read("Radeon") == 0);
         }
 
         static void Notes()

@@ -58,18 +58,42 @@ namespace AnimaTools
     /// <summary>The address of the dev's private Drive folder. It comes in its own small file, next to the tools, so this app can be public and the folder can't.</summary>
     static class DropBox
     {
+        const string FileName = "drop-box.txt";
+
+        /// <summary>Where a code goes that someone pasted into the app. The app's own folder can be locked.</summary>
+        public static string Pasted { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vardombra Games", "Project Anima"); } }
+
         /// <summary>Empty if there's no file, or something else is in it. Then the app only offers to save the report.</summary>
         public static string Address(string folder)
         {
             try
             {
-                var file = new FileInfo(Path.Combine(folder, "drop-box.txt"));
-                if (!file.Exists || file.Length > 1000) return "";
-                var found = Regex.Match(File.ReadAllText(file.FullName), @"^\s*(https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec)\s*$");
-                return found.Success ? found.Groups[1].Value : "";
+                var file = new FileInfo(Path.Combine(folder, FileName));
+                return file.Exists && file.Length <= 1000 ? Read(File.ReadAllText(file.FullName)) : "";
             }
             catch { return ""; }
         }
+
+        /// <summary>
+        /// Turns a pasted code into the address, or empty if it isn't one. It can be the whole address or only the long code in it.
+        /// It can only ever become an address at Google, so a wrong code can't send a report to some other site.
+        /// </summary>
+        public static string Read(string code)
+        {
+            var found = Regex.Match(code ?? "", @"^\s*(?:https://script\.google\.com/macros/s/([A-Za-z0-9_-]{20,200})/exec|([A-Za-z0-9_-]{40,200}))\s*$");
+            return found.Success ? "https://script.google.com/macros/s/" + found.Groups[1].Value + found.Groups[2].Value + "/exec" : "";
+        }
+
+        /// <summary>Remembers a pasted code. False if it isn't one, or it couldn't be written down.</summary>
+        public static bool Keep(string folder, string code)
+        {
+            var address = Read(code);
+            if (address == "") return false;
+            try { Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(folder, FileName), address + "\r\n"); return Address(folder) == address; }
+            catch { return false; }
+        }
+
+        public static void Forget(string folder) { try { File.Delete(Path.Combine(folder, FileName)); } catch { } }
     }
 
     /// <summary>

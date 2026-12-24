@@ -142,10 +142,12 @@ namespace AnimaTools
 
     /// <summary>
     /// Graphics card: memtest_vulkan writes patterns to the card's memory and reads them back. It would go on forever,
-    /// so this stops it. The card's temperature comes from NVIDIA's own tool, about every 2 seconds.
+    /// so this stops it. It looks at the card's temperature about every 2 seconds.
     /// </summary>
     class GpuTest : HardwareTest
     {
+        CardHeat heatNow;
+
         public GpuTest(IWindows win, Pc pc, ToolFolder tools, string notes) : base(win, pc, tools, notes)
         {
             Key = "gpu"; Name = "Graphics card memory"; Short = "Graphics card"; Hint = "Fans get loud"; Picked = true;
@@ -161,12 +163,15 @@ namespace AnimaTools
         {
             if (Missing(ToolFolder.GpuTool) != null) return Missing(ToolFolder.GpuTool);
             if (!Regex.IsMatch(Pc.CardNames, "NVIDIA", RegexOptions.IgnoreCase)) return "It needs an NVIDIA card, because that's the only kind whose temperature this can watch.";
+            heatNow = new CardHeat(Win);
+            var heat = heatNow.Read("NVIDIA");
+            if (heat == 0) return "Your card didn't share its temperature, so nothing could watch the heat." + heatNow.Said;
             var text = "";
-            try { text = Win.Run("nvidia-smi.exe", "--id=0 --query-gpu=memory.free,temperature.gpu --format=csv,noheader,nounits"); } catch { }
-            var found = Regex.Match(text, @"^\s*(\d+), (\d+)\s*$");
-            if (!found.Success) return "Your card didn't share its temperature, so nothing could watch the heat.";
-            Pc.GpuFree = long.Parse(found.Groups[1].Value, CultureInfo.InvariantCulture) * Text.MB;
-            var heat = int.Parse(found.Groups[2].Value, CultureInfo.InvariantCulture);
+            try { text = Win.Run("nvidia-smi.exe", "--id=0 --query-gpu=memory.free --format=csv,noheader,nounits"); } catch { }
+            var found = Regex.Match(text, @"^\s*(\d{1,7})\s*$");
+            // Without that number it goes by the size of the card, and leaves a lot more of it alone.
+            Pc.GpuFree = found.Success ? long.Parse(found.Groups[1].Value, CultureInfo.InvariantCulture) * Text.MB
+                : 0.6 * Pc.Cards.Where(c => c.Name.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0).Select(c => c.Bytes).DefaultIfEmpty(0).Max();
             if (heat >= Settings.GpuLimit - 10) return "Your card is already at " + heat + " C. Let it cool down, then run this again.";
             return Pc.GpuFree < 2 * Text.GB ? "Your card's memory is almost full. Close your games and programs, then run this again." : null;
         }
@@ -206,8 +211,7 @@ namespace AnimaTools
                         if (ended) break;
                         if (clock.Elapsed.TotalSeconds >= Seconds) return Live.Checked > 0 ? Outcome.Passed : Outcome.Unclear;
                         Live.Part = clock.Elapsed.TotalSeconds / Seconds;
-                        var heat = 0;
-                        try { int.TryParse(Win.Run("nvidia-smi.exe", "--id=0 --query-gpu=temperature.gpu --format=csv,noheader,nounits").Trim(), out heat); } catch { }
+                        var heat = heatNow.Read("NVIDIA");
                         if (heat > 0)
                         {
                             blind = 0;

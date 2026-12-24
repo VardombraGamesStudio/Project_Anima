@@ -25,6 +25,7 @@ namespace AnimaTools
         static readonly Regex Drive = new Regex("^drive\t([^\t]{1,80})\t" + string.Join("\t", Enumerable.Repeat(Maybe, 6)) + "$");
         static readonly Regex Dump = new Regex("^dump\t(mini|full|live:[A-Za-z0-9_-]{1,40})\t" + Whole + "\t(" + When + "|-)$");
         static readonly Regex Boot = new Regex("^boot\t" + Whole + "\t" + When + "\t" + Whole + "$");
+        const string NoBoot = "none\tboot";
         static readonly Regex Files = new Regex("^files\t(ok|repair|broken)$");
         static readonly Regex Stable = new Regex(@"^score\t(\d{1,2}(?:\.\d{1,2})?)$");
         static readonly Regex Fail = new Regex("^fail\t(drive|dump|boot|files|score)$");
@@ -46,7 +47,8 @@ namespace AnimaTools
                     pc.Wear.Add(disk);
                     known.Add("drive");
                     var facts = new List<string>();
-                    if (disk.Wear >= 0) facts.Add(disk.Wear + "% of its life used");
+                    // Many drives answer 0 when they mean "I don't keep track", so a 0 says nothing.
+                    if (disk.Wear > 0) facts.Add(disk.Wear + "% of its life used");
                     if (disk.Heat > 0) facts.Add(disk.Heat + " C now" + (disk.HeatMax > disk.Heat ? ", hottest ever " + disk.HeatMax + " C" : ""));
                     if (disk.Hours > 0) facts.Add("on for " + disk.Hours.ToString("N0", CultureInfo.InvariantCulture) + " hours");
                     if (number(6) >= 0 || number(7) >= 0) facts.Add(disk.BadReads + disk.BadWrites == 0 ? "no lasting errors" : disk.BadReads + disk.BadWrites + " ERRORS IT COULDN'T FIX");
@@ -68,6 +70,7 @@ namespace AnimaTools
                     found.Add("Start-up time: " + pc.StartSeconds + " seconds on " + m.Groups[2].Value + ", usually about " + m.Groups[3].Value);
                     known.Add("boot");
                 }
+                else if (line == NoBoot) { found.Add("Start-up time: Windows didn't write one down"); known.Add("boot"); }
                 else if ((m = Files.Match(line)).Success)
                 {
                     pc.WindowsFiles = m.Groups[1].Value;

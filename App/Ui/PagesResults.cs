@@ -144,7 +144,9 @@ namespace AnimaTools
         /// <summary>The page that shows the exact report. With words, it's a problem report instead of the PC check.</summary>
         void Share(string words)
         {
-            var address = DropBox.Address(Path.GetDirectoryName(Look.Folder));
+            // A code someone pasted goes first, because it's the newest one they have.
+            var pasted = DropBox.Address(DropBox.Pasted);
+            var address = pasted != "" ? pasted : DropBox.Address(Path.GetDirectoryName(Look.Folder));
             var now = DateTimeOffset.Now;
             Func<string> report = () =>
             {
@@ -171,7 +173,16 @@ namespace AnimaTools
             var top = Look.Stack(Look.Say("What **nickname** should go on it, so the dev knows it's you? Make it a good one.", null, 15), name1, hint);
             name1.Margin = new Thickness(0, 7, 0, 4);
             middle.Children.Add(top);
-            var options = Look.Stack(words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null, address != "" ? also : null);
+            var code = Look.Type("The dev's drop box code");
+            code.MaxLength = 300; code.Width = 380;
+            var use = Look.Press("Use this code", () =>
+            {
+                if (DropBox.Keep(DropBox.Pasted, code.Text)) Share(words);
+                else { hint.Text = DropBox.Read(code.Text) == "" ? "That isn't a drop box code. Copy the whole line from the dev's message." : "The code couldn't be saved on this PC. Use \"Just save it\" instead."; code.Focus(); }
+            });
+            var ask = Look.Stack(Look.Say("**Got a drop box code from the dev?** Paste it here once, and this can send your report by itself. Only use a code the dev gave you.", null, 14.5, 4), Look.Row(6, code, use));
+            var forget = Look.Link("Remove the drop box code I pasted", () => { DropBox.Forget(DropBox.Pasted); Share(words); }, 13);
+            var options = Look.Stack(address == "" ? ask : null, pasted != "" ? forget : null, words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null, address != "" ? also : null);
             Grid.SetRow(options, 1);
             middle.Children.Add(options);
             preview.Margin = new Thickness(0, 10, 0, 0);

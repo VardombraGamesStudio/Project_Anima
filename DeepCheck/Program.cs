@@ -100,6 +100,7 @@ namespace AnimaTools
             var found = Sys.Records("Microsoft-Windows-Diagnostics-Performance/Operational", "Microsoft-Windows-Diagnostics-Performance", new[] { 100 }, null, 90, "BootTime");
             var times = found.Select(r => { long ms; return Tuple.Create(r.When, long.TryParse(r.Values[0], out ms) ? ms / 1000 : 0); }).Where(t => t.Item2 > 0).ToList();
             if (times.Count > 0) yield return "boot\t" + times[0].Item2 + "\t" + Day(times[0].Item1) + "\t" + Math.Round(times.Average(t => t.Item2)).ToString(CultureInfo.InvariantCulture);
+            else yield return "none\tboot";
         }
 
         // ---- 4. WINDOWS' OWN STABILITY SCORE, 1 TO 10 ----

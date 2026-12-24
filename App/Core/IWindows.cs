@@ -26,6 +26,8 @@ namespace AnimaTools
         List<ScreenMode> Screens();
         /// <summary>The highest DirectX 12 level that works, like "12_2", or null.</summary>
         string DirectX12();
+        /// <summary>The warmest graphics card with this word in its name, in degrees C. 0 if Windows doesn't know.</summary>
+        int CardHeat(string maker);
         /// <summary>0 is good, 1 isn't watched, 2 is poor and 3 is snoozing.</summary>
         int VirusProtection();
         List<RunningProgram> Programs();

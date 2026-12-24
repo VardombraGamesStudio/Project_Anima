@@ -854,6 +854,8 @@ Section "Uninstall"
   SetShellVarContext current
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes\running.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes\memtest_vulkan.log"
+  ; The drop box code, if one was pasted into the app.
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\drop-box.txt"
   RMDir "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes"
   RMDir "$LOCALAPPDATA\${MAKER}\${NAME}"
   RMDir "$LOCALAPPDATA\${MAKER}"

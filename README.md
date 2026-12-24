@@ -2,7 +2,7 @@
 
 A small Windows app for the people testing **Project Anima**, a game by Vardombra Games. It checks your PC, finds weak parts, and tells you how to make it run better.
 
-> **This is an untested first version.** It has only run in a Windows emulator so far, not on a real PC. If you're not one of our testers, please wait for the next one.
+> **This is an early first version.** It has only run on one real PC so far. If you're not one of our testers, please wait for the next one.
 
 ![The first page of the app](docs/start.png)
 
@@ -10,7 +10,7 @@ A small Windows app for the people testing **Project Anima**, a game by Vardombr
 
 Get **Project-Anima-Setup.exe** from [Releases](https://github.com/VardombraGamesStudio/Project_Anima/releases). It needs 64-bit Windows 10 or 11.
 
-Testers: use the zip the dev sent you instead. Only that one can send your report by itself. This one saves it on your desktop.
+Testers: the dev sends you a **drop box code**. Paste it on the app's "Send it?" page once, and your report goes straight to the dev's private folder. Without a code, the app saves the report on your desktop. The code can only add a report. It can't open, change or delete anything.
 
 ## Is my download the real one?
 

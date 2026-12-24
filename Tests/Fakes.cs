@@ -44,6 +44,8 @@ namespace AnimaTools
         public string PowerPlug() { return Plug; }
         public List<ScreenMode> Screens() { Check("screens"); return ScreenList; }
         public string DirectX12() { Check("dx"); return Dx; }
+        public int WindowsHeat = 47;
+        public int CardHeat(string maker) { Check("heat " + maker); return WindowsHeat; }
         public int VirusProtection() { Check("virus"); return Virus; }
         public List<RunningProgram> Programs() { Check("programs"); return looks++ % 2 == 0 ? First : Second; }
         public void Wait(int milliseconds) { }
@@ -75,7 +77,7 @@ namespace AnimaTools
             w.Keys[@"HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers|HwSchMode"] = 1;
             a["Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory"] = L(D("DedicatedUsage", 1.5 * Text.GB));
             a["Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine"] = L(D("Name", "pid_1_luid_A_phys_0_eng_0_engtype_3D", "UtilizationPercentage", 5), D("Name", "pid_22_luid_A_phys_0_eng_0_engtype_3D", "UtilizationPercentage", 6), D("Name", "pid_1_luid_B_phys_0_eng_0_engtype_3D", "UtilizationPercentage", 3));
-            w.OnRun = (p, x) => p.StartsWith("powercfg") ? "Power Scheme GUID: 381b4222  (Balanced)" : x.Contains("memory.free") ? "9000, 45\n" : x.Contains("temperature.gpu") ? "71\n" : x.Contains("pcie") ? "1, 16, 4, P0\n" : "    BAR1 Memory Usage\n        Total                             : 16384 MiB\n";
+            w.OnRun = (p, x) => p.StartsWith("powercfg") ? "Power Scheme GUID: 381b4222  (Balanced)" : x.Contains("memory.free") ? "9000\n" : x.Contains("temperature.gpu") ? "71\n" : x.Contains("pcie") ? "1, 16, 4, P0\n" : "    BAR1 Memory Usage\n        Total                             : 16384 MiB\n";
             a["Win32_PhysicalMemory"] = L(D("Capacity", 16 * Text.GB, "SMBIOSMemoryType", 34, "ConfiguredClockSpeed", 4800, "PartNumber", "F5-6000J3038F16G  "), D("Capacity", 16 * Text.GB, "SMBIOSMemoryType", 34, "ConfiguredClockSpeed", 4800, "PartNumber", "F5-6000J3038F16G  "));
             a["Win32_PageFileUsage"] = L(D("Name", @"C:\pagefile.sys", "AllocatedBaseSize", 8192, "CurrentUsage", 300));
             a["MSFT_PhysicalDisk"] = L(D("FriendlyName", "Samsung SSD 970 EVO Plus 2TB ", "MediaType", 4, "BusType", 17, "Size", 1863 * Text.GB, "HealthStatus", 0), D("FriendlyName", "WDC WD10EZEX", "MediaType", 3, "BusType", 11, "Size", 931.5 * Text.GB, "HealthStatus", 0));

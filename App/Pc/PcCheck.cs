@@ -24,7 +24,7 @@ namespace AnimaTools
             {
                 new Part { Title = "Your PC", Why = "the basics", Read = ReadBasics, What = "The BIOS is the small program on your motherboard that starts your PC. A really old one can be missing fixes. A full restart clears out leftovers, and on most PCs Shut down doesn't do that, but Restart does." },
                 new Part { Title = "Processor (CPU)", Why = "runs game logic, like NPCs", Read = ReadProcessor, What = "The brain. It runs game logic, like NPCs. More or faster cores usually means more FPS." },
-                new Part { Title = "Graphics card (GPU)", Why = "the biggest part of your FPS", Read = ReadGraphics, What = "Draws everything you see, so it matters the most for FPS. Your monitor should plug into it, not into the motherboard. Lanes are how wide the road between the two is, and 8 or 16 are both fine." },
+                new Part { Title = "Graphics card (GPU)", Why = "the biggest part of your FPS", Read = ReadGraphics, What = "Draws everything you see, so it matters the most for FPS. Your monitor should plug into it, not into the motherboard. Lanes are how wide the road between the two is, and 8 or 16 are both fine. Most cards rest at 30 to 55 C and play at 60 to 80 C." },
                 new Part { Title = "Memory (RAM)", Why = "how much room the game gets", Read = ReadMemory, What = "Short-term memory for whatever is open right now. MT/s is its speed, and boxes often call it MHz. If it's lower than what you bought, XMP or EXPO may be off in your BIOS. The paging file is drive space Windows borrows when RAM gets full." },
                 new Part { Title = "Drives", Why = "how fast the game can load", Read = ReadDrives, What = "HDD is an old spinning drive. SSD is much faster, and NVMe is the fastest kind. Games load best from an SSD with some space left free. Healthy is what the drive says about itself." },
                 new Part { Title = "Monitors", Why = "how much there is to draw", Read = ReadScreens, What = "Your screens, in dots wide and tall. 2560 x 1440 is what people call 1440p. Hz is how many times a second the picture can change, so 60 Hz can show up to 60 FPS." },
@@ -150,6 +150,13 @@ namespace AnimaTools
                 // Adds up the work on each card, then shows the busiest card.
                 var busiest = engines.GroupBy(e => Regex.Replace(e.Text("Name"), @"^pid_\d+_", "")).Max(g => g.Sum(e => e.Number("UtilizationPercentage")));
                 return Show(Math.Min(100, busiest)) + "%";
+            });
+            yield return Line("Temperature right now", () =>
+            {
+                var card = pc.Cards.FirstOrDefault(c => !c.BuiltIn) ?? pc.Cards.First();
+                var heat = new CardHeat(win);
+                var now = heat.Read(Is(card.Name, "NVIDIA") ? "NVIDIA" : Is(card.Name, "AMD|Radeon") ? "Radeon" : "Intel");
+                return now > 0 ? now + " C (" + heat.From + " says so)" : "your card doesn't share it." + heat.Said;
             });
             if (Is(pc.CardNames, "NVIDIA")) yield return Line("Card slot", ReadSlot);
             yield return Line("DirectX 12", () =>

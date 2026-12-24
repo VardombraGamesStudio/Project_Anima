@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -67,6 +68,51 @@ namespace AnimaTools
             return best == null ? null : best.Item2;
         }
 
+        /// <summary>The same reading Task Manager shows. The numbers below are places in blocks of memory that Windows fills in.</summary>
+        public int CardHeat(string maker)
+        {
+            const int one = 20, most = 32, namePlace = 8, heatPlace = 62;
+            var hottest = 0;
+            var list = Marshal.AllocHGlobal(one * most);
+            try
+            {
+                var cards = new CardList { Count = most, Cards = list };
+                if (D3DKMTEnumAdapters2(ref cards) < 0) return 0;
+                for (var i = 0; i < Math.Min(cards.Count, most); i++)
+                {
+                    var card = Marshal.ReadInt32(list, i * one);
+                    try
+                    {
+                        var name = AskCard(card, namePlace, 2080);   // four texts of 260 letters, the first one is the name
+                        if (name == null || Encoding.Unicode.GetString(name, 0, 520).Split('\0')[0].IndexOf(maker, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        var facts = AskCard(card, heatPlace, 64);    // Windows calls this block D3DKMT_ADAPTER_PERFDATA
+                        if (facts != null) hottest = Math.Max(hottest, (int)Math.Round(BitConverter.ToUInt32(facts, 56) / 10.0));   // in tenths of a degree
+                    }
+                    finally { D3DKMTCloseAdapter(ref card); }
+                }
+            }
+            finally { Marshal.FreeHGlobal(list); }
+            return hottest;
+        }
+
+        static byte[] AskCard(int card, int what, int size)
+        {
+            var place = Marshal.AllocHGlobal(size);
+            try
+            {
+                var facts = new byte[size];
+                Marshal.Copy(facts, 0, place, size);   // starts out empty
+                var question = new CardQuestion { Card = card, What = what, Place = place, Size = size };
+                if (D3DKMTQueryAdapterInfo(ref question) < 0) return null;
+                Marshal.Copy(place, facts, 0, size);
+                return facts;
+            }
+            finally { Marshal.FreeHGlobal(place); }
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct CardList { public int Count; public IntPtr Cards; }
+        [StructLayout(LayoutKind.Sequential)] struct CardQuestion { public int Card, What; public IntPtr Place; public int Size; }
+
         public int VirusProtection()
         {
             int health;
@@ -111,6 +157,9 @@ namespace AnimaTools
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("user32.dll", CharSet = CharSet.Unicode)] [return: MarshalAs(UnmanagedType.Bool)] static extern bool EnumDisplaySettingsW(string screen, int mode, byte[] settings);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("d3d12.dll")] static extern int D3D12CreateDevice(IntPtr adapter, int level, ref Guid id, IntPtr device);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("gdi32.dll")] static extern int D3DKMTEnumAdapters2(ref CardList list);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref CardQuestion question);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref int card);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("wscapi.dll")] static extern int WscGetSecurityProviderHealth(int providers, out int health);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateJobObjectW(IntPtr security, string name);
