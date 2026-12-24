@@ -64,7 +64,7 @@ for name in ("setup.nsi", "build.py", "agree.txt"):
     shutil.copy(SETUP / name, source / "Setup")
 
 # Nothing private may be in there: no keys, passwords, home addresses or folders from the dev's PC. Only these kinds of files either.
-KINDS = {".exe", ".config", ".jpg", ".png", ".ttf", ".txt", ".cs", ".csproj", ".props", ".manifest", ".ico", ".nsi", ".py", ""}
+KINDS = {".exe", ".config", ".jpg", ".png", ".ttf", ".txt", ".cs", ".csproj", ".props", ".manifest", ".ico", ".nsi", ".py"}
 PRIVATE = [rb"macros/s/(?!A{20})[A-Za-z0-9_-]{20}", rb"-----BEGIN [A-Z ]*PRIVATE KEY", rb"\bgh[pousr]_[A-Za-z0-9]{20}", rb"github_pat_[A-Za-z0-9_]{20}", rb"tskey-[A-Za-z0-9-]{10}",
            rb"\b192\.168\.\d+\.\d+", rb"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+", rb"[A-Za-z]:\\{1,2}Users\\{1,2}(?!someone|secretname|me\b)[A-Za-z]", rb"/(?:home|root)/(?!secretname)[a-z]", rb"[\w.]+@(?:gmail|outlook|hotmail)\.com"]
 # The two test programs, and the source of one that its license asks for, are their makers' own.
