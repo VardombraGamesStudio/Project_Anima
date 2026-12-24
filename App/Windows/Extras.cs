@@ -24,11 +24,15 @@ namespace AnimaTools
     {
         public const string Program = "ProjectAnimaDeepCheck.exe";
 
+        /// <summary>Windows' own number for what went wrong, for the report.</summary>
+        public static string Said = "";
+
         public static DeepState Run(ToolFolder folder, List<string> lines)
         {
+            Said = "";
             if (folder.Check(Program) == FileState.Missing) return DeepState.Missing;
             try { return folder.Use(Program, path => Talk(path, lines), DeepState.Changed); }
-            catch { return DeepState.Failed; }
+            catch (Exception problem) { Said = problem.GetType().Name; return DeepState.Failed; }
         }
 
         static DeepState Talk(string path, List<string> lines)
@@ -39,7 +43,7 @@ namespace AnimaTools
             {
                 Process helper;
                 try { helper = Process.Start(new ProcessStartInfo { FileName = path, Arguments = name, Verb = "runas", UseShellExecute = true, WorkingDirectory = Environment.SystemDirectory }); }
-                catch (Win32Exception e) { return e.NativeErrorCode == 1223 ? DeepState.SaidNo : DeepState.Failed; }   // 1223 means the person said no
+                catch (Win32Exception e) { Said = "error " + e.NativeErrorCode; return e.NativeErrorCode == 1223 ? DeepState.SaidNo : DeepState.Failed; }   // 1223 means the person said no
                 using (helper)
                 {
                     // Virus protection can hold a new program back while it looks at it, so this waits up to two minutes.

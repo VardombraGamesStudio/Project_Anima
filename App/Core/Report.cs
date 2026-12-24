@@ -19,9 +19,10 @@ namespace AnimaTools
         public const string FirstLine = "VARDOMBRA GAMES - PROJECT ANIMA PC CHECK";   // the drop box only takes files that start with this
         const int Most = 18000;
 
-        public static string Check(string nickname, DateTimeOffset now, string toolDate, string toolSha, IEnumerable<Part> parts, List<HardwareTest> tests, bool hidePrograms)
+        public static string Check(string nickname, DateTimeOffset now, string toolDate, string toolSha, IEnumerable<Part> parts, List<HardwareTest> tests, bool hidePrograms, string times = "")
         {
             var lines = Head("app check", nickname, now, toolDate, toolSha, "the person at this PC agreed to the waiver, said yes to each test that ran, saw this report and agreed to share it");
+            if (times != "") lines.Add("Times: " + times);
             if (tests != null && tests.Any(t => t.Result != Outcome.Skipped))
             {
                 lines.Add("");
@@ -32,6 +33,13 @@ namespace AnimaTools
             else if (tests != null) lines.AddRange(new[] { "", "Hardware tests", "  None were run" });
             lines.AddRange(Body(parts, hidePrograms));
             return Finish(lines);
+        }
+
+        /// <summary>Like "PC check at 17:12:04, tests from 17:12:40 to 17:25:31, started by themselves".</summary>
+        public static string Times(DateTime check, DateTime from, DateTime to, bool byItself)
+        {
+            Func<DateTime, string> clock = t => t.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            return "PC check at " + clock(check) + (to > from ? ", tests from " + clock(from) + " to " + clock(to) + (byItself ? ", started by themselves" : ", started by hand") : "");
         }
 
         /// <summary>Just the readings, without a nickname or any other line on top. This is also what "Check with..." copies.</summary>

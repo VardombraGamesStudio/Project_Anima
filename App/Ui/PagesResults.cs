@@ -34,7 +34,7 @@ namespace AnimaTools
             var middle = new Grid();
             middle.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             middle.RowDefinitions.Add(new RowDefinition());
-            middle.Children.Add(tabs);
+            middle.Children.Add(found.DeepAgain ? Look.Stack(tabs, Look.Row(12, Look.Press("Try the deeper look again", LookDeeperAgain))) : (UIElement)tabs);
             holder.Margin = new Thickness(0, 14, 0, 0);
             Grid.SetRow(holder, 1);
             middle.Children.Add(holder);
@@ -157,7 +157,7 @@ namespace AnimaTools
             Func<string> report = () =>
             {
                 var name = Text.Nickname(nickname) == "" ? "(your nickname)" : Text.Nickname(nickname);
-                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms);
+                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times);
             };
             var preview = Look.Type("The report, exactly as it will be saved or sent", report(), true, true);
             preview.FontFamily = Look.Mono;

@@ -35,10 +35,10 @@ namespace AnimaTools
         static readonly Regex Fail = new Regex("^fail\t(drive|dump|boot|files|score)\t(denied|failed)$");
 
         /// <summary>For the report, so the dev knows which of these it was.</summary>
-        public static string Not(DeepState state)
+        public static string Not(DeepState state, string said = "")
         {
             return state == DeepState.SaidNo ? "Skipped by the tester" : "Could not be read" + (state == DeepState.Missing ? ": its file is gone" : state == DeepState.Changed ? ": its file isn't the right one"
-                : state == DeepState.Silent ? ": it never answered" : state == DeepState.Closed ? ": it closed too early" : state == DeepState.Stranger ? ": another program answered" : ": Windows didn't start it");
+                : state == DeepState.Silent ? ": it never answered" : state == DeepState.Closed ? ": it closed too early" : state == DeepState.Stranger ? ": another program answered" : ": Windows didn't start it" + (said != "" ? " (" + Text.Clean(said, 40) + ")" : ""));
         }
 
         static string Why(string word) { return word == "denied" ? "could not be read (Windows didn't allow it)" : "could not be read"; }

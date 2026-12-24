@@ -258,7 +258,6 @@ namespace AnimaTools
             var others = Enumerable.Range(1, 6).Where(n => n != number).ToList();
             if (Pc.Nvidia != null) Live.Say("The card to test is " + Pc.Nvidia.Label + ".");
             var next10 = 0.0;
-            var working = false;   // between two rounds the card rests for a moment, and that says nothing about its speed
             Pc.CardSlowed = Slowed.No;
             // Ending by itself before the first round usually means not enough free memory, so it tries again with less.
             for (var tries = 1; tries <= 3; tries++, bytes = (long)(bytes * 0.7))
@@ -268,6 +267,9 @@ namespace AnimaTools
                 using (var tool = new RunningTool(path, number + " " + bytes.ToString(CultureInfo.InvariantCulture), Notes))
                 {
                     bool ended = false, wrong = false;
+                    var rounds = 0;
+                    var restUntil = 0.0;
+                    var held = false;
                     var ignored = tool.Process.StandardError.ReadToEndAsync();
                     var next = tool.Process.StandardOutput.ReadLineAsync();
                     while (true)
@@ -281,8 +283,7 @@ namespace AnimaTools
                             if (Regex.IsMatch(text, "Error found|ERRORS FOUND", RegexOptions.IgnoreCase)) { Live.Detail = text.Trim(); return Outcome.Mistakes; }
                             if (IsOther(text, Pc.Nvidia)) { wrong = true; break; }
                             var passed = Regex.Match(text, @"Passed .*checked:\s*([\d.]+)\s*GB");
-                            if (passed.Success) working = true;
-                            else if (IsBreak(text)) { working = false; Live.Clock = 0; }
+                            if (passed.Success && ++rounds == RestAfter) restUntil = clock.Elapsed.TotalSeconds + Settings.GpuRest;
                             if (passed.Success) Live.Checked += double.Parse(passed.Groups[1].Value, CultureInfo.InvariantCulture) * Text.GB;
                             else if (text.Contains("Runtime error")) Live.Detail = text.Trim();
                             next = tool.Process.StandardOutput.ReadLineAsync();
@@ -303,7 +304,12 @@ namespace AnimaTools
                         // No temperature three times in a row means nobody is watching the heat, so it stops.
                         else if (++blind >= 3) return Outcome.NoTemperature;
                         // The first part only fills the memory. The speed counts from when it really works.
-                        if (working && speed.Read())
+                        var resting = clock.Elapsed.TotalSeconds < restUntil;
+                        if (resting && !Live.Resting) Live.Say("The program lets the card rest for a few seconds. That's part of the test.");
+                        Live.Resting = resting;
+                        // Each speed waits one look before it counts, in case the rest had already begun when it was read.
+                        if (resting) { Live.Clock = 0; held = false; }
+                        else if (held)
                         {
                             Live.Clock = speed.Mhz;
                             Live.ClockHigh = Math.Max(Live.ClockHigh, speed.Mhz);
@@ -316,13 +322,14 @@ namespace AnimaTools
                                 Live.Say("Your card is slowing itself down because of heat. The test goes on, and your tune-up path will say what to check.");
                             }
                         }
+                        held = !resting && rounds > 0 && speed.Read();
                         if (clock.Elapsed.TotalSeconds >= next10 || Math.Abs(heat - told) >= 5 && heat > 0)
                         {
                             next10 = clock.Elapsed.TotalSeconds + 10;
                             if (heat > 0) told = heat;
                             Live.Say((heat > 0 ? heat + " C" : "no temperature") + (Live.Clock > 0 ? ", " + Live.Clock + " MHz" + (speed.Hot ? ", SLOWED BY HEAT" : "") : ""));
                         }
-                        Live.Mark(20, (heat > 0 ? heat + " C" : "no temperature") + (Live.Clock > 0 ? " " + Live.Clock + " MHz" + (speed.Hot ? " HOT" : "") : ""));
+                        Live.Mark(20, (heat > 0 ? heat + " C" : "no temperature") + (resting ? " rest" : Live.Clock > 0 ? " " + Live.Clock + " MHz" + (speed.Hot ? " HOT" : "") : ""));
                         for (var i = 0; i < 15 && !Live.Stop; i++) Thread.Sleep(100);
                     }
                     if (wrong)
@@ -343,8 +350,11 @@ namespace AnimaTools
             return others.Count < 5 ? Outcome.OtherCard : Outcome.Unclear;
         }
 
-        /// <summary>After 5 minutes it says "Standard 5-minute test PASSed!", rests for a few seconds and starts over.</summary>
-        public static bool IsBreak(string line) { return line.StartsWith("Standard 5-minute test PASS", StringComparison.OrdinalIgnoreCase) || line.StartsWith("Extended endless test", StringComparison.OrdinalIgnoreCase); }
+        /// <summary>
+        /// After its 12th round the program sleeps for 15 seconds, on purpose, to see how the card takes a sudden rest while it's hot.
+        /// It doesn't say so. The slow speed in that time isn't the card's fault, so it doesn't count.
+        /// </summary>
+        const int RestAfter = 12;
 
         /// <summary>The program says which card it took, like "test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070".</summary>
         public static bool IsOther(string line, NvidiaCard wanted)

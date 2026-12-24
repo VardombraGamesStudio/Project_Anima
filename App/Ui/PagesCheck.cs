@@ -13,7 +13,9 @@ using System.Windows.Threading;
 namespace AnimaTools
 {
     /// <summary>Everything one check found.</summary>
-    class Found { public Pc Pc = new Pc(); public List<Part> Parts = new List<Part>(); public Score Score; public TuneUp Path; public DateTime When; public string DeepNote = ""; }
+    class Found { public Pc Pc = new Pc(); public List<Part> Parts = new List<Part>(); public Score Score; public TuneUp Path; public DateTime When, TestsFrom, TestsTo; public bool ByItself, DeepAgain; public string DeepNote = "";
+        /// <summary>For the report, so the dev can see if a game was running at the same time.</summary>
+        public string Times { get { return Report.Times(When, TestsFrom, TestsTo, ByItself); } } }
 
     /// <summary>Reading the PC and running the tests.</summary>
     partial class MainWindow
@@ -106,13 +108,30 @@ namespace AnimaTools
 
         static void AddDeep(Found now, List<Part> parts, DeepState state, List<string> lines)
         {
+            now.DeepNote = "";
+            now.DeepAgain = state == DeepState.Closed || state == DeepState.Silent || state == DeepState.Failed || state == DeepState.Stranger;
             if (state == DeepState.Done) { lock (lines) parts.Add(DeepCheck.Read(now.Pc, lines, DateTime.Now)); return; }
             now.DeepNote = state == DeepState.SaidNo ? "You said no to the admin part, and that's fine. Everything else is here."
                 : state == DeepState.Changed ? "The deeper look didn't start, because its file isn't the one that came with this. Install it again with a fresh copy from the dev."
                 : state == DeepState.Missing ? "The deeper look didn't start, because its file is missing. Virus protection may have removed it. Don't turn yours off, just tell the dev."
-                : state == DeepState.Closed || state == DeepState.Silent ? "The deeper look didn't answer. Virus protection can hold a new program back while it checks it, so **press Check again** on the first page in a minute. Never turn yours off for this."
-                : "The deeper look didn't work this time. Everything else is here.";
-            parts.Add(new Part { Title = DeepCheck.Title, What = DeepCheck.What, Found = new List<string> { DeepCheck.Not(state) } });
+                : state == DeepState.Closed || state == DeepState.Silent ? "The deeper look didn't answer. Virus protection can hold a new program back while it checks it, so **give it a minute and try it again**. Never turn yours off for this."
+                : "Windows didn't start the deeper look. Virus protection can hold a new program back while it checks it, so **give it a minute and try it again**. Never turn yours off for this.";
+            parts.Add(new Part { Title = DeepCheck.Title, What = DeepCheck.What, Found = new List<string> { DeepCheck.Not(state, DeepRunner.Said) } });
+        }
+
+        /// <summary>Only the part that needs admin, once more. The rest of the results stays.</summary>
+        void LookDeeperAgain()
+        {
+            var lines = new List<string>();
+            Show("Looking deeper", "This part only reads. **Windows asks you first**, and No is a fine answer.", "Everything else you have stays as it is.", Look.Say("Waiting for the deeper look. Did Windows ask you something?", Look.Cold, 16), null, true, false);
+            Later(() => Start.Deep(deepFolder, lines), state =>
+            {
+                found.Parts.RemoveAll(p => p.Title == DeepCheck.Title);
+                found.Pc.Wear.Clear();
+                AddDeep(found, found.Parts, state, lines);
+                Rethink();
+                Results(state == DeepState.Done ? 2 : 0);
+            });
         }
 
         /// <summary>Works out the steps again, after a check or a test.</summary>
@@ -122,6 +141,7 @@ namespace AnimaTools
         void RunTests(List<HardwareTest> list)
         {
             var at = 0;
+            found.TestsFrom = found.TestsTo = DateTime.Now;
             Music.Held = true;
             try { RealWindows.StayAwake(true); } catch { }
             Action next = null;
@@ -133,6 +153,7 @@ namespace AnimaTools
                     try { RealWindows.StayAwake(false); } catch { }
                     Music.Held = false;
                     note.CutKey = null;
+                    found.TestsTo = DateTime.Now;
                     Rethink();
                     Results(1);
                     return;

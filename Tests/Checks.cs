@@ -65,7 +65,6 @@ namespace AnimaTools
         static void Cards()
         {
             var win = FakeWindows.Gamer();
-            Is("the break after 5 minutes isn't a slow card", GpuTest.IsBreak("Standard 5-minute test PASSed! Just press Ctrl+C unless you plan long test run.") && GpuTest.IsBreak("Extended endless test started; testing more than 2 hours is usually unneeded") && !GpuTest.IsBreak("Standard 5-minute test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070"));
             Is("a lot of checks is in TB", Text.Size(116744.2 * Text.GB) == "114 TB" && Text.Size(1862.1 * Text.GB) == "1862.1 GB");
             Is("one NVIDIA card next to built-in graphics is found", Nvidia.Cards(win).Count == 1 && Nvidia.Cards(win)[0].BusNumber == 1);
             win.Answers["Win32_VideoController"].Add(new Dictionary<string, object>(win.Answers["Win32_VideoController"][1]) { ["Name"] = "NVIDIA GeForce GTX 1060" });
@@ -167,13 +166,15 @@ namespace AnimaTools
             var folder = Path.Combine(Path.GetTempPath(), "anima-rest-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
             const string round = "echo '  1 iteration. Passed  1.0 seconds  written:  5.0GB 90.0GB/sec  checked:  10.0GB 90.0GB/sec'\n";
             var file = Path.Combine(folder, ToolFolder.GpuTool);
-            File.WriteAllText(file, "#!/bin/sh\necho 'Standard 5-minute test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070'\n" + round + "sleep 3\necho 'Standard 5-minute test PASSed! Just press Ctrl+C unless you plan long test run.'\necho rest > resting\nsleep 4\nrm resting\n" + round + "sleep 30\n");
+            // The real order: 12 rounds, a rest that it doesn't mention, and only then the words about the 5 minutes.
+            File.WriteAllText(file, "#!/bin/sh\necho 'Standard 5-minute test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070'\n" + string.Concat(Enumerable.Repeat(round, 11)) + "sleep 5\n" + round + "echo rest > resting\nsleep 4\nrm resting\nsleep 2\necho 'Standard 5-minute test PASSed! Just press Ctrl+C unless you plan long test run.'\nsleep 40\n");
             File.SetUnixFileMode(file, (UnixFileMode)493);
             var win = FakeWindows.Gamer(); var before = win.OnRun; var dips = 0;
             win.OnRun = (p, x) => { var rests = File.Exists(Path.Combine(folder, "resting")); if (rests) dips++; win.NvidiaCards[0]["clocks.gr"] = rests ? "337" : "2920"; return before(p, x); };
-            var pc = new Pc(); PcCheck.Fill(new PcCheck(win, pc).Parts[2]); var keep = Settings.GpuSeconds; Settings.GpuSeconds = 11;
-            var test = HardwareTest.All(win, pc, new ToolFolder(folder, new Dictionary<string, string> { { ToolFolder.GpuTool, ToolFolder.Fingerprint(File.ReadAllBytes(file)) } }), folder)[1]; test.Start(); Settings.GpuSeconds = keep;
-            Is("the card's rest between rounds isn't counted as a slow moment (" + test.ReportLine() + ")", test.Result == Outcome.Passed && dips > 0 && test.Live.ClockLow == 2920 && test.Live.ClockHigh == 2920 && test.Live.Looks > 2 && !test.ReportTrack().Any(l => l.Contains("337")));
+            var pc = new Pc(); PcCheck.Fill(new PcCheck(win, pc).Parts[2]); var keep = Settings.GpuSeconds; Settings.GpuSeconds = 19; Settings.GpuRest = 6;
+            var test = HardwareTest.All(win, pc, new ToolFolder(folder, new Dictionary<string, string> { { ToolFolder.GpuTool, ToolFolder.Fingerprint(File.ReadAllBytes(file)) } }), folder)[1]; test.Start(); Settings.GpuSeconds = keep; Settings.GpuRest = 18;
+            Is("the card's rest between rounds isn't counted as a slow moment (" + test.ReportLine() + ")", test.Result == Outcome.Passed && dips > 0 && test.Live.ClockLow == 2920 && test.Live.ClockHigh == 2920 && test.Live.Looks > 5 && !test.ReportTrack().Any(l => l.Contains("337")));
+            Is("after the rest the speed counts again (" + test.Live.Clock + ")", test.Live.Clock == 2920 && !test.Live.Resting);
             Directory.Delete(folder, true);
         }
 
@@ -253,7 +254,7 @@ namespace AnimaTools
             Is("crash files are counted", all.Contains("Saved files from blue screens: 1, from 2026-12-08\n") && all.Contains("Saved files from freezes (WATCHDOG): 3, newest from 2026-09-01, so older than the 30 days above") && all.Contains("Saved files stay until"));
             Is("damaged Windows files are noticed", pc.WindowsFiles == "repair");
             Is("start-up time is read", pc.StartSeconds == 48);
-            Is("every way the deeper look can fail has its own words", Enum.GetValues(typeof(DeepState)).Cast<DeepState>().Where(d => d != DeepState.Done).Select(DeepCheck.Not).Distinct().Count() == 7);
+            Is("every way the deeper look can fail has its own words", Enum.GetValues(typeof(DeepState)).Cast<DeepState>().Where(d => d != DeepState.Done).Select(s => DeepCheck.Not(s)).Distinct().Count() == 7);
             var half = DeepCheck.Read(new Pc(), new[] { "score\t6.4\t2026-12-23" }, Today).Found; Is("half an answer is still shown", half.Any(f => f.Contains("6.4 out of 10")) && half.Contains("Start-up time: could not be read"));
             Is("the stability score has its date", all.Contains("stability score: 6.4 out of 10, on 2026-12-23"));
             Func<string, string> drive = counts => DeepCheck.Read(new Pc(), new[] { "drive\tX\t1\t40\t0\t100\t" + counts }, Today).Found[0];
@@ -304,6 +305,9 @@ namespace AnimaTools
             Is("virus protection stays out of the report", report.IndexOf("virus", StringComparison.OrdinalIgnoreCase) < 0);
             Is("the version and the report's own number are in it", report.Contains("Tool: PC tester " + Settings.Version + ", made ") && report.Contains("\r\nReport format: " + Settings.ReportFormat + "\r\n"));
             Is("line breaks from other alphabets are dropped", Text.Clean("a\u2028b\u2029c") == "abc");
+            var six = new DateTime(2026, 12, 24, 17, 12, 4); var times = Report.Times(six, six.AddSeconds(36), six.AddMinutes(13), true);
+            Is("the report says when it ran", times == "PC check at 17:12:04, tests from 17:12:40 to 17:25:04, started by themselves" && Report.Check("Kronk", Now, Built.Date, Sha64, parts, tests, false, times).Contains("\r\nTimes: " + times + "\r\n") && Report.Times(six, default(DateTime), default(DateTime), false) == "PC check at 17:12:04");
+            Is("a deeper look that didn't start says why", DeepCheck.Not(DeepState.Failed, "error 5") == "Could not be read: Windows didn't start it (error 5)" && DeepCheck.Not(DeepState.SaidNo, "error 1223") == "Skipped by the tester");
             Is("a cut-off report says so", Report.Check("Kronk", Now, Built.Date, Sha64, Enumerable.Range(0, 9).Select(i => new Part { Title = "Part", Found = Enumerable.Repeat(new string('w', 90), 45).ToList() }), null, false) is string big && big.Contains("Cut off here") && big.Contains("And 5 more lines") && DropBoxTakes(big));
             Is("a report without tests says so", Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], HardwareTest.All(FakeWindows.Gamer(), new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"), false).Contains("Hardware tests\r\n  None were run\r\n"));
             Is("one changed letter shows", !DropBoxTakes(report.Replace("RTX 4070", "RTX 4090")));

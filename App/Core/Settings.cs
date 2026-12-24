@@ -6,7 +6,7 @@ namespace AnimaTools
     static partial class Settings
     {
         /// <summary>The tester's own version. It has nothing to do with the game's. Common.props has the same one, and Setup/build.py checks that.</summary>
-        public const string Version = "1.0.0-alpha.5";
+        public const string Version = "1.0.0-alpha.6";
         /// <summary>Goes up when the lines of the report change in a way that someone who reads them has to know about.</summary>
         public const int ReportFormat = 2;
         public const string Maker = "Vardombra Games";
@@ -15,6 +15,7 @@ namespace AnimaTools
         // How long each test runs, in seconds. The processor test is a few short bursts with a rest after each one.
         public static int SlotSeconds = 15, SlotPause = 600;   // the pause is in milliseconds, between two looks
         public static int GpuSeconds = 370;
+        public static double GpuRest = 18;   // the memory test program sleeps for 15 seconds once, and the card needs a moment to get back up
         public static int RamSeconds = 120;
         public static double RamShare = 0.75;   // of the free memory
         public static int[] CpuRounds = { 10, 30, 60, 60 };

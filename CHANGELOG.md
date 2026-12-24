@@ -2,6 +2,15 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.6
+
+**Fixed**
+- The graphics card test's own 15-second rest really doesn't count as a slow moment now. The fix in alpha.3 looked for it at the wrong time, and it also lost the speed at the end of the test.
+
+**New**
+- If "Look deeper" doesn't start, you can try only that part again from the results. The report has Windows' own error number.
+- The report says at what time the check and the tests ran, and if they started by themselves.
+
 ## 1.0.0-alpha.5
 
 - One start does it all: the PC check goes straight on to the tests you ticked, after a short countdown. The first page says so and lists every test, and one yes covers both. "Only the check" is still there.
