@@ -49,12 +49,6 @@ namespace AnimaTools
             new KeyValuePair<string, string>("Lenovo", "Lenovo"), new KeyValuePair<string, string>("Acer", "Acer")
         };
 
-        // When Microsoft stops sending security updates to each version of Home and Pro.
-        static readonly Dictionary<int, string> WindowsEnds = new Dictionary<int, string>
-        {
-            { 22000, "2023-10-10" }, { 22621, "2024-10-08" }, { 22631, "2025-11-11" }, { 26100, "2026-10-13" }, { 26200, "2027-10-12" }, { 28000, "2028-03-14" }, { 26300, "2028-10-10" }
-        };
-
         static bool Is(string text, string pattern) { return Regex.IsMatch(text ?? "", pattern, RegexOptions.IgnoreCase); }
         static DateTime Day(string day) { return DateTime.ParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture); }
         static string[] How(params string[] steps) { return steps.Where(s => s != null).ToArray(); }
@@ -114,17 +108,14 @@ namespace AnimaTools
 
             // ---- 2. UPDATE ----
             if (pc.Restart >= 7) Add(Update, Level.Easy, "Restart your PC", "It hasn't fully restarted in " + pc.Restart + " days.", How("Pick Restart, not Shut down. On most PCs, only Restart really starts fresh."));
-            string ends = null;
-            // Company and school versions have dates of their own, so those just get the normal step.
-            if (Is(pc.Windows, "LTS|Enterprise|Education")) { }
-            else if (Is(pc.Windows, "Windows 10")) ends = "2025-10-14";
-            else if (Is(pc.Windows, "Home|Pro")) WindowsEnds.TryGetValue(pc.Build, out ends);
-            if (ends != null && today > Day(ends))
-            {
-                if (Is(pc.Windows, "Windows 10")) Add(Update, Level.Care, "Move on from Windows 10", "Microsoft stopped its normal updates on " + ends + ", so it's less safe every month.", How("Back up anything important first.", "Open Settings, Windows Update. It says if your PC can get Windows 11 for free."), "windows");
-                else Add(Update, Level.Care, "Get a newer version of Windows 11", "Yours stopped getting security updates on " + ends + ". This is the most important update on the list.", How("Back up anything important first. It keeps your files and programs, but be safe.", "Open Settings, Windows Update, Check for updates, and install the newest version it offers.", "Not offered? Use the Installation Assistant on Microsoft's own page."), "windows");
-            }
-            else Add(Update, Level.Easy, "Update Windows", ends != null ? "Yours gets updates until " + ends + ". This just makes sure you have the latest." : "This makes sure you have the latest fixes.", How("Save your work, then open Settings, Windows Update, and pick Check for updates.", "Install what it finds, restart, and check once more."));
+            var windows = pc.Support;
+            if (windows.Maybe) Add(Update, Level.Care, "Check if your Windows 10 still gets security updates", "The normal ones stopped on " + windows.Ends + ". Microsoft gives free extra ones until 2027-10-12, but only to people who sign up.", How("Open Settings, Windows Update. If it offers to enroll in Extended Security Updates, that's the free way to stay on Windows 10.", "Or move on: that same page says if your PC can get Windows 11 for free. Back up anything important first."), "windows");
+            else if (windows.Over) Add(Update, Level.Care, pc.Build >= 22000 ? "Get a newer version of Windows 11" : "Move on from this version of Windows 10", "Yours stopped getting security updates on " + windows.Ends + ", so newly found holes in it stay open. Games and this tester still work, so it's your call.", How("Back up anything important first. It keeps your files and programs, but be safe.", "Open Settings, Windows Update, Check for updates, and install the newest version it offers.", "Not offered? Use the Installation Assistant on Microsoft's own page."), "windows");
+            else Add(Update, Level.Easy, "Update Windows", windows.Ends != "" ? "Yours gets security updates until " + windows.Ends + ". This just makes sure you have the latest." : "This makes sure you have the latest fixes.", How("Save your work, then open Settings, Windows Update, and pick Check for updates.", "Install what it finds, restart, and check once more."));
+            // One or two are normal, and Windows gets those by itself.
+            if (pc.Error("updates") >= 3) Add(Update, Level.Care, "Find out why Windows updates fail", "Windows listed " + pc.Error("updates") + " failed tries in the last 30 days. That's often one update that gets stuck again and again.",
+                How("Open Settings, Windows Update, Update history. If the same one keeps failing, write down its name and the code that starts with 0x.", "Restart your PC, then try again. Keep at least 20 GB free on the drive Windows is on.",
+                    "Still failing? Search Windows for \"troubleshoot settings\", open Other troubleshooters and run the one for Windows Update.", pc.WindowsFiles == "repair" || pc.WindowsFiles == "broken" ? "Do the step \"Repair Windows' own files\" first. Damaged files can cause this." : "Still stuck? Tell the dev the code."));
             var card = pc.Cards.FirstOrDefault();
             if (card != null)
             {
@@ -135,6 +126,7 @@ namespace AnimaTools
                 if (old >= 0 && old <= 45 && !clean) Good.Add("Your graphics driver is recent (" + Text.Day(card.Date.Value) + ").");
                 else Add(Update, Level.Easy, "Get a fresh graphics driver",
                     driverTrouble > 0 ? age + " Windows listed " + driverTrouble + " graphics driver problem" + (driverTrouble > 1 ? "s" : "") + " in the last 30 days, and a fresh driver often fixes that."
+                        : Support.OldCard(card.Name) ? age + " Your card doesn't get new game drivers anymore, but NVIDIA still fixes security holes in them until October 2028. So take the newest one there is for it. New games can run worse on it over time."
                         : old > 90 ? age + " That's about " + Math.Round(old / 30) + " months old. New games often need a newer one." : age + " Check if there's a newer one.",
                     How(pc.Laptop ? "Try your laptop maker's support page first. If theirs is old, use the page below." : null,
                         "Go to the page below, pick your card (" + Regex.Replace(card.Name, @"\((R|TM)\)", "", RegexOptions.IgnoreCase) + ") and download the newest driver.",

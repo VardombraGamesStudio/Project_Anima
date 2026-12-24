@@ -30,7 +30,7 @@ namespace AnimaTools
             new Kind { Name = "Ran out of memory", Key = "memory-full", Means = "games usually crash when this happens", Sources = new[] { "Microsoft-Windows-Resource-Exhaustion-Detector" }, Ids = new[] { 2004 } },
             new Kind { Name = "Memory test found mistakes", Key = "memory-bad", Means = "from Windows' own memory test", Sources = new[] { "Microsoft-Windows-MemoryDiagnostics-Results" }, Ids = new[] { 1102, 1202 } },
             new Kind { Name = "Processor slowed by the PC", Means = "from heat, power or a laptop on battery", Sources = new[] { "Microsoft-Windows-Kernel-Processor-Power" }, Ids = new[] { 37 } },
-            new Kind { Name = "Failed Windows updates", Means = "Windows normally tries again by itself", Sources = new[] { "Microsoft-Windows-WindowsUpdateClient" }, Ids = new[] { 20 } },
+            new Kind { Name = "Failed Windows updates", Key = "updates", Means = "Windows normally tries again by itself", Sources = new[] { "Microsoft-Windows-WindowsUpdateClient" }, Ids = new[] { 20 } },
             new Kind { Name = "Background services that crashed", Means = "programs without a window", Sources = new[] { "Service Control Manager" }, Ids = new[] { 7031, 7034 } },
             new Kind { Name = "Crash files that couldn't be saved", Means = "so a blue screen left no clues", Sources = new[] { "volmgr" }, Ids = new[] { 46, 161 } }
         };

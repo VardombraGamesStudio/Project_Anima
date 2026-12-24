@@ -34,7 +34,9 @@ namespace AnimaTools
 
         protected override string PassedMeaning()
         {
-            return "No mistakes. It used " + Text.Size(Live.Held) + " of your memory and checked " + Text.Size(Live.Checked) + " in total. It's a quick look, so it can miss a small problem.";
+            var share = Pc.Ram > 0 ? Live.Held / (Pc.Ram * Text.GB) : 1;
+            return "No mistakes. It tested " + Text.Size(Live.Held) + (Pc.Ram > 0 ? " of your " + Text.Size(Pc.Ram * Text.GB) : " of your memory") + ", over and over."
+                + (share < 0.5 ? " The rest was in use, so it couldn't look there. Close your big programs and run it again to test more." : " It's a quick look, so it can miss a small problem.");
         }
 
         protected override string Ready()

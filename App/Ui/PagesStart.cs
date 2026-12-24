@@ -120,6 +120,9 @@ namespace AnimaTools
             var middle = new StackPanel();
             if (note.CutKey != null)
                 middle.Children.Add(Look.Stack(Look.Heading("It got cut off last time", 20, 0, Look.Ember), Look.Say("The " + Lower(note.CutKey) + " test was running at **" + note.CutWhen + "** and never finished. If your PC froze or restarted by itself, **skip that one and tell the dev**. That's already an answer.", null, 14.5, 3), Look.Divider(14, 14)));
+            var big = found == null ? new List<OpenProgram>() : found.Pc.Big;
+            if (big.Count > 0)
+                middle.Children.Add(Look.Stack(Look.Heading("Close the big programs first", 20, middle.Children.Count == 0 ? 0 : 16, Look.Gold), Look.Say("When it checked, **" + string.Join(", ", big.Select(p => p.Name + " (" + Text.Size(p.Bytes) + ")")) + "** used a lot of memory. The tests can't look at memory that's in use, and they work best when nothing else is busy. Save your work, then close what you can.", null, 14.5, 3)));
             var cards = found == null ? new List<NvidiaCard>() : found.Pc.NvidiaCards;
             if (cards.Count > 1 && picked.Any(t => t.Key == "slot" || t.Key == "gpu"))
             {

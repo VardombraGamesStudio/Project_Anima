@@ -20,7 +20,7 @@ namespace AnimaTools
     class Pc
     {
         public bool Laptop, Battery;
-        public string Windows = ""; public int Build; public int? Restart;
+        public string Windows = ""; public Support Support = new Support(); public int Build; public int? Restart;
         public string Board = "", BoardName = ""; public DateTime? Bios;
         public string Cpu = ""; public int Cores, Threads, BaseMhz;
         public List<Card> Cards = new List<Card>();
@@ -55,6 +55,9 @@ namespace AnimaTools
         public int StartSeconds;
         /// <summary>Windows is set to not save a file after a blue screen.</summary>
         public bool DumpsOff;
+
+        /// <summary>Open programs that take so much that they get in the way of the hardware tests.</summary>
+        public List<OpenProgram> Big { get { return Programs.Where(p => p.Bytes >= 2 * Text.GB).OrderByDescending(p => p.Bytes).Take(3).ToList(); } }
 
         public string CardNames { get { return string.Join(" ", Cards.Select(c => c.Name)); } }
         public int Crash(string kind) { int n; return Crashes.TryGetValue(kind, out n) ? n : 0; }

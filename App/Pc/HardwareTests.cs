@@ -184,7 +184,7 @@ namespace AnimaTools
         {
             var facts = new List<string>();
             if (Live.Checked > 0) facts.Add(Text.Size(Live.Checked) + " checked");
-            if (Live.Held > 0) facts.Add(Text.Size(Live.Held) + " of memory used");
+            if (Live.Held > 0) facts.Add(Text.Size(Live.Held) + (Pc.Ram > 0 ? " of " + Text.Size(Pc.Ram * Text.GB) : "") + " of memory tested");
             if (Live.Hottest > 0) facts.Add("hottest " + Live.Hottest + " C");
             if (Live.Rest != null) facts.Add("before: " + Live.Rest.Words + " (" + Live.Rest.State + ")");
             if (Live.Link != null) facts.Add("at work: " + Live.Link.Words + " (" + Live.Link.State + ")");

@@ -86,8 +86,12 @@ namespace AnimaTools
                 var os = win.Ask("Win32_OperatingSystem", "Caption, BuildNumber")[0];
                 pc.Windows = os.Text("Caption");
                 pc.Build = Whole(os.Text("BuildNumber"));
+                object edition = null;
+                try { edition = win.Registry(@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID"); } catch { }
+                pc.Support = Support.Of(pc.Windows, edition as string, pc.Build, win.Now);
                 return Regex.Replace(pc.Windows, "^Microsoft Windows ", "") + " " + win.Registry(@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "DisplayVersion") + " (build " + pc.Build + ")";
             });
+            yield return pc.Support.Line;
             yield return Line("Last full restart", () =>
             {
                 var start = win.Ask("Win32_OperatingSystem", "LastBootUpTime")[0].Date("LastBootUpTime");
@@ -153,6 +157,7 @@ namespace AnimaTools
             {
                 var memory = card.BuiltIn ? "built in, shares your RAM" : card.Bytes > 0 ? Text.Size(card.Bytes) + " video memory" : "video memory unknown";
                 yield return card.Name + " - " + memory + ", driver " + card.Driver + (card.Date.HasValue ? " from " + Text.Day(card.Date.Value) : "");
+                if (Support.OldCard(card.Name)) yield return Support.OldCardLine;
             }
             if (pc.HasNvidia) try { pc.NvidiaCards = Nvidia.Cards(win); } catch { }
             pc.Nvidia = pc.NvidiaCards.FirstOrDefault();

@@ -2,6 +2,13 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.4
+
+- It says plainly when your Windows no longer gets security updates, with the date. It says "unknown" if it doesn't know your version.
+- It says when your NVIDIA card no longer gets new game drivers.
+- There's a new step for Windows updates that keep failing.
+- Before the tests it names the big programs that are still open, and the memory test says how much of your memory it could reach.
+
 ## 1.0.0-alpha.3
 
 - After the PC check it goes straight on to the tests you ticked. They still need their own yes, and you can skip them.

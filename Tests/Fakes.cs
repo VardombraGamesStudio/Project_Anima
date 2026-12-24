@@ -108,7 +108,7 @@ namespace AnimaTools
             a["Win32_VideoController"] = L(D("Name", "Parsec Virtual Display Adapter", "DriverVersion", "0.45.0.0", "PNPDeviceID", @"ROOT\DISPLAY\0000"), D("Name", "NVIDIA GeForce RTX 4070", "DriverVersion", "32.0.16.1742", "DriverDate", new DateTime(2026, 7, 2), "PNPDeviceID", @"PCI\VEN_10DE&DEV_2786"), D("Name", "Intel(R) UHD Graphics 770", "DriverVersion", "32.0.101.7088", "PNPDeviceID", @"PCI\VEN_8086&DEV_A780"));
             w.Folders[cards] = new[] { "0000", "0001", "Properties" };
             w.Keys[cards + @"\0000|DriverDesc"] = "NVIDIA GeForce RTX 4070"; w.Keys[cards + @"\0000|HardwareInformation.qwMemorySize"] = (long)(12 * Text.GB); w.Keys[cards + @"\0001|DriverDesc"] = "Intel(R) UHD Graphics 770";
-            w.Keys[@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion|DisplayVersion"] = "23H2";
+            w.Keys[@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion|DisplayVersion"] = "23H2"; w.Keys[@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion|EditionID"] = "Professional";
             w.Keys[@"HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers|HwSchMode"] = 1;
             a["Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory"] = L(D("DedicatedUsage", 1.5 * Text.GB));
             a["Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine"] = L(D("Name", "pid_1_luid_A_phys_0_eng_0_engtype_3D", "UtilizationPercentage", 5), D("Name", "pid_22_luid_A_phys_0_eng_0_engtype_3D", "UtilizationPercentage", 6), D("Name", "pid_1_luid_B_phys_0_eng_0_engtype_3D", "UtilizationPercentage", 3));

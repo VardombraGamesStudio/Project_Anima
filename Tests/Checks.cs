@@ -29,7 +29,7 @@ namespace AnimaTools
         /// <summary>All of them, or only the ones named after "--", like: dotnet run --project Tests -- Slot Memory.</summary>
         public static int Run(string[] only)
         {
-            foreach (var group in new Action[] { Scan, Cards, Slot, Rest, Unknown, BrokenWindows, Errors, Deep, Reports, Hostile, Page, Fingerprints, Online, Sending, Tools, Heat, Notes, Memory, Kept })
+            foreach (var group in new Action[] { Scan, Cards, Slot, Rest, StillUpdated, Unknown, BrokenWindows, Errors, Deep, Reports, Hostile, Page, Fingerprints, Online, Sending, Tools, Heat, Notes, Memory, Kept })
                 if (only.Length == 0 || only.Contains(group.Method.Name)) group();
             Console.WriteLine(good + " right, " + bad + " wrong");
             return bad == 0 ? 0 : 1;
@@ -126,6 +126,38 @@ namespace AnimaTools
             var slow = FakeWindows.Gamer(); var who = new Pc(); PcCheck.Fill(new PcCheck(slow, who).Parts[2]); wakes("1", "P0")(slow); Settings.SlotSeconds = 20;
             var stopped = HardwareTest.All(slow, who, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere")[0]; new Thread(() => { Thread.Sleep(300); stopped.Live.Stop = true; }).Start(); clock.Restart(); stopped.Start();
             Is("it can be stopped", stopped.Result == Outcome.Stopped && clock.Elapsed.TotalSeconds < 2 && !who.BadLink);
+        }
+
+        /// <summary>Which PCs still get security updates, and what the app says about it.</summary>
+        static void StillUpdated()
+        {
+            Func<string, int, string, Support> of = (edition, build, day) => Support.Of("", edition, build, DateTime.Parse(day + " 23:00", System.Globalization.CultureInfo.InvariantCulture));
+            Is("23H2 Pro is over the day after its last day", !of("Professional", 22631, "2025-11-11").Over && of("Professional", 22631, "2025-11-12").Over && of("Core", 22631, "2026-12-24").Line.Contains("STOPPED on 2025-11-11"));
+            Is("companies get another year", !of("Enterprise", 22631, "2026-11-10").Over && of("Education", 22631, "2026-11-11").Over && !of("Enterprise", 26100, "2026-12-24").Over && of("Core", 26100, "2026-12-24").Over);
+            Is("Pro Education counts as Pro", of("ProfessionalEducation", 26100, "2026-12-24").Over);
+            Is("a version with updates has its date and no warning", of("Core", 26300, "2026-12-24").Line.EndsWith("yes, until 2028-10-10") && of("Professional", 26200, "2026-12-24").Warning == "");
+            Is("Windows 10 at home may have the free extra ones", of("Core", 19045, "2026-12-24").Maybe && of("Core", 19045, "2026-12-24").Line.Contains("can't see that") && of("Core", 19045, "2026-12-24").Warning.Contains("may not"));
+            Is("but not on old builds, at work or after 2027", !of("Core", 19044, "2026-12-24").Maybe && of("Core", 19044, "2026-12-24").Over && !of("Enterprise", 19045, "2026-12-24").Maybe && !of("Core", 19045, "2027-10-13").Maybe && of("Core", 19045, "2027-10-13").Over);
+            Is("unknown is never fine", new[] { of("Professional", 27999, "2026-12-24"), of("EnterpriseS", 26100, "2026-12-24"), of("IoTEnterpriseS", 19044, "2026-12-24"), of("CloudEdition", 26200, "2026-12-24"), Support.Of(null, null, 0, new DateTime(2026, 12, 24)), new Support() }.All(s => !s.Over && s.Warning == "" && s.Line.StartsWith("Security updates: unknown")));
+            Is("without the short name, it uses the full one", Support.Of("Microsoft Windows 11 Pro", null, 22631, new DateTime(2026, 12, 24)).Over && Support.Of("Microsoft Windows 11 Enterprise LTSC", null, 26100, new DateTime(2040, 1, 1)).Ends == "");
+            Is("old NVIDIA cards are known", new[] { "NVIDIA GeForce GTX 1060 6GB", "NVIDIA GeForce GTX 970", "NVIDIA GeForce GTX 750 Ti", "NVIDIA GeForce GT 1030", "NVIDIA GeForce GTX 1080 Ti", "NVIDIA TITAN Xp" }.All(Support.OldCard));
+            Is("newer and other cards aren't", !new[] { "NVIDIA GeForce GTX 1660 SUPER", "NVIDIA GeForce GTX 1650", "NVIDIA GeForce RTX 3080", "NVIDIA GeForce RTX 5070", "NVIDIA TITAN RTX", "AMD Radeon RX 580", "Intel(R) UHD Graphics 770" }.Any(Support.OldCard));
+
+            var win = FakeWindows.Gamer(); var pc = new Pc(); var all = All(Read(win, pc, false));
+            Is("the report says it under Windows", all.Contains("Security updates: STOPPED on 2025-11-11") && pc.Support.Warning.Contains("your call"));
+            Func<Pc, TuneUp> path = p => new TuneUp(p, k => Outcome.Skipped, win.Today);
+            Is("the step leaves the choice to them", path(pc).Update.Steps.Count(s => s.Title.Contains("newer version of Windows 11") && s.Why.Contains("your call")) == 1 && !path(pc).Update.Steps.Any(s => s.Title == "Update Windows"));
+            pc.Errors["updates"] = 2; Is("two failed updates are normal", !path(pc).Update.Steps.Any(s => s.Title.Contains("updates fail")));
+            pc.Errors["updates"] = 19; Is("19 failed updates get a step", path(pc).Update.Steps.Count(s => s.Title.Contains("updates fail") && s.Why.Contains("19 failed tries")) == 1);
+            pc.WindowsFiles = "repair"; Is("damaged Windows files go first then", path(pc).Update.Steps.Any(s => s.How.Any(h => h.Contains("Repair Windows' own files"))) && path(pc).Fix.Steps.Any(s => s.Title == "Repair Windows' own files"));
+            var counted = FakeWindows.Gamer(); counted.Add("Microsoft-Windows-WindowsUpdateClient", 20, 5, new DateTime(2026, 12, 20), 3000); var who = new Pc(); Read(counted, who, true); foreach (var part in new WindowsErrors(counted, who).Parts) part.Read().ToList();
+            Is("failed updates are counted (" + who.Error("updates") + ")", who.Error("updates") >= 5);
+            pc.Cards[0].Name = "NVIDIA GeForce GTX 1060 6GB"; pc.Cards[0].Date = win.Today.AddDays(-200); pc.Crashes.Clear(); pc.Errors.Clear();
+            Is("an old card isn't told to wait for new game drivers", path(pc).Update.Steps.Any(s => s.Why.Contains("doesn't get new game drivers")) && !path(pc).Update.Steps.Any(s => s.Why.Contains("months old")));
+            Is("big programs are named, the biggest first", new Pc { Programs = { new OpenProgram { Name = "small", Bytes = 1.9 * Text.GB }, new OpenProgram { Name = "chrome", Bytes = 2.2 * Text.GB }, new OpenProgram { Name = "UnrealEditor", Bytes = 13.6 * Text.GB } } }.Big.Select(p => p.Name).SequenceEqual(new[] { "UnrealEditor", "chrome" }));
+            var ram = HardwareTest.All(win, new Pc { Ram = 32 }, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere")[2]; ram.Result = Outcome.Passed; ram.Live.Held = 10.1 * Text.GB; ram.Live.Checked = 1152.8 * Text.GB;
+            Is("a memory test that saw a third says so (" + ram.ReportLine() + " | " + ram.Meaning() + ")", ram.ReportLine().Contains("10.1 GB of 32 GB of memory tested") && ram.Meaning().Contains("The rest was in use"));
+            ram.Live.Held = 24 * Text.GB; Is("a big one doesn't", !ram.Meaning().Contains("The rest was in use"));
         }
 
         /// <summary>A pretend memory test program that rests halfway, like the real one after 5 minutes. Only where there's a shell to run it.</summary>

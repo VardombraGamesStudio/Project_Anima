@@ -57,6 +57,7 @@ namespace AnimaTools
         {
             var score = found.Score;
             var view = new StackPanel();
+            if (found.Pc.Support.Warning != "") { view.Children.Add(Look.Say(found.Pc.Support.Warning, Look.Gold, 14.5)); view.Children.Add(Look.Divider(12, 12)); }
             if (score.Total > 0)
             {
                 view.Children.Add(Look.Ends(Look.Heading(score.Total + " out of 5. " + score.Word + ".", 32, 0, ScoreColors[score.Total]), Look.Blocks(score.Total, ScoreColors[score.Total])));
@@ -136,9 +137,9 @@ namespace AnimaTools
 
         static Brush LineColor(string line)
         {
-            if (Regex.IsMatch(line, "could not be read|^Could not be read|^Nothing found|^Skipped|unknown$|doesn't (say|share)|^Programs without a window|^Saved files stay")) return Look.Dust;
-            if (Regex.IsMatch(line, ": none$|^Working$|, healthy$|: fine$|, says it has 0 lasting errors$|^Resizable BAR: on|^(and n|N)one of these: ")) return Look.Moss;
-            if (Regex.IsMatch(line, @", latest on |^Saved files from .*: \d|HAS A PROBLEM$|ERRORS? IT|DAMAGED|^Off or|^Device problems|, can do \d+ Hz|^Resizable BAR: looks off|^That's slower than it was sold as|^Graphics scheduling.*: off$")) return Look.Gold;
+            if (Regex.IsMatch(line, "could not be read|^Could not be read|^Nothing found|^Skipped|unknown$|doesn't (say|share)|^Programs without a window|^Saved files stay|^Security updates: unknown")) return Look.Dust;
+            if (Regex.IsMatch(line, ": none$|^Working$|, healthy$|: fine$|, says it has 0 lasting errors$|^Resizable BAR: on|^Security updates: yes|^(and n|N)one of these: ")) return Look.Moss;
+            if (Regex.IsMatch(line, @", latest on |^Saved files from .*: \d|HAS A PROBLEM$|ERRORS? IT|DAMAGED|^Off or|^Device problems|, can do \d+ Hz|^Resizable BAR: looks off|^Security updates: (the normal ones )?STOPPED|^Driver updates: no more|^That's slower than it was sold as|^Graphics scheduling.*: off$")) return Look.Gold;
             return Look.Text;
         }
 
