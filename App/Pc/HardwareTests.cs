@@ -28,6 +28,7 @@ namespace AnimaTools
         public int Fast, Slow;              // processor speed in % of its base speed
         public int Steady;                  // how long the processor's steady run has been going, in seconds
         public int Base;                    // that base speed in MHz, or 0 if Windows doesn't say
+        public string States = "";          // the card slot: how awake the card was at each look
         public LinkLook Rest, Link;         // the card slot: before the test, and at work
         public int Clock, ClockLow, ClockHigh;   // graphics card speed in MHz
         public int Looks, HotLooks;         // how often it looked at the card's speed, and how often heat held it back
@@ -223,6 +224,7 @@ namespace AnimaTools
             if (Live.Rest != null) facts.Add("before: " + Live.Rest.Words + " (" + Live.Rest.State + ")");
             if (Live.Link != null) facts.Add("at work: " + Live.Link.Words + " (" + Live.Link.State + ")");
             if (Key == "slot" && Live.Looks > 0) facts.Add(Text.Many(Live.Looks, "look") + " while it was drawing");
+            if (Live.States != "") facts.Add("power states seen: " + Live.States);
             if (Live.Steady > 0) facts.Add(Text.Clock(Live.Steady) + " of " + Text.Clock(Settings.CpuSeconds) + " in one steady run, medium load");
             if (Live.ClockHigh > 0) facts.Add("speed " + Clocks() + (Rated.CardSpeed(Pc.Nvidia == null ? Pc.CardNames : Pc.Nvidia.Name) > 0 ? " (NVIDIA promises " + Rated.CardSpeed(Pc.Nvidia == null ? Pc.CardNames : Pc.Nvidia.Name) + ")" : ""));
             if (Live.Fast > 0) facts.Add("speed " + Speeds());

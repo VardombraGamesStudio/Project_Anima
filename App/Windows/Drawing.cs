@@ -54,7 +54,7 @@ float4 Dot(float4 at : SV_Position) : SV_Target
 
         void Work(int bus)
         {
-            IntPtr card = Find(bus), device = IntPtr.Zero, to = IntPtr.Zero, picture = IntPtr.Zero, target = IntPtr.Zero, corner = IntPtr.Zero, dot = IntPtr.Zero, facts = IntPtr.Zero, done = IntPtr.Zero;
+            IntPtr card = Find(bus), device = IntPtr.Zero, to = IntPtr.Zero, picture = IntPtr.Zero, target = IntPtr.Zero, corner = IntPtr.Zero, dot = IntPtr.Zero, facts = IntPtr.Zero, one = IntPtr.Zero, two = IntPtr.Zero;
             try
             {
                 int level;
@@ -67,7 +67,8 @@ float4 Dot(float4 at : SV_Position) : SV_Target
                 Compile(device, "Corner", "vs_4_0", 12, out corner);
                 Compile(device, "Dot", "ps_4_0", 15, out dot);
                 var question = stackalloc int[2] { 0, 0 };   // "is the card done with everything before this?"
-                Ok(((delegate* unmanaged[Stdcall]<IntPtr, int*, IntPtr*, int>)Do(device, 24))(device, question, &done), "Preparing the drawing");
+                Ok(((delegate* unmanaged[Stdcall]<IntPtr, int*, IntPtr*, int>)Do(device, 24))(device, question, &one), "Preparing the drawing");
+                Ok(((delegate* unmanaged[Stdcall]<IntPtr, int*, IntPtr*, int>)Do(device, 24))(device, question, &two), "Preparing the drawing");
 
                 var place = stackalloc float[6] { 0, 0, Size, Size, 0, 1 };
                 ((delegate* unmanaged[Stdcall]<IntPtr, uint, float*, void>)Do(to, 44))(to, 1, place);
@@ -78,26 +79,44 @@ float4 Dot(float4 at : SV_Position) : SV_Target
                 ((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, IntPtr, void>)Do(to, 33))(to, 1, &target, IntPtr.Zero);
 
                 var work = stackalloc uint[4] { 32, 0, 0, 0 };
+                // One round is always waiting behind the one it's drawing. With breaks in between, a resting card goes back to sleep.
+                IntPtr now = one, next = two;
+                Give(to, facts, work, now);
+                var clock = Stopwatch.StartNew();
                 while (!stop)
                 {
-                    ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, IntPtr, uint*, uint, uint, void>)Do(to, 48))(to, facts, 0, IntPtr.Zero, work, 0, 0);
-                    for (var i = 0; i < Draws; i++) ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, void>)Do(to, 13))(to, 3, 0);
-                    ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, void>)Do(to, 28))(to, done);
-                    var clock = Stopwatch.StartNew();
-                    int yes = 0, answer;
-                    while ((answer = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int*, uint, uint, int>)Do(to, 29))(to, done, &yes, 4, 0)) == 1)
+                    Give(to, facts, work, next);
+                    while (!Ready(to, now))
                     {
                         if (clock.ElapsedMilliseconds > 4000) throw new Failed("The card took too long to draw");
                         Thread.Sleep(1);
                     }
-                    Ok(answer, "Drawing");
                     Pictures++;
                     // More math on a fast card, less on a slow one.
                     if (clock.ElapsedMilliseconds < 25 && work[0] < 65536) work[0] *= 2;
                     else if (clock.ElapsedMilliseconds > 80 && work[0] > 16) work[0] /= 2;
+                    clock.Restart();
+                    var last = now; now = next; next = last;
                 }
             }
-            finally { foreach (var thing in new[] { done, facts, dot, corner, target, picture, to, device, card }) Free(thing); }
+            finally { foreach (var thing in new[] { two, one, facts, dot, corner, target, picture, to, device, card }) Free(thing); }
+        }
+
+        /// <summary>Sends one round of drawing off to the card, with a mark behind it.</summary>
+        static void Give(IntPtr to, IntPtr facts, uint* work, IntPtr mark)
+        {
+            ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, IntPtr, uint*, uint, uint, void>)Do(to, 48))(to, facts, 0, IntPtr.Zero, work, 0, 0);
+            for (var i = 0; i < Draws; i++) ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, void>)Do(to, 13))(to, 3, 0);
+            ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, void>)Do(to, 28))(to, mark);
+            Ready(to, mark);   // asking also sends it off
+        }
+
+        /// <summary>Is the card done with everything before this mark?</summary>
+        static bool Ready(IntPtr to, IntPtr mark)
+        {
+            int yes = 0, answer = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int*, uint, uint, int>)Do(to, 29))(to, mark, &yes, 4, 0);
+            Ok(answer, "Drawing");
+            return answer == 0;
         }
 
         /// <summary>The card in this place. Never another one: if it isn't sure, it doesn't draw.</summary>

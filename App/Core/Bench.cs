@@ -15,6 +15,10 @@ namespace AnimaTools
     class Bench
     {
         const string Parent = "Project Anima Performance", FileName = "Summary.txt";
+        /// <summary>The benchmark this version of the app belongs with. A result of an older one was made on a lighter map, so the two can't be compared.</summary>
+        public const int Current = 2;
+        /// <summary>The size every benchmark should run at since version 2.</summary>
+        const string Size = "1920x1080";
         /// <summary>The names the game uses, in the order they go in the report.</summary>
         static readonly string[] Lines =
         {
@@ -36,6 +40,11 @@ namespace AnimaTools
 
         public string Value(string name) { string value; return said.TryGetValue(name, out value) && value != "" ? value : "unknown"; }
         public string Mode { get { return Value("Hardware ray tracing") == "On" ? "Hardware" : Value("Hardware ray tracing") == "Off" ? "Software" : "Unknown"; } }
+        /// <summary>Which benchmark made it. The first one didn't write that down yet.</summary>
+        public int Version { get { return Regex.IsMatch(Value("Benchmark version"), @"^[1-9]\d{0,2}$") ? int.Parse(Value("Benchmark version"), CultureInfo.InvariantCulture) : 1; } }
+        public bool Older { get { return Version < Current; } }
+        /// <summary>The size it really ran at, if that isn't the one everybody should have. Otherwise empty.</summary>
+        public string OtherSize { get { return !Older && Regex.IsMatch(Value("Window size"), @"^\d{3,5}x\d{3,5}$") && Value("Window size") != Size ? Value("Window size").Replace("x", " x ") : ""; } }
         /// <summary>The settings that change the speed most. Two PCs can only be compared with these next to the FPS.</summary>
         public string Settings { get { return Value("Graphics preset") + " settings, " + Value("Window size").Replace("x", " x ") + ", render scale " + Value("Render scale in percent") + "%"; } }
 
@@ -56,7 +65,7 @@ namespace AnimaTools
                 if (!all.TryGetValue("Player", out player) || player != "Benchmark" || !all.TryGetValue("Map", out map) || map != "BENCH" || !all.TryGetValue("Date", out date)) return null;
                 var bench = new Bench { Written = file.LastWriteTimeUtc };
                 if (!DateTime.TryParseExact(date, "yyyy-MM-dd HH-mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out bench.When)) return null;
-                foreach (var name in Lines.Where(all.ContainsKey)) bench.said[name] = Text.Clean(all[name], 300).Trim();
+                foreach (var name in Lines.Concat(new[] { "Benchmark version" }).Where(all.ContainsKey)) bench.said[name] = Text.Clean(all[name], 300).Trim();
                 return Regex.IsMatch(bench.Value("Average FPS"), @"^\d{1,5}(\.\d{1,3})?$") ? bench : null;
             }
             catch { return null; }
@@ -124,8 +133,8 @@ namespace AnimaTools
                     }
                 }
                 catch { }
-            // A run takes about 5 minutes, so the start that belongs to a result is the last one shortly before it.
-            foreach (var one in found) one.Asked = (starts ?? new KeyValuePair<DateTime, string>[0]).Where(s => s.Key <= one.Written && one.Written - s.Key < TimeSpan.FromMinutes(20)).OrderBy(s => s.Key).Select(s => s.Value).LastOrDefault() ?? "";
+            // A run takes minutes, so the start that belongs to a result is the last one shortly before it.
+            foreach (var one in found) one.Asked = (starts ?? new KeyValuePair<DateTime, string>[0]).Where(s => s.Key <= one.Written && one.Written - s.Key < TimeSpan.FromMinutes(30)).OrderBy(s => s.Key).Select(s => s.Value).LastOrDefault() ?? "";
             return Newest(found);
         }
 
@@ -151,12 +160,19 @@ namespace AnimaTools
             return "None found. It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw " + Text.Many(all, "benchmark folder") + (why.Count > 0 ? ": " + string.Join(", ", why) : "");
         }
 
-        public static List<Bench> Newest(IEnumerable<Bench> all) { return all.GroupBy(b => b.Mode + (b.Mixed ? b.Asked : "")).Select(g => g.OrderByDescending(b => b.Written).First()).OrderByDescending(b => b.Written).ToList(); }
+        /// <summary>The newest one of each kind. Only the newest version of the benchmark counts, so an old run never stands next to a new one as if they were the same.</summary>
+        public static List<Bench> Newest(IEnumerable<Bench> all)
+        {
+            var list = all.ToList();
+            return list.Where(b => b.Version == list.Max(o => o.Version)).GroupBy(b => b.Mode + (b.Mixed ? b.Asked : "")).Select(g => g.OrderByDescending(b => b.Written).First()).OrderByDescending(b => b.Written).ToList();
+        }
 
         public IEnumerable<string> ReportLines()
         {
             yield return "  " + Mode + " ray tracing run, ended " + When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
             if (Mixed) yield return "    DOESN'T MATCH: started from the app as " + Asked.ToLowerInvariant() + ", but the game wrote down " + Mode.ToLowerInvariant();
+            yield return "    Benchmark version: " + Version + (Older ? " (older and lighter, so don't compare it with version " + Current + ")" : "");
+            if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size;
             foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];
         }
     }

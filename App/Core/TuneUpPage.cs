@@ -49,7 +49,7 @@ namespace AnimaTools
             add("<dl>");
             Action<string, string, string> line = (name, words, color) => add("<div><dt>" + name + "</dt><dd class=\"" + color + "\">" + Safe(words) + "</dd></div>");
             line("<a href=\"#tests\">Tests</a>", verdict.Tests, verdict.TestsColor);
-            foreach (var run in benches ?? new List<Bench>()) line("Benchmark", run.Value("Average FPS") + " FPS with " + run.Mode.ToLowerInvariant() + " ray tracing", "green");
+            foreach (var run in benches ?? new List<Bench>()) line("Benchmark", run.Value("Average FPS") + " FPS with " + run.Mode.ToLowerInvariant() + " ray tracing" + (run.Older ? ", on the older benchmark" : ""), "green");
             line("<a href=\"#pc\">Your PC</a>", score.Total > 0 ? score.Total + " out of 5, " + Text.Lower(score.Word) : "no total", ScoreColors[score.Total]);
             foreach (var stage in path.Stages.Where(s => s.Steps.Count > 0)) line("<a href=\"#" + stage.Color + "\">" + Safe(stage.Title) + "</a>", Text.Many(stage.Steps.Count, "step"), stage.Color);
             add("</dl></div>");

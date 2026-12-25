@@ -211,8 +211,8 @@ namespace AnimaTools
             box.MaxLength = Notes.Most;
             box.Margin = new Thickness(0, 7, 0, 5);
             hint.Text = "Saves while you type, even if your PC crashes. It goes in your report, and you see it first.";
-            notes.Said = worked => Now(() => { hint.Foreground = worked ? Look.Dust : Look.Gold; hint.Text = worked ? "Saved on this PC. It goes in your report, and you see it first." : "This couldn't be saved on your PC. Copy it somewhere before you close this."; });
-            box.TextChanged += (s, e) => notes.Change(box.Text);
+            notes.Said = worked => Now(() => { if (worked && box.Text.Length >= Notes.Most) return; hint.Foreground = worked ? Look.Dust : Look.Gold; hint.Text = worked ? "Saved on this PC. It goes in your report, and you see it first." : "This couldn't be saved on your PC. Copy it somewhere before you close this."; });
+            box.TextChanged += (s, e) => { notes.Change(box.Text); if (box.Text.Length >= Notes.Most) Now(() => { hint.Foreground = Look.Gold; hint.Text = "That's all that fits here, " + Notes.Most.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " characters. For more, use \"Report a problem\" on the first page."; }); };
             return box;
         }
         static void Write(TextBox box) { box.Focus(); box.CaretIndex = box.Text.Length; }

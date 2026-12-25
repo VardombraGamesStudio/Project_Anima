@@ -117,6 +117,8 @@ namespace AnimaTools
             Is("its step has the slot, sharing, the BIOS and the riser", new[] { "slot", "share", "BIOS", "riser" }.All(w => string.Join(" ", step.How).Contains(w)) && step.Why.Contains("doesn't mean the card is bad"));
             got = run(wakes("8", "P0")); Is("half the lanes is fine", got.Item1.Result == Outcome.Passed && !got.Item2.FewLanes && got.Item1.Meaning().Contains("8 is still fine"));
             got = run(wakes("1", "P8")); Is("a card that never wakes up proves nothing", got.Item1.Result == Outcome.Unclear && !got.Item2.BadLink && got.Item1.Meaning().Contains("didn't wake up enough"));
+            got = run(wakes("16", "P5")); Is("all the lanes on a half asleep card is still an answer", got.Item1.Result == Outcome.Passed && got.Item2.Lanes == "16 of 16" && got.Item1.Meaning().Contains("half asleep") && got.Item1.ReportLine().Contains("power states seen: P5 "));
+            got = run(win => { wakes("16", "P5")(win); win.DrawStuck = true; }); Is("but not when nothing was drawn", got.Item1.Result == Outcome.Unclear);
             got = run(win => { wakes("1", "P0")(win); win.DrawStuck = true; }); Is("no pictures means no proof either", got.Item1.Result == Outcome.Unclear && !got.Item2.BadLink && got.Item1.Meaning().Contains("never started drawing"));
             got = run(win => win.DrawTrouble = "DirectX didn't find that NVIDIA card"); Is("a card it can't draw on is said", got.Item1.Result == Outcome.Unclear && got.Item1.ReportLine().Contains("DirectX didn't find that NVIDIA card"));
             got = run(win => win.OnDraw = look => win.NvidiaCards[0].Remove("pcie.link.width.current")); Is("a card that stops answering is no answer", got.Item1.Result == Outcome.Unclear && got.Item1.Meaning().Contains("stopped answering"));
@@ -626,9 +628,16 @@ namespace AnimaTools
             File.Delete(Path.Combine(folder, "notes.txt")); Is("if the swap never happened, the new file counts", new Notes(folder).Text == "half");
             File.WriteAllBytes(Path.Combine(folder, "notes.txt"), new byte[200]); Is("a file that a crash left blank is skipped", new Notes(folder).Text == "half");
             var noted = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", typed);
-            Is("notes are in the report, and can't pass for a line of it", noted.Contains("\r\n\r\nNotes from the tester\r\n  The fan is loud.\r\n  Report SHA-256: 1234\r\n  ") && DropBoxTakes(noted));
+            Is("notes are in the report, and can't pass for a line of it", noted.Contains("\r\n\r\nNotes from the tester\r\n  The fan is loud.\r\n\r\n  Report SHA-256: 1234\r\n  ") && DropBoxTakes(noted));
             Is("a report without notes doesn't mention them", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("Notes"));
-            Is("a wall of short lines is cut, and says so", Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", string.Join("\n", Enumerable.Repeat("a", 99))).Contains("  And 39 more lines"));
+            var tall = string.Join("\r\n", Enumerable.Range(1, 400).Select(i => i % 10 == 0 ? "\r\n\r\n\r\n" : "x" + i)).Substring(0, AnimaTools.Notes.Most); var wide = new string('w', AnimaTools.Notes.Most);
+            var gamer = FakeWindows.Gamer(); var chip1 = new Pc(); var seen = Read(gamer, chip1, true); seen.Add(DeepCheck.Read(chip1, FakeWindows.DeepLines, Today)); var clean = Report.Check("Kronk", Now, Built.Date, Sha64, seen, null, false);
+            foreach (var full in new[] { tall, wide, string.Join("\n", Enumerable.Repeat("a", 1000)), "\n\n\n" + string.Join("\n\n\n", Enumerable.Repeat("b", 600)) })
+            {
+                var with = Report.Check("Kronk", Now, Built.Date, Sha64, seen, null, false, "", "", full);
+                var wanted = full.Split('\n').Select(l => l.Trim()).Where(l => l != "").ToList(); var from = with.IndexOf("Notes from the tester\r\n") + 23; var after = clean.Substring(clean.IndexOf("\r\n\r\nYour PC"));
+                Is("a full notes box comes through whole, and what comes after it too", with.Substring(from).Split('\n').Select(l => l.Trim()).Where(l => l != "").Take(wanted.Count).SequenceEqual(wanted) && with.Contains(after.Substring(0, after.LastIndexOf("Report SHA-256"))) && !with.Contains("Cut off here") && DropBoxTakes(with));
+            }
             mine.Change(" "); mine.Finish(); Is("empty notes leave no file", Directory.GetFiles(folder).Length == 0);
             var trouble = false; var stuck = new Notes(Path.Combine(folder, "a\0b")); stuck.Said = ok => trouble = !ok; stuck.Change("x"); stuck.Finish(); Is("it says so if notes can't be saved", trouble && stuck.Text == "x");
             Directory.Delete(folder, true);
@@ -645,7 +654,7 @@ namespace AnimaTools
             System.Threading.Thread.Sleep(30); put("Benchmark 2026-12-24 17-58", real.Replace("tracing\":\"Off", "tracing\":\"On").Replace("73.7", "61.2")); System.Threading.Thread.Sleep(30); put("Benchmark 2026-12-24 17-59", real.Replace("73.7", "80.1"));
             Is("the newest of each kind, newest first", string.Join(" ", runs().Select(b => b.Mode + b.Value("Average FPS"))) == "Software80.1 Hardware61.2");
             var fast = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs());
-            Is("it's in the report, without the lines nobody needs", fast.Contains("\r\nGame benchmark\r\n  Software ray tracing run, ended 2026-12-24 17:47\r\n    Average FPS: 80.1\r\n    1% low FPS: 25.9\r\n") && !fast.Contains("PC Info") && !fast.Contains("Player") && DropBoxTakes(fast));
+            Is("it's in the report, without the lines nobody needs", fast.Contains("\r\nGame benchmark\r\n  Software ray tracing run, ended 2026-12-24 17:47\r\n    Benchmark version: 1 (older and lighter, so don't compare it with version 2)\r\n    Average FPS: 80.1\r\n    1% low FPS: 25.9\r\n") && !fast.Contains("PC Info") && !fast.Contains("Player") && DropBoxTakes(fast));
             var kept = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs(), true); Is("a benchmark that's left out is named, without its numbers", kept.Contains("\r\nGame benchmark\r\n  Left out by the tester\r\n") && !kept.Contains("FPS") && DropBoxTakes(kept));
             Is("a report without one doesn't mention it", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("benchmark"));
             var began = new List<KeyValuePair<DateTime, string>> { new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-90), "Hardware"), new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-5), "Software") };
@@ -662,6 +671,14 @@ namespace AnimaTools
             Is("software that ran as hardware is marked", Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").Mixed && Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").ReportLines().Any(l => l.Contains("started from the app as software, but the game wrote down hardware")));
             Is("a start from long ago says nothing", Bench.Find(new[] { folder }, ran, began.Take(1)).All(b => b.Asked == "" && !b.Mixed));
             Is("each choice knows its kind", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaSWLumen" }.Mode == "Software" && new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaHWLumen" }.Mode == "Hardware" && new PlayChoice { Tells = "/Game/Maps/BENCH" }.Mode == "");
+            // The second benchmark is a lot heavier, so an old run must never stand next to it.
+            Is("a file without a version is the first benchmark", runs().All(b => b.Version == 1 && b.Older && b.OtherSize == "" && b.ReportLines().Any(l => l == "    Benchmark version: 1 (older and lighter, so don't compare it with version 2)")));
+            Func<string, string, string> second = (version, size) => real.Replace("\"Map\"", "\"Benchmark version\":\"" + version + "\",\"Map\"").Replace("1920x1080", size).Replace("73.7", "44.4");
+            put("Benchmark 2026-12-24 17-20", second("2", "1920x1080")); File.SetLastWriteTimeUtc(Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 17-20", "Summary.txt"), DateTime.UtcNow.AddDays(-1));
+            Is("one new run hides every old one, also a later one of the other kind", runs().Count == 1 && runs()[0].Version == 2 && !runs()[0].Older && runs()[0].Value("Average FPS") == "44.4" && runs()[0].ReportLines().Contains("    Benchmark version: 2") && !runs()[0].ReportLines().Any(l => l.Contains("OTHER SIZE")) && runs()[0].ReportLines().Count(l => l.Contains("version: 2")) == 1);
+            put("Benchmark 2026-12-24 17-21", second("2", "2048x1152"));
+            Is("another size is marked", runs().Count == 1 && runs()[0].OtherSize == "2048 x 1152" && runs()[0].ReportLines().Contains("    OTHER SIZE: it ran at 2048x1152 and not at 1920x1080"));
+            foreach (var strange in new[] { "0", "-2", "two", "", "99999999999", "2.5" }) { put("Benchmark 2026-12-24 17-22", second(strange, "1920x1080")); Is("a strange version counts as the first: " + strange, Bench.Read(Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 17-22", "Summary.txt")).Version == 1); }
             Is("after 30 days it's old news", Bench.Find(new[] { folder }, ran.AddDays(31)).Count == 0);
             Is("the app knows which choice is the benchmark", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaHWLumen" }.Bench && !new PlayChoice { Tells = "/Game/Maps/TEST" }.Bench && !new PlayChoice { Tells = "/Game/Maps/BENCHES" }.Bench);
             Directory.Delete(folder, true);

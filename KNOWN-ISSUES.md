@@ -20,7 +20,7 @@ It only works a bit harder than a game, but that can be enough. Save your work f
 
 ## A second run of the same benchmark replaces the first
 
-The report has the newest result of each kind, hardware and software ray tracing. The older ones stay on your desktop.
+The report has the newest result of each kind, hardware and software ray tracing. The older ones stay on your desktop. When the benchmark itself changes, results from before that drop out, because they can't be compared.
 
 ## The deeper look may need a second try
 

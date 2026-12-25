@@ -28,10 +28,8 @@ namespace AnimaTools
             {
                 lines.Add("");
                 lines.Add("Notes from the tester");
-                // Empty lines are left out, so a lot of them can't push the readings off the end.
-                var said = Lines(notes).Where(l => l.Trim() != "").ToList();
-                lines.AddRange(said.Take(60));
-                if (said.Count > 60) lines.Add("  And " + Text.Many(said.Count - 60, "more line"));
+                // Every line goes in. A lot of empty ones in a row become one, so they can't push the readings off the end.
+                foreach (var line in Lines(notes.Trim()).Select(l => l.TrimEnd())) if (line != "" || lines[lines.Count - 1] != "") lines.Add(line);
             }
             if (tests != null && tests.Any(t => t.Result != Outcome.Skipped))
             {

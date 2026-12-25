@@ -65,7 +65,7 @@ namespace AnimaTools
             view.Children.Add(Look.Divider(12, 8));
 
             view.Children.Add(new Fold("over", "Tests", verdict.Tests, Look.Named(verdict.TestsColor), TestsBody, false, "", 17));
-            view.Children.Add(new Fold("over", "Benchmark", runs.Count == 0 ? "none found" : string.Join(", ", runs.Select(r => r.Value("Average FPS") + " FPS" + (runs.Count > 1 ? " " + r.Mode.ToLowerInvariant() : ""))), runs.Count == 0 ? Look.Dust : Look.Moss, () => BenchBody(runs), false, "", 17));
+            view.Children.Add(new Fold("over", "Benchmark", runs.Count == 0 ? "none found" : string.Join(", ", runs.Select(r => r.Value("Average FPS") + " FPS" + (runs.Count > 1 ? " " + r.Mode.ToLowerInvariant() : ""))) + (runs.Any(r => r.Older) ? ", older benchmark" : ""), runs.Count == 0 ? Look.Dust : Look.Moss, () => BenchBody(runs), false, "", 17));
             view.Children.Add(new Fold("over", "Your PC", score.Total > 0 ? score.Total + " out of 5, " + Text.Lower(score.Word) : "no total", ScoreColors[score.Total], ScoreBody, false, "", 17));
             return view;
         }
@@ -89,12 +89,12 @@ namespace AnimaTools
         UIElement BenchBody(List<Bench> runs)
         {
             var view = new StackPanel();
-            if (runs.Count == 0) view.Children.Add(Look.Say("Pick a benchmark under \"Play the test build\" on the first page. It takes about 5 minutes and plays by itself.", null, 14.5));
+            if (runs.Count == 0) view.Children.Add(Look.Say("Pick a benchmark under \"Play the test build\" on the first page. It takes a few minutes and plays by itself.", null, 14.5));
             if (runs.Count == 0) view.Children.Add(Look.Say(Bench.Missing(BenchPlaces(), DateTime.Now) + ".", Look.Dust, 14));
             if (runs.Count == 0) view.Children.Add(Look.Link("I ran it, but it's not here", () => ShowBench(), 14));
             foreach (var run in runs)
                 view.Children.Add(Look.Stack(Look.Ends(Look.Say(run.Mode + " ray tracing", Look.Bone, 15), Look.Say(run.Value("Average FPS") + " FPS", Look.Moss, 15)),
-                    Look.Raw("Slowest moments: " + run.Value("1% low FPS") + " FPS. " + run.Settings + ".", Look.Dust, 14, 2), run.Mixed ? Look.Say(MixedWords(run), Look.Gold, 14, 4) : null));
+                    Look.Raw("Slowest moments: " + run.Value("1% low FPS") + " FPS. " + run.Settings + ".", Look.Dust, 14, 2), Look.Say(Warning(run), Look.Gold, 14, 4)));
             foreach (FrameworkElement one in view.Children) one.Margin = new Thickness(0, 0, 0, 14);
             if (runs.Count > 0) view.Children.Add(Look.Link("More about these runs", () => ShowBench(), 14));
             return view;
