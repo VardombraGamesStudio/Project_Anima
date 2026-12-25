@@ -4,8 +4,13 @@ This is an early version. Each build also has its own date, which the app shows 
 
 ## 1.0.0-alpha.7
 
+- The tests run inside the app now, in a panel in the bottom left corner. "Details" shows which program runs and every step, and "Full screen" makes it big. The time left and the Stop button are always in view.
+- There's a notes box, also while a test runs. It saves with every key, survives a crash, and goes in the report. You see it there first, and you can leave it out.
+- Right before the processor test it reminds you to save your work. It goes on by itself after 20 seconds, or waits if you ask it to.
+- The setup has a new look: dark and bigger, with the game's own picture and letters. It still installs the same things in the same places.
+- The processor test no longer shows "wmic is not recognized". Its program asks an old Windows tool for the processor's name, and newer Windows doesn't have that tool. It never changed the test, so now it just says so.
 - The processor test is gentler. It still keeps every core busy, a bit harder than a game does, but without the heavy math that stress tests use. It can miss a problem that only shows at full power.
-- If a test never finished, the report says which one and when, and if Windows listed a sudden restart or blue screen after it.
+- If a test never finished, the report says which one and when, and if Windows listed a sudden restart or blue screen after it, with its code. "Tell the dev" looks that up too.
 
 ## 1.0.0-alpha.6
 

@@ -56,9 +56,23 @@ namespace AnimaTools
                 page.Height = all.ActualHeight / scale;
             };
             SourceInitialized += (s, e) => DarkTitle(this);
-            Closing += (s, e) => { if (running != null) { running.Live.Stop = true; note.Remove(); } Music.Held = true; };
+            Closing += (s, e) => { notes.Finish(); if (running != null) { running.Live.Stop = true; note.Remove(); } Music.Held = true; };
+            PreviewKeyDown += (s, e) => { if (e.Key != Key.Escape || WindowStyle != WindowStyle.None) return; e.Handled = true; TestPanel.Full = false; FullScreen(false); var panel = page.Children.OfType<TestPanel>().FirstOrDefault(); if (panel != null) panel.Arrange(); };
             tests = NewTests(new Pc());
             if (!CutOff()) Home();
+        }
+
+        WindowState before;
+        /// <summary>Over the whole screen without a title bar, or back to how it was.</summary>
+        void FullScreen(bool on)
+        {
+            if (on == (WindowStyle == WindowStyle.None)) return;
+            if (on) before = WindowState;
+            // Windows only covers the taskbar if the window wasn't already maximized.
+            WindowState = WindowState.Normal;
+            WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+            ResizeMode = on ? ResizeMode.NoResize : ResizeMode.CanResize;
+            WindowState = on ? WindowState.Maximized : before;
         }
 
         /// <summary>Asks Windows for a dark title bar. Older versions just keep theirs.</summary>

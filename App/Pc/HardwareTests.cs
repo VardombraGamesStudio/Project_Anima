@@ -41,7 +41,7 @@ namespace AnimaTools
         public string Detail = "";
         public string Note = "";            // one extra sentence about how it went
 
-        // What the test's own window shows, line by line.
+        // What the test's panel shows, line by line.
         readonly List<string> log = new List<string>();
         readonly Stopwatch clock = Stopwatch.StartNew();
         public void Say(string line)
@@ -398,6 +398,26 @@ namespace AnimaTools
         /// </summary>
         public static string Routine(Pc pc) { return pc.Threads > pc.Cores ? " -i 15" : " -i 14"; }
 
+        bool skipNext;
+        /// <summary>
+        /// The program asks "wmic", an old Windows tool, for the processor's name. Newer versions of Windows don't have it, and then
+        /// Windows complains in two lines. The program only prints that name, so this says it in plain words once.
+        /// </summary>
+        public string NoWmic(string line)
+        {
+            if (line.IndexOf("wmic", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                skipNext = true;
+                if (toldWmic) return "";
+                toldWmic = true;
+                return "It looked for the processor's name with wmic, an old tool that newer Windows doesn't have. That's fine, the test doesn't need it.";
+            }
+            var second = skipNext && !Regex.IsMatch(line, "error|mismatch|warn|fail", RegexOptions.IgnoreCase);
+            skipNext = false;
+            return second ? "" : line;
+        }
+        bool toldWmic;
+
         Outcome Work(string path)
         {
             double done = 0, total = Settings.CpuRounds.Sum();
@@ -413,7 +433,7 @@ namespace AnimaTools
                     Live.Say("Burst " + (Live.Bursts + 1) + " of " + Settings.CpuRounds.Length + ": " + ToolFolder.CpuTool + " for " + seconds + " seconds.");
                     string said = "", alarm = "";
                     tool.Process.OutputDataReceived += (s, e) => { if (e.Data != null) said += e.Data + "\n"; };
-                    tool.Process.ErrorDataReceived += (s, e) => { if (e.Data != null) { alarm += e.Data + "\n"; Live.Say(e.Data); } };
+                    tool.Process.ErrorDataReceived += (s, e) => { if (e.Data != null) { alarm += e.Data + "\n"; Live.Say(NoWmic(e.Data)); } };
                     tool.Process.BeginOutputReadLine();
                     tool.Process.BeginErrorReadLine();
                     var clock = Stopwatch.StartNew();

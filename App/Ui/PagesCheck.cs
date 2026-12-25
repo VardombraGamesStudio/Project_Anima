@@ -26,6 +26,7 @@ namespace AnimaTools
         readonly IWindows win = Start.Windows();
         readonly TestNote note = new TestNote(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vardombra Games", "Project Anima", "test-notes"));
         readonly LastResults last = new LastResults(DropBox.Pasted);
+        readonly Notes notes = new Notes(DropBox.Pasted);
         readonly ToolFolder deepFolder = new ToolFolder(Path.Combine(Look.Folder, "deep-check"), new Dictionary<string, string> { { DeepRunner.Program, Built.DeepCheckSha } });
         readonly string mySha = Fingerprint();
         List<HardwareTest> tests;
@@ -161,29 +162,70 @@ namespace AnimaTools
                 {
                     try { RealWindows.StayAwake(false); } catch { }
                     Music.Held = false;
+                    TestPanel.Full = false;
+                    FullScreen(false);
                     note.CutKey = null;
                     found.TestsTo = DateTime.Now;
                     Rethink();
                     Results(1);
                     return;
                 }
-                var test = running = list[at++];
-                RunOne(test, at, list, next);
+                var test = list[at++];
+                Action run = () => { running = test; RunOne(test, at, list, next); };
+                if (test.Key == "cpu") SaveFirst(test, run, next); else run();
             };
             next();
         }
+
+        /// <summary>Right before the processor test, because a freeze or a restart there costs whatever wasn't saved. It goes on by itself, so nobody has to sit and wait.</summary>
+        void SaveFirst(HardwareTest test, Action run, Action skip)
+        {
+            var wait = 20;
+            var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            Button hold = null;
+            var top = Look.Heading("The " + Lower(test.Key) + " test starts in", 24);
+            var left = Look.Heading(Text.Many(wait, "second"), 44, 6, Look.Ember);
+            hold = Look.Press("Wait for me", () => { clock.Stop(); hold.IsEnabled = false; top.Text = "Take your time"; left.Text = "Waiting for you"; });
+            Show("Save your work", "**Save anything you have open, right now.** If a PC is on the edge, this is a test that can freeze or restart it.", "Your notes save themselves.", Look.Stack(top, left,
+                Look.Say("It keeps every core busy, a bit harder than a game does. If yours freezes or restarts, **you lose whatever you didn't save**.", null, 15, 8),
+                Look.Say("Not sure? **Skip it.** The other results are still useful.", null, 15, 8)),
+                Look.Row(0, Look.Press("It's saved, start now", () => { clock.Stop(); run(); }, true), hold, Look.Press("Skip this test", () => { clock.Stop(); skip(); })), true, false);
+            clock.Tick += (s, e) => { if (--wait > 0) left.Text = Text.Many(wait, "second"); else { clock.Stop(); run(); } };
+            clock.Start();
+        }
+
+        /// <summary>The notes, saved with every key. The line under the box says if that worked.</summary>
+        TextBox NoteBox(TextBlock hint)
+        {
+            var box = Look.Type("Your notes", notes.Text, true);
+            box.MaxLength = Notes.Most;
+            box.Margin = new Thickness(0, 7, 0, 5);
+            hint.Text = "Saves while you type, even if your PC crashes. It goes in your report, and you see it first.";
+            notes.Said = worked => Now(() => { hint.Foreground = worked ? Look.Dust : Look.Gold; hint.Text = worked ? "Saved on this PC. It goes in your report, and you see it first." : "This couldn't be saved on your PC. Copy it somewhere before you close this."; });
+            box.TextChanged += (s, e) => notes.Change(box.Text);
+            return box;
+        }
+        static void Write(TextBox box) { box.Focus(); box.CaretIndex = box.Text.Length; }
+
+        /// <summary>Like "4:05". The tests keep good time, so this is right within a few seconds.</summary>
+        static string Clock(double seconds) { var all = (int)Math.Ceiling(seconds); return all / 60 + ":" + (all % 60).ToString("00"); }
 
         void RunOne(HardwareTest test, int number, List<HardwareTest> list, Action next)
         {
             var bar = new Bar { Margin = new Thickness(0, 22, 0, 0) };
             var status = Look.Say("Getting ready...", Look.Bone, 17, 12);
             var facts = Look.Say("", Look.Dust, 14.5, 4);
-            Button stop = null;
-            stop = Look.Press("Stop this test", () => { test.Live.Stop = true; stop.IsEnabled = false; }, true);
-            var middle = Look.Stack(Look.Ends(Look.Heading(test.Name, 30), Look.Say("test " + number + " of " + list.Count, Look.Dust, 13.5)), Look.Say(test.Does, null, 15, 6), bar, status, facts,
-                Look.Divider(20, 14), Look.Say("You can leave it alone, but don't use the PC for anything important. It stops by itself at the first mistake, when something gets too hot, or when the time is up.", null, 14.5));
-            Show(test.Key == "slot" ? "Waking it up" : "Working hard", test.Feel, "**Stop** works right away. So does closing this window.", middle, Look.Row(0, stop), true, false);
+            var rest = list.Skip(number).Sum(t => t.Seconds);   // the tests after this one
+            var count = Look.Say("", Look.Dust, 13.5);
+            var hint = Look.Say("", Look.Dust, 13);
+            var box = NoteBox(hint);
+            box.Height = 118;
+            var middle = Look.Stack(Look.Ends(Look.Heading(test.Name, 30), count), Look.Say(test.Does, null, 15, 6), bar, status, facts,
+                Look.Divider(18, 12), Look.Say("You can leave it alone, but don't use the PC for anything important. It stops by itself at the first mistake, when something gets too hot, or when the time is up. **Stop this test** is in the panel on the left and works right away.", null, 14.5),
+                Look.Heading("Notes for the dev", 20, 16), Look.Say("Loud fans? A flicker? A stutter? Write it down here.", null, 14.5, 2), box, hint);
+            Show(test.Key == "slot" ? "Waking it up" : "Working hard", test.Feel, "", middle, null, true, false);
 
+            var panel = new TestPanel(test);
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             timer.Tick += (s, e) =>
             {
@@ -197,13 +239,14 @@ namespace AnimaTools
                 if (live.Clock > 0) seen.Add("Speed: " + live.Clock + " MHz");
                 if (live.Slowed == Slowed.Heat) seen.Add("It's slowing down because of heat");
                 if (live.Fast > 0) seen.Add("Speed: " + (live.Slow == live.Fast ? "" : live.Slow + "% to ") + live.Fast + "% of its base speed");
+                panel.Say(live.Stop ? "Stopping..." : live.Part <= 0 ? "Getting ready..." : Clock(left) + " left");
+                count.Text = "test " + number + " of " + list.Count + (rest > 0 && live.Part > 0 ? ", about " + Text.Many((int)Math.Ceiling((left + rest) / 60), "minute") + " in all" : "");
                 facts.Text = live.Part <= 0 ? "" : string.Join(". ", seen) + ".";
                 facts.Foreground = live.Slowed == Slowed.Heat ? Look.Gold : Look.Dust;
             };
             timer.Start();
-            // If its own window can't open, the test still runs, and this page still shows how it goes.
-            TestWindow window = null;
-            try { window = new TestWindow(this, test); window.Show(); } catch { window = null; }
+            panel.Changed += () => FullScreen(TestPanel.Full);
+            page.Children.Add(panel);
             Later(() =>
             {
                 note.Save(test.Key);
@@ -216,7 +259,8 @@ namespace AnimaTools
             {
                 timer.Stop();
                 running = null;
-                if (window != null) window.Finish();
+                // Someone who was typing just goes on typing on the next page.
+                var typing = box.IsKeyboardFocusWithin;
                 // The result stays up until they press something. If they're away, it goes on by itself.
                 var color = Look.Named(HardwareTest.Color(test.Result));
                 var word = HardwareTest.Word(test.Result);
@@ -227,7 +271,12 @@ namespace AnimaTools
                 Action leave = () => { auto.Stop(); next(); };
                 go = Look.Press(more ? "Next test" : "See my results", leave, true);
                 var end = more ? Look.Press("Skip the rest", () => { auto.Stop(); list.Clear(); next(); }) : null;
-                Show(more ? "One done" : "All done", "", "", Look.Stack(Look.Heading(test.Name, 30), Look.Heading(Text.Calm(word), 24, 14, color), Look.Say(test.Meaning(), null, 15.5, 6)), Look.Row(0, go, end), true, false);
+                var said = Look.Say("", Look.Dust, 13);
+                var after = NoteBox(said);
+                after.Height = 118;
+                Show(more ? "One done" : "All done", "", "", Look.Stack(Look.Heading(test.Name, 30), Look.Heading(Text.Calm(word), 24, 14, color), Look.Say(test.Meaning(), null, 15.5, 6), Look.Divider(18, 12), Look.Heading("Notes for the dev", 20), Look.Say("Anything the PC can't tell us itself?", null, 14.5, 2), after, said), Look.Row(0, go, end), true, false);
+                after.TextChanged += (s, e) => wait = 20;   // never turns the page while they type
+                if (typing) Dispatcher.BeginInvoke(new Action(() => Write(after)), DispatcherPriority.Input);
                 auto.Tick += (s, e) => { if (--wait <= 0) leave(); else go.Content = (more ? "Next test" : "See my results") + " (" + wait + ")"; };
                 auto.Start();
             });

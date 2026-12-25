@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 namespace AnimaTools
 {
@@ -141,6 +143,87 @@ namespace AnimaTools
         {
             if ((cpu ?? "").IndexOf("Intel", StringComparison.OrdinalIgnoreCase) < 0) return "";
             return code == 0x400 ? ", internal timer" : code == 5 ? ", internal parity" : (code & 0xFF00) == 0x100 ? ", cache" : (code & 0xF800) == 0x800 ? ", bus" : "";
+        }
+    }
+
+    /// <summary>
+    /// The tester's own notes. Every change goes to the drive right away, so they're still there after a crash or a power cut.
+    /// They only leave this PC in a report, and that page shows them first.
+    /// </summary>
+    class Notes
+    {
+        public const int Most = 2000;
+        const string FileName = "notes.txt", NewName = "notes.new";
+        readonly string folder;
+        readonly object gate = new object();
+        string kept;
+        bool busy;
+        Task work = Task.FromResult(0);
+
+        public string Text { get; private set; }
+        /// <summary>Says if the newest words are on the drive. It comes from the background.</summary>
+        public Action<bool> Said = worked => { };
+
+        public Notes(string folder)
+        {
+            this.folder = folder;
+            // The second file only exists if the PC stopped between writing the new one and swapping them.
+            kept = Text = Read(FileName) ?? Read(NewName) ?? "";
+        }
+
+        string Read(string name)
+        {
+            try
+            {
+                var file = new FileInfo(Path.Combine(folder, name));
+                if (!file.Exists || file.Length > 20000) return null;
+                var text = Regex.Replace(File.ReadAllText(file.FullName, Encoding.UTF8), @"[^\P{C}\r\n\t]", "");
+                return text.Trim() == "" ? null : text.Length > Most ? text.Substring(0, Most) : text;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Saves in the background, so typing never waits for the drive. Fast typing is saved in one go.</summary>
+        public void Change(string text)
+        {
+            lock (gate)
+            {
+                Text = text;
+                if (busy) return;
+                busy = true;
+                work = Task.Run((Action)Save);
+            }
+        }
+
+        /// <summary>Waits until the last words are saved, but never long.</summary>
+        public void Finish() { try { work.Wait(2000); } catch { } }
+
+        void Save()
+        {
+            while (true)
+            {
+                string now;
+                lock (gate) { if (Text == kept) { busy = false; return; } now = Text; }
+                var worked = Put(now);
+                kept = now;
+                Said(worked);
+            }
+        }
+
+        bool Put(string text)
+        {
+            string path = Path.Combine(folder, FileName), fresh = Path.Combine(folder, NewName);
+            try
+            {
+                if (text.Trim() == "") { File.Delete(path); File.Delete(fresh); return true; }
+                Directory.CreateDirectory(folder);
+                var bytes = Encoding.UTF8.GetBytes(text);
+                // First a whole new file, all the way to the drive, and then the swap. So there's always one good copy.
+                using (var file = File.Create(fresh)) { file.Write(bytes, 0, bytes.Length); file.Flush(true); }
+                if (File.Exists(path)) File.Replace(fresh, path, null); else File.Move(fresh, path);
+                return true;
+            }
+            catch { return false; }
         }
     }
 

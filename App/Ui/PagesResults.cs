@@ -13,17 +13,17 @@ namespace AnimaTools
     partial class MainWindow
     {
         static readonly Brush[] ScoreColors = { Look.Dust, Look.Ember, Look.Ember, Look.Gold, Look.Moss, Look.Moss };
-        bool hidePrograms;
+        bool hidePrograms, hideNotes;
         string nickname = "";
         int helper;
 
         void Results(int tab)
         {
             var tabs = new StackPanel { Orientation = Orientation.Horizontal };
-            var views = new Func<UIElement>[] { ScoreView, StepsView, ReadView };
-            var names = new[] { "Score", "What to do", "What it read" };
+            var views = new Func<UIElement>[] { ScoreView, StepsView, ReadView, NotesView };
+            var names = new[] { "Score", "What to do", "What it read", "Notes" };
             var holder = new ContentControl { Focusable = false };
-            for (var i = 0; i < 3; i++)
+            for (var i = 0; i < names.Length; i++)
             {
                 var at = i;
                 var one = new RadioButton { Content = names[i], Style = (Style)Look.Styles["Tab"], FontFamily = Look.Old, IsChecked = i == tab };
@@ -135,6 +135,21 @@ namespace AnimaTools
             return view;
         }
 
+        UIElement NotesView()
+        {
+            var hint = Look.Say("", Look.Dust, 13);
+            var box = NoteBox(hint);
+            box.Height = 250;
+            return Look.Stack(Look.Say("How did it feel? What was weird, loud, slow or confusing? Bits and pieces are fine. Don't put passwords or anything private in it.", null, 15), box, hint);
+        }
+
+        /// <summary>The same notes, without needing a PC check first.</summary>
+        void MyNotes()
+        {
+            Show("Your notes", "For the dev, whenever something comes to mind.", "They stay on this PC until you send a report. **You see all of it before it goes.**", NotesView(),
+                Look.Row(0, Look.Press("Done", Home, true), Look.Press("Tell the dev now", () => { if (notes.Text.Trim() != "") Problem(notes.Text); })));
+        }
+
         static Brush LineColor(string line)
         {
             if (Regex.IsMatch(line, "could not be read|^Could not be read|^Nothing found|^Skipped|unknown$|doesn't (say|share)|^Programs without a window|^Saved files stay|^Security updates: unknown")) return Look.Dust;
@@ -157,7 +172,7 @@ namespace AnimaTools
             Func<string> report = () =>
             {
                 var name = Text.Nickname(nickname) == "" ? "(your nickname)" : Text.Nickname(nickname);
-                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times, found.Cut.Words);
+                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times, found.Cut.Words, hideNotes ? "" : notes.Text);
             };
             var preview = Look.Type("The report, exactly as it will be saved or sent", report(), true, true);
             preview.FontFamily = Look.Mono;
@@ -190,7 +205,8 @@ namespace AnimaTools
             var forget = Look.Link("Remove the code I pasted", () => { if (server != null) ServerCode.Forget(DropBox.Pasted); else DropBox.Forget(DropBox.Pasted); Share(words); }, 13);
             var change = new StackPanel();
             if (place != null) change.Children.Add(Look.Link("I got a new code from the dev", () => { change.Children.Clear(); change.Children.Add(ask); code.Focus(); }, 13));
-            var options = Look.Stack(place == null ? ask : Look.Row(0, change, server != null || pasted != "" ? forget : null), words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null, place != null ? also : null);
+            var options = Look.Stack(place == null ? ask : Look.Row(0, change, server != null || pasted != "" ? forget : null), words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null,
+                words == null && notes.Text.Trim() != "" ? Look.Tick("Leave out my notes", hideNotes, on => { hideNotes = on; preview.Text = report(); }) : null, place != null ? also : null);
             Grid.SetRow(options, 1);
             middle.Children.Add(options);
             preview.Margin = new Thickness(0, 10, 0, 0);
@@ -245,7 +261,9 @@ namespace AnimaTools
             }
             var joke = Friends.Hello(Path.GetDirectoryName(Look.Folder), nickname) ?? "You just did real game testing. Yes, you can tell people that.";
             view.Children.Add(Look.Say(joke, Look.Cold, 15.5, 18));
-            Show(sent ? "All done" : saved != null ? "Saved" : "Not yet", "Nothing keeps running after you close this.", "If anything, I hope I helped you make your PC run better!", view, Look.Row(0, words == null ? Look.Press("Back to my results", () => Results(1)) : null, tried && !sent ? Look.Press("Try again", () => Share(words), true) : null));
+            Button clear = null;
+            if (words == null && !hideNotes && notes.Text.Trim() != "" && (sent || saved != null)) clear = Look.Press("Start with empty notes", () => { notes.Change(""); clear.IsEnabled = false; clear.Content = "Your notes are empty"; });
+            Show(sent ? "All done" : saved != null ? "Saved" : "Not yet", "Nothing keeps running after you close this.", "If anything, I hope I helped you make your PC run better!", view, Look.Row(0, words == null ? Look.Press("Back to my results", () => Results(1)) : null, tried && !sent ? Look.Press("Try again", () => Share(words), true) : null, clear));
         }
 
         void Problem(string words)

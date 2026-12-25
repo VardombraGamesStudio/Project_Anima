@@ -23,6 +23,8 @@ namespace AnimaTools
             foreach (var part in new WindowsErrors(win, new Pc()).Parts) view.Children.Add(Fact(part.Title, part.What, null, 14));
             view.Children.Add(Fact(DeepCheck.Title, DeepCheck.What, null, 14));
             view.Children.Add(Look.Divider(20, 16));
+            view.Children.Add(Fact("Only if they're there", "**Your notes**, if you wrote any. And if a test never finished: **which one, when**, and the **restart and blue screen code** Windows wrote down after it. Both are in the report you see before it goes, and you can leave your notes out.", null, 14));
+            view.Children.Add(Look.Divider(20, 16));
             view.Children.Add(Look.Say("**Never:** your files, photos, passwords, browsing, window titles, PC name, username, serial numbers or internet address.", null, 15));
             Show("What does it read?", "Only things that help a game run well, and only after you say yes.", "It goes online for three things, each after you press something: sending a report, checking for updates, and opening a web page.", view);
         }
@@ -150,7 +152,7 @@ namespace AnimaTools
                 Fact("Why did Windows warn me?", "That's **normal for a small homemade app**. Windows warns about files it hasn't seen before, not just bad ones. But if it said it **found a virus or threat**, that's different. Close this and tell the dev. **Never turn off your virus protection for this app**, and never run it as admin. It doesn't need either one.", null, 0),
                 Fact("Can it break my PC?", "The check can't, because it only reads. The tests make your PC work hard, so one that already has a problem **can freeze or restart**. That's why they're optional."),
                 Fact("A test program is missing", "Your virus protection may have removed it, because it doesn't like programs that push a PC this hard. **Don't turn yours off.** Tell the dev instead."),
-                Fact("How do I get rid of it?", "Uninstall it like any other app: Settings, Apps, Project Anima. The reports on your desktop stay until you delete them."),
+                Fact("How do I get rid of it?", "Uninstall it like any other app: Settings, Apps, Project Anima. The reports on your desktop stay until you delete them. Notes you didn't send are removed with it."),
                 Fact("Something else?", "Ask the dev in chat, or email **" + Settings.Email + "**."));
             Button copy = null;
             copy = Look.Press("Copy the email address", () => { try { Clipboard.SetDataObject(Settings.Email, true); copy.Content = "Copied"; } catch { } });

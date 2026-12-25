@@ -47,7 +47,7 @@ namespace AnimaTools
             var pick = 0;
             var play = Look.Press("Play", () => Play(choices[pick].Tells));
             play.IsEnabled = game != null;
-            var plays = Look.Row(13, choices.Count > 1 ? Look.Choose("What to play", choices.Select(c => c.Name), 186, i => pick = i) : null, play, Look.Press("Report a problem", () => Problem("")));
+            var plays = Look.Row(13, choices.Count > 1 ? Look.Choose("What to play", choices.Select(c => c.Name), 186, i => pick = i) : null, play, Look.Press("Report a problem", () => Problem("")), Look.Press("My notes", MyNotes));
             steps.Children.Add(Step("3", Look.Dust, "Play the test build", game == null ? "not installed yet" : "",
                 game == null ? "The game isn't on this PC yet. The dev will send it when it's ready." : "Play like you normally would. Found something weird? Tell the dev.", null, plays));
             Show(null, "Thanks for testing. Three things to do, starting at the top. Don't mind the skeleton.",
@@ -68,8 +68,19 @@ namespace AnimaTools
             if (crash != null) { var box = Look.Type("What the app wrote down", crash, true, true); box.FontFamily = Look.Mono; box.FontSize = 12.5; box.MaxHeight = 200; box.Margin = new Thickness(0, 12, 0, 0); view.Children.Add(box); }
             else view.Children.Add(Look.Say("**Did your PC freeze or restart by itself?** Then that part may be weak. Skip that test and tell the dev, because that's already an answer.", null, 15, 10));
             view.Children.Add(Look.Say("Want to tell the dev? You can add your own words, and you see all of it before it goes. Nothing is sent by itself.", null, 15, 14));
+            if (note.CutKey != null) view.Children.Add(Look.Say("**Tell the dev** also looks up one thing: if Windows wrote down a crash code around that time.", null, 15, 10));
+            if (notes.Text.Trim() != "") view.Children.Add(Look.Say("**Your notes are safe.** They're under \"My notes\" on the first page.", Look.Moss, 15, 10));
+            var cut = note.CutKey;
             var words = (note.CutKey != null ? "It stopped during the " + Lower(note.CutKey) + " test (" + note.CutWhen + ").\r\n" : "The app closed by itself.\r\n") + "What I saw: \r\n" + (crash != null ? "\r\nWhat the app wrote down:\r\n" + crash : "");
-            Show("Last time went wrong", "It stopped before it was done. Here's what's known.", "", view, Look.Row(0, Look.Press("Tell the dev", () => { leave(); Problem(words); }, true), Look.Press("Not now", () => { leave(); Home(); })));
+            Action tell = () =>
+            {
+                leave();
+                if (cut == null) { Problem(words); return; }
+                Show("One moment", "", "", Look.Say("Looking up the crash code...", Look.Cold, 16), null, true, false);
+                // Windows names the maker of the processor in here, and that's all the code needs.
+                Later(() => CutTest.Find(DropBox.Pasted, win, Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"), DateTime.Now).Words, found => Problem(words + (found == "" ? "" : "\r\nWhat Windows wrote down: " + found + ".")));
+            };
+            Show("Last time went wrong", "It stopped before it was done. Here's what's known.", "", view, Look.Row(0, Look.Press("Tell the dev", tell, true), Look.Press("Not now", () => { leave(); Home(); })));
             return true;
         }
 
@@ -145,7 +156,7 @@ namespace AnimaTools
             var left = Look.Heading(wait + " seconds", 44, 6, Look.Ember);
             go = Look.Press("Start now", () => { clock.Stop(); RunTests(picked); }, true);
             hold = Look.Press("Wait for me", () => { clock.Stop(); hold.IsEnabled = false; top.Text = "Take your time"; left.Text = "Waiting for you"; });
-            var view = Look.Stack(top, left, Look.Say("First up: " + string.Join(", then ", picked.Select(t => "**" + t.Name + "**")) + ". Each one opens its own window.", null, 15, 8));
+            var view = Look.Stack(top, left, Look.Say("First up: " + string.Join(", then ", picked.Select(t => "**" + t.Name + "**")) + ". You can follow each one in the bottom left corner.", null, 15, 8));
             if (BigOnes() != "") view.Children.Add(Look.Stack(Look.Divider(16, 12), Look.Heading("Close the big programs first", 20, 0, Look.Gold), Look.Say(BigOnes() + " Need longer? Press **Wait for me**.", null, 14.5, 3)));
             Show("Tests are next", "**The PC check is done.** Now save your work and close your games.", "Changed your mind? \"Skip the tests\" goes to your results.", view, Look.Row(0, go, hold, Look.Press("Skip the tests", () => { clock.Stop(); Results(0); })), true, false);
             clock.Tick += (s, e) => { if (--wait > 0) left.Text = Text.Many(wait, "second"); else { clock.Stop(); found.ByItself = true; RunTests(picked); } };
@@ -168,7 +179,7 @@ namespace AnimaTools
                 middle.Children.Add(Look.Stack(Look.Heading("Which graphics card?", 20, middle.Children.Count == 0 ? 0 : 16), Look.Say("You have " + cards.Count + " NVIDIA cards. The tests look at one at a time.", null, 14.5, 3), Look.Row(8, choose)));
             }
             foreach (var test in picked) middle.Children.Add(About(test));
-            middle.Children.Add(Fact("What will you see?", "Each test opens **its own window** that shows which program runs and what it's doing. Close that window and the test stops. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
+            middle.Children.Add(Fact("What will you see?", "A panel in the bottom left corner shows how it goes. **Details** says which program runs and lists every step, and **Full screen** makes it big. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
             if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes about 20 seconds, and shows you everything."));
             Show("Find weak parts", (next ? "**The PC check is done.** Now the tests. These don't just look, they make" : "This one doesn't just look. It makes") + " your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,
                 Look.Stack(Agree("These tests **push your PC hard**. It could get hot, freeze or restart, and you could **lose work you didn't save**.", "You run them **by choice and at your own risk**.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),

@@ -2,7 +2,7 @@
 
     python3 Setup/build.py [made, like "2026-12-24 04:00 UTC"]
 
-You need the .NET SDK (8 or newer) and NSIS 3.13, both free. The two test programs aren't in this repository.
+You need the .NET SDK (8 or newer), NSIS 3.13 and Pillow (pip install pillow), all free. NSISDIR has to say where NSIS is. The two test programs aren't in this repository.
 Get them from their makers and put them in Setup/programs. Their fingerprints get checked here:
     memtest_vulkan-v0.5.0.exe   https://github.com/GpuZelenograd/memtest_vulkan
     FIRESTARTER-windows.exe     https://github.com/tud-zih-energy/FIRESTARTER (version 2.1)
@@ -10,9 +10,12 @@ Get them from their makers and put them in Setup/programs. Their fingerprints ge
 import datetime, hashlib, os, re, shutil, subprocess, sys
 from pathlib import Path
 
+import look
+
 SETUP = Path(__file__).resolve().parent
 ROOT = SETUP.parent
 TOOLS = SETUP / "files" / "Tools"
+nsis = os.environ.get("NSISDIR") or sys.exit("Say where NSIS is first, in NSISDIR")
 made = sys.argv[1] if len(sys.argv) > 1 else datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
@@ -60,11 +63,11 @@ for name in ("App", "DeepCheck", "Shared", "Tests"):
     shutil.copytree(ROOT / name, source / name, ignore=shutil.ignore_patterns("bin", "obj"))
 shutil.copy(ROOT / "LICENSE", source)
 (source / "Setup").mkdir()
-for name in ("setup.nsi", "build.py", "agree.txt"):
+for name in ("setup.nsi", "look.nsh", "look.py", "build.py", "agree.txt"):
     shutil.copy(SETUP / name, source / "Setup")
 
 # Nothing private may be in there: no keys, passwords, home addresses or folders from the dev's PC. Only these kinds of files either.
-KINDS = {".exe", ".config", ".jpg", ".png", ".ttf", ".txt", ".cs", ".csproj", ".props", ".manifest", ".ico", ".nsi", ".py"}
+KINDS = {".exe", ".config", ".jpg", ".png", ".ttf", ".txt", ".cs", ".csproj", ".props", ".manifest", ".ico", ".nsi", ".nsh", ".py"}
 PRIVATE = [rb"macros/s/(?!A{20})[A-Za-z0-9_-]{20}", rb"-----BEGIN [A-Z ]*PRIVATE KEY", rb"\bgh[pousr]_[A-Za-z0-9]{20}", rb"github_pat_[A-Za-z0-9_]{20}", rb"tskey-[A-Za-z0-9-]{10}",
            rb"\b192\.168\.\d+\.\d+", rb"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+", rb"[A-Za-z]:\\{1,2}Users\\{1,2}(?!someone|secretname|me\b)[A-Za-z]", rb"/(?:home|root)/(?!secretname)[a-z]", rb"[\w.]+@(?:gmail|outlook|hotmail)\.com"]
 # The two test programs, and the source of one that its license asks for, are their makers' own.
@@ -94,7 +97,8 @@ for folder in ["", *folders]:
 kit += ["  Call CopyLittleFiles", "SectionEnd", ""]
 (SETUP / "kit.nsh").write_text("\n".join(kit), "utf-8")
 
-# 4. The setup.
+# 4. The setup: how it looks, and then the file itself.
+look.make(nsis)
 setup = SETUP / "Project-Anima-Setup.exe"
 run("makensis", "-V2", "-WX", f"-DMADE={made}", f"-DOUT={setup.name}", "setup.nsi", folder=SETUP)
 (SETUP / "files" / "SHA256SUMS.txt").write_text("".join(f"{sha(TOOLS / f)}  {f}\n" for f in files) + f"{sha(setup)}  {setup.name}\n", "utf-8")

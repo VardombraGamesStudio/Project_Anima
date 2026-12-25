@@ -19,7 +19,7 @@ namespace AnimaTools
     static class Look
     {
         static Brush Color(string hex) { var b = (Brush)new BrushConverter().ConvertFromString(hex); b.Freeze(); return b; }
-        public static readonly Brush Bone = Color("#E4DCCB"), Text = Color("#CFCBC0"), Dust = Color("#9A988F"), Blood = Color("#7A1712"), Ember = Color("#E0634A"), Moss = Color("#A3B674"), Gold = Color("#DDB25C"), Cold = Color("#8FB4C9"), Line = Color("#2BE4DCCB"), Black = Color("#0E0D0C");
+        public static readonly Brush Bone = Color("#E4DCCB"), Text = Color("#CFCBC0"), Dust = Color("#9A988F"), Blood = Color("#7A1712"), Ember = Color("#E0634A"), Moss = Color("#A3B674"), Gold = Color("#DDB25C"), Cold = Color("#8FB4C9"), Line = Color("#2BE4DCCB"), Black = Color("#0E0D0C"), Shade = Color("#E60E0D0C");
 
         /// <summary>The colors that the results and steps use, by name.</summary>
         public static Brush Named(string name)

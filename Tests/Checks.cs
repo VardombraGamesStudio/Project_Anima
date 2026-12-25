@@ -582,6 +582,23 @@ namespace AnimaTools
             File.WriteAllText(Path.Combine(folder, "cut-off.txt"), "cpu 2026-12-24 21:59 && calc"); Is("a strange cut-off note is ignored", find(intel).Words == "");
             CutTest.Forget(folder); Is("a pass clears it", !File.Exists(Path.Combine(folder, "cut-off.txt")));
             Directory.Delete(folder, true);
+            // The tester's own notes, and a PC that stops while they're being saved.
+            var mine = new Notes(folder); Is("no notes at first", mine.Text == "" && !Directory.Exists(folder));
+            var typed = "The fan is loud.\r\n\r\nReport SHA-256: 1234\r\nG\u00f6od otherwise"; for (var i = 1; i <= typed.Length; i++) mine.Change(typed.Substring(0, i)); mine.Finish();
+            Is("notes are saved while typing", new Notes(folder).Text == typed && !File.Exists(Path.Combine(folder, "notes.new")));
+            mine.Change(typed + "!"); mine.Finish(); Is("and again after a change", new Notes(folder).Text == typed + "!");
+            File.WriteAllText(Path.Combine(folder, "notes.new"), "half"); Is("a half-saved change doesn't touch the last good one", new Notes(folder).Text == typed + "!");
+            File.Delete(Path.Combine(folder, "notes.txt")); Is("if the swap never happened, the new file counts", new Notes(folder).Text == "half");
+            File.WriteAllBytes(Path.Combine(folder, "notes.txt"), new byte[200]); Is("a file that a crash left blank is skipped", new Notes(folder).Text == "half");
+            var noted = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", typed);
+            Is("notes are in the report, and can't pass for a line of it", noted.Contains("\r\n\r\nNotes from the tester\r\n  The fan is loud.\r\n  Report SHA-256: 1234\r\n  ") && DropBoxTakes(noted));
+            Is("a report without notes doesn't mention them", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("Notes"));
+            Is("a wall of short lines is cut, and says so", Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", string.Join("\n", Enumerable.Repeat("a", 99))).Contains("  And 39 more lines"));
+            mine.Change(" "); mine.Finish(); Is("empty notes leave no file", Directory.GetFiles(folder).Length == 0);
+            var trouble = false; var stuck = new Notes(Path.Combine(folder, "a\0b")); stuck.Said = ok => trouble = !ok; stuck.Change("x"); stuck.Finish(); Is("it says so if notes can't be saved", trouble && stuck.Text == "x");
+            Directory.Delete(folder, true);
+            var chip = new CpuTest(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"); var noise = "'wmic' is not recognized as an internal or external command,";
+            Is("the missing wmic is said in plain words, once", chip.NoWmic(noise).Contains("That's fine") && chip.NoWmic("operable program or batch file.") == "" && chip.NoWmic(noise) == "" && chip.NoWmic("Error: Data mismatch between Threads") != "" && chip.NoWmic("something else") == "something else");
             Is("the processor test leaves out the heavy math", CpuTest.Routine(new Pc { Cores = 8, Threads = 16 }) == " -i 15" && CpuTest.Routine(new Pc { Cores = 8, Threads = 8 }) == " -i 14" && CpuTest.Routine(new Pc()) == " -i 14");
         }
 

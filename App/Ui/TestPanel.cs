@@ -10,77 +10,106 @@ using System.Windows.Threading;
 namespace AnimaTools
 {
     /// <summary>
-    /// The window that opens with each test, so everyone can see what it's doing: which program runs, how warm and fast
-    /// the part is, and a log with every step. Closing it stops the test.
+    /// The panel in the bottom left corner while a test runs: how warm and fast the part is right now.
+    /// "Details" adds which program runs and a log with every step. "Full screen" makes it fill the screen.
     /// </summary>
-    class TestWindow : Window
+    class TestPanel : Grid
     {
         readonly HardwareTest test;
         readonly TextBox log = Look.Type("What the test is doing", "", true, true);
         readonly TextBlock[] numbers = new TextBlock[3], names = new TextBlock[3];
-        readonly Graph graph = new Graph { Height = 62, Margin = new Thickness(0, 12, 0, 0) };
+        readonly TextBlock title, uses, left = Look.Say("", Look.Bone, 15), last = Look.Say("", Look.Dust, 12.5);
+        readonly Graph graph = new Graph();
+        readonly Button details, full, stop;
+        readonly Grid inside = new Grid();
+        readonly RoughBox back = new RoughBox { Line = Look.Line };
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         Live live;
         int seen;
-        bool over;
 
-        public TestWindow(Window main, HardwareTest test)
+        /// <summary>Open or not, for the whole run, so the next test looks the same as this one.</summary>
+        public static bool Details, Full;
+        /// <summary>The window has to go in or out of full screen.</summary>
+        public event Action Changed = () => { };
+
+        public TestPanel(HardwareTest test)
         {
             this.test = test;
-            Title = "Project Anima test: " + test.Name;
-            Icon = Look.Picture("anima.ico");
-            Background = Look.Black;
-            FontFamily = Look.Plain;
-            UseLayoutRounding = true;
-            Resources = Look.Styles;
-            Owner = main;                 // stays in front of the main window, and closes with it
-            ShowActivated = false;        // doesn't take the keyboard away
-            Width = 496; Height = 470; MinWidth = 420; MinHeight = 380;
-            // Over the picture on the left, so the text and the stop button of the main window stay in view.
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            var room = SystemParameters.WorkArea;
-            var corner = main.WindowState == WindowState.Normal ? new Point(main.Left, main.Top) : room.TopLeft;
-            Left = Math.Max(room.Left, corner.X + 20);
-            Top = Math.Max(room.Top, Math.Min(corner.Y + 205, room.Bottom - Height));
-
-            var tiles = new Grid { Margin = new Thickness(0, 14, 0, 0) };
+            AutomationProperties.SetName(this, "Test: " + test.Name);
+            title = Look.Heading(test.Name, 21);
+            uses = Look.Say(test.Uses, null, 13.5, 6);
+            var tiles = new Grid { Margin = new Thickness(0, 12, 0, 0) };
             for (var i = 0; i < 3; i++)
             {
                 tiles.ColumnDefinitions.Add(new ColumnDefinition());
-                numbers[i] = Look.Say("", Look.Bone, 24);
+                numbers[i] = Look.Say("", Look.Bone, 23);
                 numbers[i].FontWeight = FontWeights.SemiBold;
+                numbers[i].TextWrapping = TextWrapping.NoWrap;
                 names[i] = Look.Say("", Look.Dust, 12.5);
                 var tile = Look.Stack(numbers[i], names[i]);
-                Grid.SetColumn(tile, i);
+                SetColumn(tile, i);
                 tiles.Children.Add(tile);
             }
             log.FontFamily = Look.Mono;
             log.FontSize = 12;
-            log.Margin = new Thickness(0, 12, 0, 10);
-            var stop = Look.Press("Stop this test", () => { test.Live.Stop = true; });
-            var hint = Look.Say("Closing this window stops the test too.", Look.Dust, 12.5);
-            hint.VerticalAlignment = VerticalAlignment.Center;
-            var page = new Grid { Margin = new Thickness(20, 14, 20, 14) };
-            var rows = new UIElement[] { Look.Stack(Look.Heading(test.Name, 23), Look.Say(test.Uses, null, 13.5, 3)), tiles, graph, log, Look.Ends(hint, stop) };
+            log.Margin = new Thickness(0, 10, 0, 0);
+            last.TextWrapping = TextWrapping.NoWrap;
+            last.TextTrimming = TextTrimming.CharacterEllipsis;
+            last.FontFamily = Look.Mono;
+            last.Margin = new Thickness(0, 8, 0, 0);
+            details = Look.Press("Details", () => { Details = !Details; Arrange(); });
+            full = Look.Press("Full screen", () => { Full = !Full; Arrange(); Changed(); });
+            stop = Look.Press("Stop this test", () => { test.Live.Stop = true; stop.IsEnabled = false; }, true);
+            var buttons = Look.Row(12, details, full, stop);
+            var rows = new UIElement[] { Look.Ends(title, left), uses, tiles, graph, log, last, buttons };
             for (var i = 0; i < rows.Length; i++)
             {
-                page.RowDefinitions.Add(new RowDefinition { Height = rows[i] == log ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-                Grid.SetRow(rows[i], i);
-                page.Children.Add(rows[i]);
+                inside.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                SetRow(rows[i], i);
+                inside.Children.Add(rows[i]);
             }
-            Content = page;
+            Children.Add(back);
+            Children.Add(inside);
+            Arrange();
             More();
-
-            SourceInitialized += (s, e) => MainWindow.DarkTitle(this);
-            Closing += (s, e) => { timer.Stop(); if (!over) test.Live.Stop = true; };
             timer.Tick += (s, e) => More();
             timer.Start();
+            Unloaded += (s, e) => timer.Stop();
         }
+
+        /// <summary>Small in the corner, taller with the details, or over the whole window.</summary>
+        public void Arrange()
+        {
+            var open = Details || Full;
+            SetColumnSpan(this, Full ? 2 : 1);
+            HorizontalAlignment = Full ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+            VerticalAlignment = Full ? VerticalAlignment.Stretch : VerticalAlignment.Bottom;
+            Width = Full ? double.NaN : 462;
+            Height = Full ? double.NaN : Details ? 470 : double.NaN;
+            Margin = Full ? new Thickness(0) : new Thickness(26, 0, 0, 22);
+            back.Fill = Full ? Look.Black : Look.Shade;
+            back.Margin = Full ? new Thickness(-4) : new Thickness(0);
+            inside.Margin = Full ? new Thickness(48, 34, 48, 26) : new Thickness(20, 14, 20, 8);
+            title.FontSize = Full ? 34 : 21;
+            for (var i = 0; i < 3; i++) { numbers[i].FontSize = Full ? 38 : 23; numbers[i].LineHeight = Full ? 52 : 33; names[i].FontSize = Full ? 14.5 : 12.5; }
+            graph.Height = Full ? 170 : 58;
+            graph.Margin = new Thickness(0, Full ? 18 : 10, 0, 0);
+            uses.Visibility = log.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            last.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+            inside.RowDefinitions[4].Height = open ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+            details.Visibility = Full ? Visibility.Collapsed : Visibility.Visible;
+            details.Content = Details ? "Hide details" : "Details";
+            full.Content = Full ? "Leave full screen (Esc)" : "Full screen";
+            log.ScrollToEnd();
+        }
+
+        /// <summary>The time that's left, in words. The page knows that.</summary>
+        public void Say(string words) { left.Text = words; }
 
         /// <summary>Puts in the newest numbers, and the lines that are new since the last look.</summary>
         void More()
         {
-            if (live != test.Live) { live = test.Live; seen = 0; log.Clear(); }
+            if (live != test.Live) { live = test.Live; seen = 0; log.Clear(); last.Text = ""; }
             if (test.Key == "slot")
             {
                 var link = live.Link;
@@ -106,12 +135,10 @@ namespace AnimaTools
             seen += lines.Count;
             log.AppendText(string.Concat(lines.Select(l => l + "\r\n")));
             log.ScrollToEnd();
+            last.Text = lines[lines.Count - 1];
         }
 
         void Tile(int at, string number, string name) { numbers[at].Text = number; names[at].Text = name; }
-
-        /// <summary>The test is done, so this window goes away. The result is in the main window.</summary>
-        public void Finish() { over = true; Close(); }
 
         /// <summary>The temperature or speed as a line, from the start of the test until now. Hidden while there's nothing to draw.</summary>
         class Graph : FrameworkElement

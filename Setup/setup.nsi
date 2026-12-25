@@ -64,32 +64,39 @@ Var PickMe
 Var PickAll
 Var Quiet       ; 1 = the music is muted
 Var QuietBox
+Var QuietWords
+Var MeText
+Var AllText
+Var EndBox
 
 ; ---- PAGES ----
 !define MUI_ICON "art/anima.ico"
 !define MUI_UNICON "art/anima.ico"
-!define MUI_WELCOMEFINISHPAGE_BITMAP "art/side.bmp"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_RIGHT
-!define MUI_HEADERIMAGE_BITMAP "art/head.bmp"
+!define MUI_HEADERIMAGE_BITMAP "look/head-100.bmp"
+!define MUI_UI "look/modern.exe"
+!define MUI_UI_HEADERIMAGE_RIGHT "look/modern_headerbmpr.exe"
+!define MUI_UI_COMPONENTSPAGE_SMALLDESC "look/modern_smalldesc.exe"
+!define MUI_BGCOLOR "0E0D0C"
+!define MUI_TEXTCOLOR "E4DCCB"
+!define MUI_LICENSEPAGE_BGCOLOR "0A0A09"
+!define MUI_INSTFILESPAGE_COLORS "E4DCCB 0A0A09"
+!define MUI_INSTFILESPAGE_PROGRESSBAR "smooth"
+SetFont "Segoe UI" 9
 !define MUI_ABORTWARNING
 !define MUI_ABORTWARNING_TEXT "Stop installing ${NAME}?"
-!define MUI_FINISHPAGE_NOAUTOCLOSE
-!define MUI_UNFINISHPAGE_NOAUTOCLOSE
-
-!define MUI_CUSTOMFUNCTION_GUIINIT StartMusic
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfRestarted
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW MuteOnWelcome
-!define MUI_WELCOMEPAGE_TITLE "Thanks for helping test ${NAME}!"
-!define MUI_WELCOMEPAGE_TEXT "This puts the tester tools on your PC, and the game too if it came with this download.$\r$\n$\r$\nNothing starts by itself. The tools only read or test your PC after you open them and say yes.$\r$\n$\r$\nChange your mind later? Uninstall it like any other app.$\r$\n$\r$\nQuestions? ${EMAIL}"
-!insertmacro MUI_PAGE_WELCOME
+!define MUI_CUSTOMFUNCTION_GUIINIT WindowOpens
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.DarkWindow
+Page custom WelcomePage
 
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfRestarted
 !define MUI_PAGE_HEADER_TEXT "The short version"
 !define MUI_PAGE_HEADER_SUBTEXT "What it does, what it doesn't, and what you agree to."
 !define MUI_LICENSEPAGE_TEXT_TOP "It's one page. Please read it."
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "Don't agree to anything you don't want to or don't understand. Pick Cancel and nothing happens."
-!insertmacro MUI_PAGE_LICENSE "agree.txt"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW DarkPage
+!insertmacro MUI_PAGE_LICENSE "look/agree.rtf"
 
 Page custom WhoPage WhoLeave
 
@@ -97,6 +104,8 @@ Page custom WhoPage WhoLeave
 !define MUI_PAGE_HEADER_SUBTEXT "Untick anything you don't."
 !define MUI_COMPONENTSPAGE_TEXT_TOP "Point at a line to see what it is."
 !define MUI_COMPONENTSPAGE_SMALLDESC
+!define MUI_COMPONENTSPAGE_TEXT_COMPLIST " "
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW DarkPage
 !insertmacro MUI_PAGE_COMPONENTS
 
 !define MUI_PAGE_CUSTOMFUNCTION_PRE BeforeFolder
@@ -109,6 +118,7 @@ Page custom WhoPage WhoLeave
 
 ; Only if the game came with this download. It's big, so it can go on another drive than the tools.
 !define MUI_PAGE_CUSTOMFUNCTION_PRE BeforeGameFolder
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW DarkPage
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckGameFolder
 !define MUI_PAGE_HEADER_TEXT "Where should the game go?"
 !define MUI_PAGE_HEADER_SUBTEXT "It's big. A fast drive (SSD) with enough room is best."
@@ -116,21 +126,18 @@ Page custom WhoPage WhoLeave
 !define MUI_DIRECTORYPAGE_VARIABLE $GameDir
 !insertmacro MUI_PAGE_DIRECTORY
 
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW DarkPage
 !insertmacro MUI_PAGE_INSTFILES
 
-!define MUI_FINISHPAGE_TITLE "$EndTitle"
-!define MUI_FINISHPAGE_TEXT "$EndText"
-!define MUI_FINISHPAGE_TEXT_LARGE
-!define MUI_FINISHPAGE_RUN
-!define MUI_FINISHPAGE_RUN_TEXT "Show me the shortcuts"
-!define MUI_FINISHPAGE_RUN_FUNCTION ShowShortcuts
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW MuteOnFinish
-!insertmacro MUI_PAGE_FINISH
+Page custom EndPage EndLeave
 
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "This takes off everything this setup put on your PC. Your game saves, and the reports on your desktop, stay."
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.DarkPage
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "This takes off everything this setup put on your PC. Your game saves, and the reports on your desktop, stay. Notes you wrote in the tester tools go too, so send or copy them first."
 !insertmacro MUI_UNPAGE_CONFIRM
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.DarkPage
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+!include "look.nsh"
 
 ; ---- SHARED BY INSTALL AND UNINSTALL ----
 !macro Shared UN
@@ -495,7 +502,7 @@ Function .onInit
     StrCpy $Restarted 1
   ${EndIf}
   StrCpy $EndTitle "All set!"
-  StrCpy $EndText "Everything is in your Start menu, under ${NAME}.$\r$\n$\r$\nNew here? Open the Tester Tools and start with step 1. It only reads, and it takes about 5 minutes.$\r$\n$\r$\nThank you for helping!"
+  StrCpy $EndText "Everything is in your Start menu, under ${NAME}.$\r$\n$\r$\nNew here? Open the Tester Tools and start at the top. Every step says what it does before you say yes.$\r$\n$\r$\nThank you for helping!"
   SectionGetSize ${SecTools} $ToolsSize
   Call FindGame
   Call SetPlace
@@ -607,7 +614,8 @@ FunctionEnd
 ; ---- MUSIC ----
 ; Plays music.wav if there is one next to this file: quiet, in the background, and never in a silent install.
 ; Windows plays the file by itself, over and over.
-Function StartMusic
+Function WindowOpens
+  Call DarkWindow
   ${If} $Quiet == 0
     Call PlayMusic
   ${EndIf}
@@ -623,17 +631,36 @@ Function StopMusic
 FunctionEnd
 Function .onGUIEnd
   Call StopMusic
+  Call DropLetters
 FunctionEnd
 
 ; The mute box is on the first page, the "Who is it for?" page and the last page, and it remembers.
 Function MuteBox
   ${IfNot} ${FileExists} "$EXEDIR\music.wav"
     ShowWindow $QuietBox ${SW_HIDE}
+    ShowWindow $QuietWords ${SW_HIDE}
   ${EndIf}
   ${If} $Quiet == 1
     ${NSD_Check} $QuietBox
   ${EndIf}
   ${NSD_OnClick} $QuietBox MuteClick
+FunctionEnd
+; A click on the words next to a box counts as a click on the box.
+Function MuteWords
+  Pop $0
+  SendMessage $QuietBox ${BM_CLICK} 0 0
+FunctionEnd
+Function MeWords
+  Pop $0
+  SendMessage $PickMe ${BM_CLICK} 0 0
+FunctionEnd
+Function AllWords
+  Pop $0
+  SendMessage $PickAll ${BM_CLICK} 0 0
+FunctionEnd
+Function EndWords
+  Pop $0
+  SendMessage $EndBox ${BM_CLICK} 0 0
 FunctionEnd
 Function MuteClick
   Pop $0
@@ -646,20 +673,44 @@ Function MuteClick
     Call PlayMusic
   ${EndIf}
 FunctionEnd
-Function MuteOnWelcome
-  ${NSD_CreateCheckbox} 120u 176u 100u 12u "Mute the music"
-  Pop $QuietBox
-  SetCtlColors $QuietBox "" "${MUI_BGCOLOR}"
+; ---- THE FIRST AND THE LAST PAGE ----
+; Push the page's window first: the title and the text next to the picture.
+!macro BigText TITLE TEXT
+  ${NSD_CreateLabel} 170u 24u 212u 44u "${TITLE}"
+  Pop $2
+  SendMessage $2 ${WM_SETFONT} $BigLetters 1
+  ${NSD_CreateLabel} 170u 74u 212u 112u "${TEXT}"
+  Pop $3
+!macroend
+Function WelcomePage
+  Call SkipIfRestarted
+  Call FullPage
+  !insertmacro BigText "Thanks for helping test ${NAME}!" "This puts the tester tools on your PC, and the game too if it came with this download.$\r$\n$\r$\nNothing starts by itself. The tools only read or test your PC after you open them and say yes.$\r$\n$\r$\nChange your mind later? Uninstall it like any other app.$\r$\n$\r$\nQuestions? ${EMAIL}"
+  !insertmacro DarkBox Checkbox $QuietBox $QuietWords 170 218 100 "Mute the music" MuteWords
+  Push $1
+  Call Darken
   Call MuteBox
+  Call ShowFullPage
 FunctionEnd
-Function MuteOnFinish
-  ${NSD_CreateCheckbox} 120u 176u 100u 12u "Mute the music"
-  Pop $QuietBox
-  SetCtlColors $QuietBox "" "${MUI_BGCOLOR}"
+Function EndPage
+  Call FullPage
+  !insertmacro BigText "$EndTitle" "$EndText"
+  !insertmacro DarkBox Checkbox $EndBox $0 170 200 180 "Show me the shortcuts" EndWords
+  ${NSD_Check} $EndBox
+  !insertmacro DarkBox Checkbox $QuietBox $QuietWords 170 218 100 "Mute the music" MuteWords
+  Push $1
+  Call Darken
   Call MuteBox
+  SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:Finish"
+  Call ShowFullPage
+FunctionEnd
+Function EndLeave
+  ${NSD_GetState} $EndBox $0
+  ${If} $0 = ${BST_CHECKED}
+    Call ShowShortcuts
+  ${EndIf}
 FunctionEnd
 
-; ---- PAGE: JUST ME, OR EVERYONE ----
 Function SkipIfRestarted
   ${If} $Restarted = 1
     Abort
@@ -671,18 +722,16 @@ Function WhoPage
   !insertmacro MUI_HEADER_TEXT "Who is it for?" "Both work the same once it's installed."
   nsDialogs::Create 1018
   Pop $0
-  CreateFont $1 "$(^Font)" "$(^FontSize)" "700"
-  ${NSD_CreateRadioButton} 0 4u 100% 12u "Just me (no admin, easiest)"
-  Pop $PickMe
-  SendMessage $PickMe ${WM_SETFONT} $1 1
-  ${NSD_CreateLabel} 12u 18u -12u 26u "Only shows up for you. Windows won't ask for a password or permission. Not sure? Pick this one."
+  StrCpy $4 $0
+  !insertmacro DarkBox RadioButton $PickMe $MeText 0 2 320 "Just me (no admin, easiest)" MeWords
+  SendMessage $MeText ${WM_SETFONT} $BoldLetters 1
+  ${NSD_CreateLabel} 13u 14u 338u 22u "Only shows up for you. Windows won't ask for a password or permission. Not sure? Pick this one."
   Pop $0
-  ${NSD_CreateRadioButton} 0 52u 100% 12u "Everyone on this PC (needs admin)"
-  Pop $PickAll
-  SendMessage $PickAll ${WM_SETFONT} $1 1
-  ${NSD_CreateLabel} 12u 66u -12u 34u "Usually goes in Program Files, for every account on this PC. Windows will ask for permission and say 'Unknown publisher'. That's normal for a small dev."
+  !insertmacro DarkBox RadioButton $PickAll $AllText 0 46 320 "Everyone on this PC (needs admin)" AllWords
+  SendMessage $AllText ${WM_SETFONT} $BoldLetters 1
+  ${NSD_CreateLabel} 13u 58u 338u 32u "Usually goes in Program Files, for every account on this PC. Windows will ask for permission and say 'Unknown publisher'. That's normal for a small dev."
   Pop $0
-  ${NSD_CreateLabel} 0 106u 100% 24u "Whichever you pick, the tester tools run without admin. Only their Look deeper tick box asks for it, and that one is off until you tick it."
+  ${NSD_CreateLabel} 0 102u 352u 22u "Whichever you pick, the tester tools run without admin. Only their Look deeper tick box asks for it, and that one is off until you tick it."
   Pop $0
   ReadRegStr $0 HKLM "${KEY}" "InstallLocation"
   ${If} $0 != ""
@@ -694,8 +743,9 @@ Function WhoPage
   ${NSD_OnClick} $PickAll WhoShield
   Push $PickMe
   Call WhoShield
-  ${NSD_CreateCheckbox} 0 128u 100% 10u "Mute the music"
-  Pop $QuietBox
+  !insertmacro DarkBox Checkbox $QuietBox $QuietWords 0 150 100 "Mute the music" MuteWords
+  Push $4
+  Call Darken
   Call MuteBox
   nsDialogs::Show
 FunctionEnd
@@ -772,6 +822,7 @@ Function BeforeFolder
 FunctionEnd
 ; Without a game this is the last question, so the button has to say Install and not Next.
 Function FolderButton
+  Call DarkPage
   ${If} $GameFrom == ""
   ${OrIfNot} ${SectionIsSelected} ${SecGame}
     GetDlgItem $0 $HWNDPARENT 1
@@ -1120,6 +1171,8 @@ Section "Uninstall"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\last-results.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\crash-note.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\cut-off.txt"
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\notes.txt"
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\notes.new"
   ; The drop box code or server code, if one was pasted into the app.
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\drop-box.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\server-code.bin"
