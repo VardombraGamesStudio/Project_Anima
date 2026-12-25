@@ -2,6 +2,11 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.9
+
+- "Look deeper" could fail the first time after an update, because its file was still in use, most likely by virus protection looking at it. Now it waits up to 20 seconds for the file and tries again.
+- If you leave your benchmark out, the report says that it was left out. Before, it looked like there was none.
+
 ## 1.0.0-alpha.8
 
 - The results are easier to read. The first tab says in one line if something needs a look, and what to start with. The tests, the benchmark and your PC are below it, each with a short answer. Click one to see the rest.

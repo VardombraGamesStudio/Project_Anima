@@ -30,9 +30,10 @@ namespace AnimaTools
         public static DeepState Run(ToolFolder folder, List<string> lines)
         {
             Said = "";
-            if (folder.Check(Program) == FileState.Missing) return DeepState.Missing;
             try { return folder.Use(Program, path => Talk(path, lines), DeepState.Changed); }
-            catch (Exception problem) { Said = problem.GetType().Name; return DeepState.Failed; }
+            catch (FileNotFoundException) { return DeepState.Missing; }
+            catch (DirectoryNotFoundException) { return DeepState.Missing; }
+            catch (Exception problem) { Said = problem.GetType().Name + (problem is IOException ? " " + (problem.HResult & 0xFFFF) : ""); return DeepState.Failed; }
         }
 
         static DeepState Talk(string path, List<string> lines)

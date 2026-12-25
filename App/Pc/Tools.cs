@@ -52,11 +52,23 @@ namespace AnimaTools
                 || Directory.GetFileSystemEntries(folder).Any(e => !expected.Keys.Concat(Harmless).Contains(Path.GetFileName(e), StringComparer.OrdinalIgnoreCase));
         }
 
+        /// <summary>How long a file that's in use gets to come free.</summary>
+        public static TimeSpan Patience = TimeSpan.FromSeconds(20);
+
+        /// <summary>Virus protection looks at a new program the first time something opens it, and Windows then says that the file is in use. So this waits and asks again.</summary>
+        static FileStream Free(string path)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+                try { return File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
+                catch (IOException e) { if (e is FileNotFoundException || e is DirectoryNotFoundException || clock.Elapsed > Patience) throw; System.Threading.Thread.Sleep(250); }
+        }
+
         /// <summary>Opens the file while the work runs, so nothing can swap it after its fingerprint was checked.</summary>
         public T Use<T>(string name, Func<string, T> work, T changed)
         {
             var path = Path.Combine(folder, name);
-            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (Free(path))
                 return Tampered() || Check(name) != FileState.Ok ? changed : work(path);
         }
     }

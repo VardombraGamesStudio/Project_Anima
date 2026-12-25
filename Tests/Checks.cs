@@ -520,6 +520,11 @@ namespace AnimaTools
             Is("a missing program is missing", tools.Check("a.exe") == FileState.Missing && !tools.Tampered());
             File.WriteAllBytes(file, new byte[] { 1, 2, 3 });
             Is("the right program runs", tools.Use("a.exe", p => "ran", "no") == "ran");
+            var busy = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None); new Thread(() => { Thread.Sleep(900); busy.Dispose(); }).Start();
+            Is("a file that's in use for a moment is waited for", tools.Use("a.exe", p => "ran", "no") == "ran");
+            ToolFolder.Patience = TimeSpan.FromSeconds(.6); busy = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None); var gaveUp = false;
+            try { tools.Use("a.exe", p => "ran", "no"); } catch (IOException e) { gaveUp = !(e is FileNotFoundException); } busy.Dispose(); ToolFolder.Patience = TimeSpan.FromSeconds(20); Is("but not forever", gaveUp);
+            var soon = System.Diagnostics.Stopwatch.StartNew(); var none = false; File.Move(file, file + "2"); try { tools.Use("a.exe", p => "ran", "no"); } catch (FileNotFoundException) { none = true; } File.Move(file + "2", file); Is("a missing file isn't waited for", none && soon.Elapsed.TotalSeconds < 2);
             File.WriteAllText(Path.Combine(folder, "desktop.ini"), ""); Is("Windows' own little files are fine", !tools.Tampered());
             File.WriteAllText(Path.Combine(folder, "version.dll"), ""); Is("an extra file stops it", tools.Use("a.exe", p => "ran", "no") == "no");
             File.Delete(Path.Combine(folder, "version.dll")); File.WriteAllBytes(file, new byte[] { 1, 2, 4 });
@@ -617,6 +622,7 @@ namespace AnimaTools
             Is("the newest of each kind, newest first", string.Join(" ", runs().Select(b => b.Mode + b.Value("Average FPS"))) == "Software80.1 Hardware61.2");
             var fast = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs());
             Is("it's in the report, without the lines nobody needs", fast.Contains("\r\nGame benchmark\r\n  Software ray tracing run, ended 2026-12-24 17:47\r\n    Average FPS: 80.1\r\n    1% low FPS: 25.9\r\n") && !fast.Contains("PC Info") && !fast.Contains("Player") && DropBoxTakes(fast));
+            var kept = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs(), true); Is("a benchmark that's left out is named, without its numbers", kept.Contains("\r\nGame benchmark\r\n  Left out by the tester\r\n") && !kept.Contains("FPS") && DropBoxTakes(kept));
             Is("a report without one doesn't mention it", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("benchmark"));
             var began = new List<KeyValuePair<DateTime, string>> { new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-90), "Hardware"), new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-5), "Software") };
             Is("a match stays quiet", Bench.Find(new[] { folder }, ran, began).Where(b => b.Mode == "Software").All(b => b.Asked == "Software" && !b.Mixed && !b.ReportLines().Any(l => l.Contains("MATCH"))));
