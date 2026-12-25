@@ -660,7 +660,7 @@ namespace AnimaTools
             var began = new List<KeyValuePair<DateTime, string>> { new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-90), "Hardware"), new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-5), "Software") };
             var none = Path.Combine(folder, "empty-place"); Directory.CreateDirectory(none); Is("no benchmark folder is said", Bench.Missing(new[] { none, Path.Combine(folder, "nowhere") }, ran) == "None found. It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw 0 benchmark folders");
             Directory.CreateDirectory(Path.Combine(none, "Project Anima Performance", "Benchmark 2026-12-24 17-00")); var bad = Directory.CreateDirectory(Path.Combine(none, "Project Anima Performance", "Benchmark 2026-12-24 17-10")); File.WriteAllText(Path.Combine(bad.FullName, "Summary.txt"), "{ half of a file that is still being written");
-            Is("folders without a usable result are counted, not named", Bench.Missing(new[] { none }, ran) == "None found. It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw 2 benchmark folders: 1 without a result file, 1 with a file it couldn't read" && Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", null, false, Bench.Missing(new[] { none }, ran)).Contains("Game benchmark\r\n  None found. It looked on the desktop"));
+            Is("folders without a usable result are counted, not named", Bench.Missing(new[] { none }, ran) == "None found. It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw 2 benchmark folders: 1 without a result file, 1 with a file it couldn't read" && Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", null, false, new[] { Bench.Missing(new[] { none }, ran) }).Contains("Game benchmark\r\n  None found. It looked on the desktop"));
             var apps = Path.Combine(folder, "apps"); foreach (var app in new[] { "Another app", "Inner Name" }) Directory.CreateDirectory(Path.Combine(apps, app));
             foreach (var inside in new[] { new[] { "Benchmark 2026-12-24 17-47" }, new[] { "Project Anima Performance", "Benchmark 2026-12-24 17-30" } }) { var to = Directory.CreateDirectory(Path.Combine(apps, "Inner Name", "Saved", "Bench", Path.Combine(inside))).FullName; File.WriteAllText(Path.Combine(to, "Summary.txt"), inside.Length == 1 ? real : real.Contains("\"Hardware ray tracing\":\"On\"") ? real.Replace("\"Hardware ray tracing\":\"On\"", "\"Hardware ray tracing\":\"Off\"") : real.Replace("\"Hardware ray tracing\":\"Off\"", "\"Hardware ray tracing\":\"On\"")); }
             var kepts = Bench.Saved(apps); Is("the game's saved files are found without knowing its name", kepts.Count == 1 && Bench.Find(kepts, ran).Count == 2 && Bench.Saved(Path.Combine(folder, "nowhere")).Count == 0);
@@ -668,9 +668,20 @@ namespace AnimaTools
             var odd = Directory.CreateDirectory(Path.Combine(folder, "odd place", "Project Anima Performance", "Benchmark 2026-12-24 17-47")).FullName; File.WriteAllText(Path.Combine(odd, "Summary.txt"), real); hand.Write(Path.Combine(odd, "Summary.txt"));
             Is("a file picked by hand is remembered, and so is its place", new PickedFile(Path.Combine(folder, "kept")).Read() == Path.Combine(odd, "Summary.txt") && Bench.PlaceOf(hand.Read()) == Path.Combine(folder, "odd place") && Bench.Places(null, hand.Read()).Contains(Path.Combine(folder, "odd place")) && Bench.Find(new[] { Bench.PlaceOf(hand.Read()) }, ran).Count == 1);
             Is("a match stays quiet", Bench.Find(new[] { folder }, ran, began).Where(b => b.Mode == "Software").All(b => b.Asked == "Software" && !b.Mixed && !b.ReportLines().Any(l => l.Contains("MATCH"))));
-            Is("software that ran as hardware is marked", Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").Mixed && Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").ReportLines().Any(l => l.Contains("started from the app as software, but the game wrote down hardware")));
+            Is("software that ran as hardware is marked", Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").Mixed && Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").ReportLines().Any(l => l.Contains("started as software, but the game wrote down hardware")));
             Is("a start from long ago says nothing", Bench.Find(new[] { folder }, ran, began.Take(1)).All(b => b.Asked == "" && !b.Mixed));
             Is("each choice knows its kind", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaSWLumen" }.Mode == "Software" && new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaHWLumen" }.Mode == "Hardware" && new PlayChoice { Tells = "/Game/Maps/BENCH" }.Mode == "");
+            // A lost result must not look like one that never ran.
+            var spot = new[] { folder }; var others = Bench.Others(runs(), Bench.All(spot, ran), spot, ran);
+            Is("the other runs are listed too", others.Count == 2 && others[0].StartsWith("Other runs it found: 2026-12-24 17:47 ") && others[1].StartsWith("It saw ") && others[1].Contains("a file it couldn't read"));
+            var alone = Path.Combine(folder, "alone"); var only = Directory.CreateDirectory(Path.Combine(alone, "Project Anima Performance", "Benchmark 2026-12-24 17-47")).FullName; File.WriteAllText(Path.Combine(only, "Summary.txt"), real);
+            var just = Bench.All(new[] { alone }, ran); others = Bench.Others(just, just, new[] { alone }, ran); Is("a kind without a run is said", others.SequenceEqual(new[] { "No hardware run found", "It saw 1 benchmark folder" }) && Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", just, false, others).Contains("\r\n  No hardware run found\r\n  It saw 1 benchmark folder\r\n"));
+            for (var n = 0; n < 40; n++) Directory.CreateDirectory(Path.Combine(alone, "Project Anima Performance", "Benchmark 2026-12-25 10-" + n.ToString("00"))); Is("lots of broken-off runs don't push a real one out", Bench.Find(new[] { alone }, ran).Count == 1);
+            File.WriteAllText(Path.Combine(only, "Summary.txt"), real.Replace("\"Map\"", "\"Started as\":\"Hardware\",\"Map\"")); Is("the game's own word on how it was started counts, also without the app", Bench.Find(new[] { alone }, ran).Single().Mixed && Bench.Find(new[] { alone }, ran, began).Single().Asked == "Hardware");
+            File.WriteAllText(Path.Combine(only, "Summary.txt"), real.Replace("\"Map\"", "\"Started as\":\"Kim\",\"Map\"")); Is("anything else there is ignored", Bench.Find(new[] { alone }, ran).Single().Asked == "");
+            var starts = new BenchStarts(alone); Is("no starts yet", starts.Read().Count == 0); starts.Add(new DateTime(2026, 12, 24, 22, 0, 5, DateTimeKind.Utc), "Software"); starts.Add(DateTime.UtcNow, "");
+            Is("a start is still known after closing the app", new BenchStarts(alone).Read().Single().Value == "Software" && new BenchStarts(alone).Read().Single().Key == new DateTime(2026, 12, 24, 22, 0, 5) && new BenchStarts(alone).Read().Single().Key.Kind == DateTimeKind.Utc);
+            for (var n = 0; n < 30; n++) starts.Add(DateTime.UtcNow, "Hardware"); Is("only the last ones are kept", starts.Read().Count == 20); File.WriteAllText(Path.Combine(alone, "benchmark-starts.txt"), "x|Software\n2026-12-24 22:00:05|Kim\n\n|||"); Is("nonsense in it is skipped", starts.Read().Count == 0);
             // The second benchmark is a lot heavier, so an old run must never stand next to it.
             Is("a file without a version is the first benchmark", runs().All(b => b.Version == 1 && b.Older && b.OtherSize == "" && b.ReportLines().Any(l => l == "    Benchmark version: 1 (older and lighter, so don't compare it with version 2)")));
             Func<string, string, string> second = (version, size) => real.Replace("\"Map\"", "\"Benchmark version\":\"" + version + "\",\"Map\"").Replace("1920x1080", size).Replace("73.7", "44.4");
@@ -706,7 +717,7 @@ namespace AnimaTools
         {
             var folder = Path.Combine(Path.GetTempPath(), "anima-odd-" + Guid.NewGuid().ToString("N"));
             var bench = Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 11-00"); Directory.CreateDirectory(bench);
-            var names = new[] { "play.txt", "drop-box.txt", "friends.txt", "server-code.bin", "picked-benchmark.txt", "last-results.txt", "cut-off.txt", "notes.txt", "notes.new", "crash-note.txt", "running.txt" }.Select(n => Path.Combine(folder, n)).Concat(new[] { Path.Combine(bench, "Summary.txt") }).ToList();
+            var names = new[] { "play.txt", "drop-box.txt", "friends.txt", "server-code.bin", "picked-benchmark.txt", "last-results.txt", "benchmark-starts.txt", "cut-off.txt", "notes.txt", "notes.new", "crash-note.txt", "running.txt" }.Select(n => Path.Combine(folder, n)).Concat(new[] { Path.Combine(bench, "Summary.txt") }).ToList();
             var win = FakeWindows.Gamer(); var test = new RamTest(win, new Pc(), new ToolFolder(folder, ToolFolder.TestTools), folder);
             var held = new List<FileStream>();
             Func<string> readAll = () =>
@@ -714,18 +725,18 @@ namespace AnimaTools
                 var plays = PlayChoice.Read(folder);
                 if (plays.Any(c => !Regex.IsMatch(c.Name, "^[A-Za-z0-9 ]+$") || !Regex.IsMatch(c.Tells, "^[A-Za-z0-9_/=. -]+$")) || plays.Count > 8) return "play.txt";
                 if (DropBox.Address(folder) != "" || ServerCode.Find(folder) != null) return "a code";
-                Friends.Hello(folder, "kim"); new PickedFile(folder).Read(); new TestNote(folder);
+                Friends.Hello(folder, "kim"); new PickedFile(folder).Read(); new BenchStarts(folder).Read(); new TestNote(folder);
                 test.Result = Outcome.Passed; var keep = File.Exists(names[5]) && held.Count == 0 ? File.ReadAllBytes(names[5]) : null; new LastResults(folder).Compare(test, "x", Today);
                 if (keep != null) File.WriteAllBytes(names[5], keep);
                 var notes = new Notes(folder).Text; var runs = Bench.Find(new[] { folder }, Today); var crash = CrashNote.Read(folder);
-                var report = Report.Check("kim", Now, Built.Date, Sha64, new Part[0], null, false, "", CutTest.Find(folder, win, "Intel", Today).Words, notes, runs, false, Bench.Missing(new[] { folder }, Today));
+                var report = Report.Check("kim", Now, Built.Date, Sha64, new Part[0], null, false, "", CutTest.Find(folder, win, "Intel", Today).Words, notes, runs, false, new[] { Bench.Missing(new[] { folder }, Today) });
                 if (!DropBoxTakes(report)) return "a report";
                 if (!DropBoxTakes(Report.Problem("kim", Now, Built.Date, Sha64, "It broke.\r\n" + crash))) return "a problem report";
                 return "";
             };
             var dice = new Random(7);
             Func<int, byte[]> noise = size => { var bytes = new byte[size]; dice.NextBytes(bytes); return bytes; };
-            var good = new[] { "Benchmark|/Game/Maps/BENCH -A", "nope", "kim|hello", "x", "C:\\x\\Summary.txt", "ram|2026-12-20|Passed|70|100|x", "cpu 2026-12-24 09:00", "a note", "a note", "App made", "cpu 2026-12-24 09:00", "{\"Player\":\"Benchmark\",\"Date\":\"2026-12-24 11-00\",\"Map\":\"BENCH\",\"Average FPS\":\"60\"}" };
+            var good = new[] { "Benchmark|/Game/Maps/BENCH -A", "nope", "kim|hello", "x", "C:\\x\\Summary.txt", "ram|2026-12-20|Passed|70|100|x", "2026-12-24 09:00:00|Software", "cpu 2026-12-24 09:00", "a note", "a note", "App made", "cpu 2026-12-24 09:00", "{\"Player\":\"Benchmark\",\"Date\":\"2026-12-24 11-00\",\"Map\":\"BENCH\",\"Average FPS\":\"60\"}" };
             var kinds = new List<KeyValuePair<string, Action<string, int>>>
             {
                 new KeyValuePair<string, Action<string, int>>("missing files", (f, i) => { }),
@@ -763,8 +774,8 @@ namespace AnimaTools
             Is("damaged files are no problem: " + trouble, trouble == "");
             foreach (var file in names) File.Delete(file);
             // Unreal writes a file with two bytes for each letter as soon as one letter isn't plain, and long lists of stutters make it big.
-            File.WriteAllText(names[11], good[11].Replace("\"60\"", "\"60\",\"Stutter spots (time, length, where in metres)\":\"" + string.Join(", ", Enumerable.Repeat("50.6 s, 50.3 ms, at X -162 Y -545 Z 18 \u00e9", 900)) + "\""), Encoding.Unicode);
-            Is("a benchmark with a very long list of stutters still counts", new FileInfo(names[11]).Length > 20000 && Bench.Find(new[] { folder }, Today).Count == 1);
+            File.WriteAllText(names[12], good[12].Replace("\"60\"", "\"60\",\"Stutter spots (time, length, where in metres)\":\"" + string.Join(", ", Enumerable.Repeat("50.6 s, 50.3 ms, at X -162 Y -545 Z 18 \u00e9", 900)) + "\""), Encoding.Unicode);
+            Is("a benchmark with a very long list of stutters still counts", new FileInfo(names[12]).Length > 20000 && Bench.Find(new[] { folder }, Today).Count == 1);
             Directory.Delete(folder, true);
         }
 

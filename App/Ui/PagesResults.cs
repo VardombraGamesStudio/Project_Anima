@@ -96,6 +96,7 @@ namespace AnimaTools
                 view.Children.Add(Look.Stack(Look.Ends(Look.Say(run.Mode + " ray tracing", Look.Bone, 15), Look.Say(run.Value("Average FPS") + " FPS", Look.Moss, 15)),
                     Look.Raw("Slowest moments: " + run.Value("1% low FPS") + " FPS. " + run.Settings + ".", Look.Dust, 14, 2), Look.Say(Warning(run), Look.Gold, 14, 4)));
             foreach (FrameworkElement one in view.Children) one.Margin = new Thickness(0, 0, 0, 14);
+            foreach (var kind in new[] { "Hardware", "Software" }.Where(k => runs.Count > 0 && !runs.Any(r => r.Mode == k))) view.Children.Add(Look.Say("No " + kind.ToLowerInvariant() + " run found.", Look.Dust, 14));
             if (runs.Count > 0) view.Children.Add(Look.Link("More about these runs", () => ShowBench(), 14));
             return view;
         }
@@ -237,11 +238,11 @@ namespace AnimaTools
             var place = server ?? (address != "" ? new ReportPlace { Address = address } : null);
             var now = DateTimeOffset.Now;
             var benches = words == null ? Benches() : new List<Bench>();
-            var missing = words == null && benches.Count == 0 ? Bench.Missing(BenchPlaces(), DateTime.Now) : "";
+            var around = words != null ? new List<string>() : benches.Count == 0 ? new List<string> { Bench.Missing(BenchPlaces(), DateTime.Now) } : Bench.Others(benches, AllBenches(), BenchPlaces(), DateTime.Now);
             Func<string> report = () =>
             {
                 var name = Text.Nickname(nickname) == "" ? "(your nickname)" : Text.Nickname(nickname);
-                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times, found.Cut.Words, hideNotes ? "" : notes.Text, benches, hideBench && benches.Count > 0, missing);
+                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times, found.Cut.Words, hideNotes ? "" : notes.Text, benches, hideBench && benches.Count > 0, around);
             };
             var preview = Look.Type("The report, exactly as it will be saved or sent", report(), true, true);
             preview.FontFamily = Look.Mono;

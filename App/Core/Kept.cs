@@ -32,6 +32,50 @@ namespace AnimaTools
     }
 
     /// <summary>
+    /// When a benchmark was started from this app, by the world's clock, and with which kind of ray tracing. It's kept in a small file, so closing the
+    /// app before the result is there doesn't lose what was picked.
+    /// </summary>
+    class BenchStarts
+    {
+        const int Most = 20;
+        const string Shape = "yyyy-MM-dd HH:mm:ss";
+        readonly string path;
+        public BenchStarts(string folder) { path = Path.Combine(folder, "benchmark-starts.txt"); }
+
+        public List<KeyValuePair<DateTime, string>> Read()
+        {
+            var starts = new List<KeyValuePair<DateTime, string>>();
+            try
+            {
+                var file = new FileInfo(path);
+                if (!file.Exists || file.Length > 4000) return starts;
+                foreach (var line in File.ReadAllLines(path))
+                {
+                    var bits = line.Split('|');
+                    DateTime when;
+                    if (bits.Length == 2 && (bits[1] == "Hardware" || bits[1] == "Software") && DateTime.TryParseExact(bits[0], Shape, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out when))
+                        starts.Add(new KeyValuePair<DateTime, string>(when, bits[1]));
+                }
+            }
+            catch { }
+            return starts;
+        }
+
+        public void Add(DateTime when, string mode)
+        {
+            if (mode == "") return;
+            var starts = Read();
+            starts.Add(new KeyValuePair<DateTime, string>(when, mode));
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllLines(path, starts.Skip(Math.Max(0, starts.Count - Most)).Select(s => s.Key.ToString(Shape, CultureInfo.InvariantCulture) + "|" + s.Value));
+            }
+            catch { }   // then the report just doesn't know what was picked
+        }
+    }
+
+    /// <summary>
     /// Remembers how each test went, in a small file on this PC, so the next time can be compared with it.
     /// Handy after cleaning out the dust: did it really get cooler?
     /// </summary>

@@ -1196,6 +1196,7 @@ Section "Uninstall"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\notes.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\notes.new"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\picked-benchmark.txt"
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\benchmark-starts.txt"
   ; The drop box code or server code, if one was pasted into the app.
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\drop-box.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\server-code.bin"

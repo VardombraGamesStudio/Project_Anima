@@ -14,6 +14,8 @@ namespace AnimaTools
     /// </summary>
     class Bench
     {
+        /// <summary>More folders than this in one place aren't opened. The newest go first.</summary>
+        const int Most = 200;
         const string Parent = "Project Anima Performance", FileName = "Summary.txt";
         /// <summary>The benchmark this version of the app belongs with. A result of an older one was made on a lighter map, so the two can't be compared.</summary>
         public const int Current = 2;
@@ -34,7 +36,7 @@ namespace AnimaTools
         /// <summary>When the file was written. Two runs in the same minute share a folder, and this tells them apart.</summary>
         public DateTime Written;
 
-        /// <summary>What was picked in the app, if it was started there. The game writes down what it really ran with, and the two should match.</summary>
+        /// <summary>What was picked, if the game or the app knows. The game writes down what it really ran with, and the two should match.</summary>
         public string Asked = "";
         public bool Mixed { get { return Asked != "" && Asked != Mode; } }
 
@@ -65,6 +67,8 @@ namespace AnimaTools
                 if (!all.TryGetValue("Player", out player) || player != "Benchmark" || !all.TryGetValue("Map", out map) || map != "BENCH" || !all.TryGetValue("Date", out date)) return null;
                 var bench = new Bench { Written = file.LastWriteTimeUtc };
                 if (!DateTime.TryParseExact(date, "yyyy-MM-dd HH-mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out bench.When)) return null;
+                string asked;
+                if (all.TryGetValue("Started as", out asked) && (asked == "Hardware" || asked == "Software")) bench.Asked = asked;
                 foreach (var name in Lines.Concat(new[] { "Benchmark version" }).Where(all.ContainsKey)) bench.said[name] = Text.Clean(all[name], 300).Trim();
                 return Regex.IsMatch(bench.Value("Average FPS"), @"^\d{1,5}(\.\d{1,3})?$") ? bench : null;
             }
@@ -120,13 +124,16 @@ namespace AnimaTools
         }
 
         /// <summary>The newest result of each way to run it, newest first, and nothing older than the crash history goes back. Starts are the times the app started one, and with what.</summary>
-        public static List<Bench> Find(IEnumerable<string> places, DateTime now, IEnumerable<KeyValuePair<DateTime, string>> starts = null)
+        public static List<Bench> Find(IEnumerable<string> places, DateTime now, IEnumerable<KeyValuePair<DateTime, string>> starts = null) { return Newest(All(places, now, starts)); }
+
+        /// <summary>Every result, in no order.</summary>
+        public static List<Bench> All(IEnumerable<string> places, DateTime now, IEnumerable<KeyValuePair<DateTime, string>> starts = null)
         {
             var found = new List<Bench>();
             foreach (var place in places)
                 try
                 {
-                    foreach (var folder in Folders(place).OrderByDescending(d => d.Name, StringComparer.Ordinal).Take(20))
+                    foreach (var folder in Folders(place).OrderByDescending(d => d.Name, StringComparer.Ordinal).Take(Most))
                     {
                         var one = Read(Path.Combine(folder.FullName, FileName));
                         if (one != null && (now - one.When).TotalDays <= AnimaTools.Settings.Days) found.Add(one);
@@ -134,12 +141,30 @@ namespace AnimaTools
                 }
                 catch { }
             // A run takes minutes, so the start that belongs to a result is the last one shortly before it.
-            foreach (var one in found) one.Asked = (starts ?? new KeyValuePair<DateTime, string>[0]).Where(s => s.Key <= one.Written && one.Written - s.Key < TimeSpan.FromMinutes(30)).OrderBy(s => s.Key).Select(s => s.Value).LastOrDefault() ?? "";
-            return Newest(found);
+            // The game's own word goes first, because it also knows about a start from the Start menu.
+            foreach (var one in found.Where(f => f.Asked == "")) one.Asked = (starts ?? new KeyValuePair<DateTime, string>[0]).Where(s => s.Key <= one.Written && one.Written - s.Key < TimeSpan.FromMinutes(30)).OrderBy(s => s.Key).Select(s => s.Value).LastOrDefault() ?? "";
+            return found;
         }
 
         /// <summary>For the report when there's no result: what was there instead. Only counts, never a folder's name or place.</summary>
         public static string Missing(IEnumerable<string> places, DateTime now)
+        {
+            return "None found. It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw " + Folders(places, now);
+        }
+
+        /// <summary>For the report under the results: every other run it found, and a kind that's missing. Without this, a lost result looks like one that never ran.</summary>
+        public static List<string> Others(List<Bench> shown, List<Bench> all, IEnumerable<string> places, DateTime now)
+        {
+            var lines = new List<string>();
+            var rest = all.Where(a => !shown.Any(s => s.Written == a.Written && s.Mode == a.Mode)).GroupBy(a => a.Written + a.Mode).Select(g => g.First()).OrderByDescending(a => a.Written).ToList();
+            if (rest.Count > 0) lines.Add("Other runs it found: " + string.Join(", ", rest.Take(10).Select(r => r.When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " " + r.Mode.ToLowerInvariant() + " " + r.Value("Average FPS") + " FPS" + (r.Mixed ? " (started as " + r.Asked.ToLowerInvariant() + ")" : ""))) + (rest.Count > 10 ? ", and " + (rest.Count - 10) + " more" : ""));
+            foreach (var mode in new[] { "Hardware", "Software" }.Where(m => !all.Any(a => a.Mode == m))) lines.Add("No " + mode.ToLowerInvariant() + " run found");
+            lines.Add("It saw " + Folders(places, now));
+            return lines;
+        }
+
+        /// <summary>How many benchmark folders there are, and why some of them don't count.</summary>
+        static string Folders(IEnumerable<string> places, DateTime now)
         {
             int all = 0, noFile = 0, unread = 0, old = 0, closed = 0;
             foreach (var place in places)
@@ -157,7 +182,7 @@ namespace AnimaTools
                 }
                 catch { closed++; }
             var why = new[] { noFile > 0 ? noFile + " without a result file" : "", unread > 0 ? unread + " with a file it couldn't read" : "", old > 0 ? old + " older than " + AnimaTools.Settings.Days + " days" : "", closed > 0 ? Text.Many(closed, "place") + " it couldn't look in" : "" }.Where(w => w != "").ToList();
-            return "None found. It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw " + Text.Many(all, "benchmark folder") + (why.Count > 0 ? ": " + string.Join(", ", why) : "");
+            return Text.Many(all, "benchmark folder") + (why.Count > 0 ? ": " + string.Join(", ", why) : "");
         }
 
         /// <summary>The newest one of each kind. Only the newest version of the benchmark counts, so an old run never stands next to a new one as if they were the same.</summary>
@@ -170,7 +195,7 @@ namespace AnimaTools
         public IEnumerable<string> ReportLines()
         {
             yield return "  " + Mode + " ray tracing run, ended " + When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-            if (Mixed) yield return "    DOESN'T MATCH: started from the app as " + Asked.ToLowerInvariant() + ", but the game wrote down " + Mode.ToLowerInvariant();
+            if (Mixed) yield return "    DOESN'T MATCH: started as " + Asked.ToLowerInvariant() + ", but the game wrote down " + Mode.ToLowerInvariant();
             yield return "    Benchmark version: " + Version + (Older ? " (older and lighter, so don't compare it with version " + Current + ")" : "");
             if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size;
             foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];

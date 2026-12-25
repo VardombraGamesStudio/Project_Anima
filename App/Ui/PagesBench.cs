@@ -13,19 +13,19 @@ namespace AnimaTools
     {
         /// <summary>A result someone picked by hand, for when the game saved it in an unusual place.</summary>
         readonly PickedFile picked = new PickedFile(DropBox.Pasted);
-        /// <summary>When a benchmark was started here, by the world's clock like the files' times, and with which kind of ray tracing.</summary>
-        readonly List<KeyValuePair<DateTime, string>> benchStarts = new List<KeyValuePair<DateTime, string>>();
+        readonly BenchStarts benchStarts = new BenchStarts(DropBox.Pasted);
         bool hideBench;
 
         List<string> BenchPlaces() { return Bench.Places(Path.GetDirectoryName(Game()), picked.Read()); }
-        List<Bench> Benches()
+        List<Bench> Benches() { return Bench.Newest(AllBenches()); }
+        List<Bench> AllBenches()
         {
             var file = picked.Read();
             var one = file == null ? null : Bench.Read(file);
-            var found = Bench.Find(BenchPlaces(), DateTime.Now, benchStarts);
+            var found = Bench.All(BenchPlaces(), DateTime.Now, benchStarts.Read());
             // The file they picked can also be in one of the usual places, and then it's already there.
             if (one != null && (DateTime.Now - one.When).TotalDays <= Settings.Days && !found.Any(f => f.Written == one.Written)) found.Add(one);
-            return Bench.Newest(found);
+            return found;
         }
 
         /// <summary>With a time, the benchmark was started just then, and this waits for its result.</summary>
