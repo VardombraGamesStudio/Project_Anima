@@ -19,7 +19,7 @@ namespace AnimaTools
         {
             Key = "slot"; Name = Short = "Card slot"; Hint = "Is the card plugged in right?"; Picked = true;
             Uses = "This draws a small hidden picture with **DirectX**, which is part of Windows. No other program runs.";
-            Does = "Wakes your graphics card up with a few seconds of light drawing, and looks at how many lanes it uses. Lanes are how wide the road between your card and your processor is.";
+            Does = "Wakes your graphics card up with a few seconds of light drawing, and looks at how many lanes it uses. Lanes are how wide the road between your card and your processor is, and more is better.";
             Feel = "You won't notice much. It's far lighter than a game.";
             SkipIf = "your PC freezes as soon as something 3D starts.";
         }
@@ -76,8 +76,6 @@ namespace AnimaTools
                     Live.Link = look;
                     Live.Say(look.Words + " (" + look.State + (look.Busy >= 0 ? ", " + look.Busy + "% busy" : "") + ")" + (drew ? "" : ", no new picture yet"));
                     if (drew && look.Awake) working.Add(look);
-                    // Everything is there, so there's no reason to go on.
-                    if (working.Count >= Enough && look.Lanes >= look.MostLanes && look.Gen >= look.MostGen) break;
                 }
             }
             Live.Looks = working.Count;

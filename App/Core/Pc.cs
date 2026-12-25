@@ -87,6 +87,9 @@ namespace AnimaTools
                               : Math.Round(bytes / GB, 1).ToString(CultureInfo.InvariantCulture) + " GB";
         }
 
+        /// <summary>Like "4:05".</summary>
+        public static string Clock(double seconds) { var all = (int)Math.Ceiling(seconds); return all / 60 + ":" + (all % 60).ToString("00"); }
+
         public static string Day(DateTime day) { return day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); }
 
         /// <summary>"1 error", "2 errors".</summary>

@@ -12,14 +12,13 @@ namespace AnimaTools
         public const string Maker = "Vardombra Games";
         public const string Email = "vardombragames@proton.me";
 
-        // How long each test runs, in seconds. The processor test is a few short bursts with a rest after each one.
-        public static int SlotSeconds = 15, SlotPause = 600;   // the pause is in milliseconds, between two looks
+        // How long each test runs, in seconds. The processor test is a short warm-up and then one steady run, because a game doesn't rest either.
+        public static int SlotSeconds = 20, SlotPause = 1200;   // the pause is in milliseconds, between two looks
         public static int GpuSeconds = 370;
         public static double GpuRest = 18;   // the memory test program sleeps for 15 seconds once, and the card needs a moment to get back up
         public static int RamSeconds = 120;
         public static double RamShare = 0.75;   // of the free memory
-        public static int[] CpuRounds = { 10, 30, 60, 60 };
-        public static int CpuRest = 8;
+        public static int CpuWarmUp = 10, CpuSeconds = 180;
 
         /// <summary>The graphics card test stops at this temperature, in degrees C.</summary>
         public const int GpuLimit = 85;

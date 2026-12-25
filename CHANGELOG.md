@@ -6,6 +6,13 @@ This is an early version. Each build also has its own date, which the app shows 
 
 - The app opens in full screen. Esc or "Leave full screen" makes it a normal window, F11 brings full screen back, and "Minimize" and "Close" are in the top right corner.
 - The tests start big, with every step, the notes box, the time left and the Stop button in view. "Show it in the corner" makes them small.
+- When a test is done, its numbers and steps stay up with the result on top, for 30 seconds or until you press "Next test". "Wait for me" keeps it there.
+- The processor test is one steady run now: 10 seconds to warm up, then 3 minutes without a break, as heavy as before. That's closer to a game than short bursts. If Windows says your PC slows down because of heat, the test ends right there.
+- The card slot test takes 20 seconds now. Before, it was over before you could read along.
+- The PC check takes its time too: each step stays up a little longer, the finished ones stay in view, and "Speed it up" is there if you've seen it before.
+- If there's no benchmark to send, the report says so, and how many benchmark folders it saw. Before, it said nothing.
+- The benchmark shortcuts in the Start menu have the tester's icon now, so they don't look like the game.
+- The small words and numbers in the tests are bigger and brighter, like "Slowed by heat?".
 
 ## 1.0.0-alpha.9
 

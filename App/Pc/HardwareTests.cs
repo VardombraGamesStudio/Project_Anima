@@ -25,7 +25,8 @@ namespace AnimaTools
         public double Part;                 // 0 to 1
         public int Heat, Hottest;           // degrees C
         public double Checked, Held;        // bytes
-        public int Fast, Slow, Bursts;      // processor speed in % of its base speed
+        public int Fast, Slow;              // processor speed in % of its base speed
+        public int Steady;                  // how long the processor's steady run has been going, in seconds
         public int Base;                    // that base speed in MHz, or 0 if Windows doesn't say
         public LinkLook Rest, Link;         // the card slot: before the test, and at work
         public int Clock, ClockLow, ClockHigh;   // graphics card speed in MHz
@@ -189,7 +190,7 @@ namespace AnimaTools
             if (Live.Rest != null) facts.Add("before: " + Live.Rest.Words + " (" + Live.Rest.State + ")");
             if (Live.Link != null) facts.Add("at work: " + Live.Link.Words + " (" + Live.Link.State + ")");
             if (Key == "slot" && Live.Looks > 0) facts.Add(Text.Many(Live.Looks, "look") + " while it was drawing");
-            if (Live.Bursts > 0) facts.Add(Live.Bursts + " of " + Settings.CpuRounds.Length + " bursts done, medium load");
+            if (Live.Steady > 0) facts.Add(Text.Clock(Live.Steady) + " of " + Text.Clock(Settings.CpuSeconds) + " in one steady run, medium load");
             if (Live.ClockHigh > 0) facts.Add("speed " + Clocks());
             if (Live.Fast > 0) facts.Add("speed " + Speeds());
             if (Key == "gpu" && Live.Looks > 0) facts.Add("slowed by heat in " + Live.HotLooks + " of " + Live.Looks + " looks");
@@ -367,8 +368,8 @@ namespace AnimaTools
 
     /// <summary>
     /// Processor: FIRESTARTER does math on every core, and each core's answers are compared with its neighbor's.
-    /// Windows won't tell a normal program how hot the processor is. So this runs in short bursts with rests, and
-    /// watches the speed instead. A processor that gets too hot slows itself down.
+    /// Windows won't tell a normal program how hot the processor is. So this keeps the
+    /// load medium and watches the speed instead. A processor that gets too hot slows itself down, and when Windows says so, the test ends.
     /// </summary>
     class CpuTest : HardwareTest
     {
@@ -376,16 +377,16 @@ namespace AnimaTools
         {
             Key = "cpu"; Name = Short = "Processor"; Hint = "Gets warm, a bit harder than a game"; Picked = false;
             Uses = "This runs **" + ToolFolder.CpuTool + "**, an open source program. You can follow along below.";
-            Does = "Math on every core at once, a bit harder than a game, where the cores check each other's answers. It runs in four short bursts with a rest after each one.";
+            Does = "Math on every core at once, a bit harder than a game, where the cores check each other's answers. A short warm-up, then about 3 minutes without a break, like a game that's busy with its world.";
             Feel = "Your processor gets warm and its fans get loud. A PC with weak cooling or a shaky overclock can still freeze or restart.";
             SkipIf = "your PC runs hot, has been restarting by itself, or your overclock isn't stable.";
         }
 
-        public override int Seconds { get { return Settings.CpuRounds.Sum() + Settings.CpuRest * (Settings.CpuRounds.Length - 1); } }
+        public override int Seconds { get { return Settings.CpuWarmUp + Settings.CpuSeconds; } }
 
         protected override string PassedMeaning()
         {
-            return "No mistakes in " + Live.Bursts + " bursts." + (Live.Fast > 0 ? " Its speed was " + Speeds() + "." + (Live.Fast > 100 ? " Above 100% is boost, and that's normal." : "") : "") + " This is a medium test, so it can miss a problem that only shows at full power.";
+            return "No mistakes in " + Text.Clock(Live.Steady) + " minutes without a break." + (Live.Fast > 0 ? " Its speed was " + Speeds() + "." + (Live.Fast > 100 ? " Above 100% is boost, and that's normal." : "") : "") + " This is a medium test, so it can miss a problem that only shows at full power.";
         }
 
         protected override string Ready() { return Missing(ToolFolder.CpuTool) ?? ((Pc.Threads > 0 ? Pc.Threads : Environment.ProcessorCount) < 2 ? "It needs a processor with at least 2 threads." : null); }
@@ -418,19 +419,26 @@ namespace AnimaTools
         }
         bool toldWmic;
 
+        const string Zones = "Win32_PerfFormattedData_Counters_ThermalZoneInformation", ZoneFacts = "Temperature, PercentPassiveLimit, ThrottleReasons";
+
         Outcome Work(string path)
         {
-            double done = 0, total = Settings.CpuRounds.Sum();
+            double done = 0;
             var began = Win.Now;
             Pc.CpuSlowed = Slowed.No;
             Live.Base = Pc.BaseMhz;
             if (Live.Base > 0) Live.Say("Its base speed is " + PcCheck.Ghz(Live.Base) + ". That's the 100% below, and boosting goes above it.");
-            int low = 0, cool = 0;
-            foreach (var seconds in Settings.CpuRounds)
+            int low = 0, cool = 0, held = 0;
+            // If Windows already says so while nothing runs, that says nothing about this test.
+            var always = false;
+            try { always = Win.Ask(Zones, ZoneFacts).Any(IsHeldBack); } catch { }
+            if (always) Live.Say("Windows said this PC was held back by heat before the test even began, so that sign can't be used here. The speed still is.");
+            foreach (var steady in new[] { false, true })
             {
+                var seconds = steady ? Settings.CpuSeconds : Settings.CpuWarmUp;
                 using (var tool = new RunningTool(path, "-t " + seconds + " --error-detection -r" + Routine(Pc), Notes))
                 {
-                    Live.Say("Burst " + (Live.Bursts + 1) + " of " + Settings.CpuRounds.Length + ": " + ToolFolder.CpuTool + " for " + seconds + " seconds.");
+                    Live.Say((steady ? "One steady run: " : "Warming up: ") + ToolFolder.CpuTool + " for " + seconds + " seconds.");
                     string said = "", alarm = "";
                     tool.Process.OutputDataReceived += (s, e) => { if (e.Data != null) said += e.Data + "\n"; };
                     tool.Process.ErrorDataReceived += (s, e) => { if (e.Data != null) { alarm += e.Data + "\n"; Live.Say(NoWmic(e.Data)); } };
@@ -441,7 +449,8 @@ namespace AnimaTools
                     var next5 = 0.0;
                     while (!tool.Process.WaitForExit(500))
                     {
-                        Live.Part = (done + Math.Min(seconds, clock.Elapsed.TotalSeconds)) / total;
+                        Live.Part = (done + Math.Min(seconds, clock.Elapsed.TotalSeconds)) / Seconds;
+                        if (steady) Live.Steady = Math.Max(1, (int)Math.Min(seconds, clock.Elapsed.TotalSeconds));
                         if (Live.Stop) return Outcome.Stopped;
                         // The program ends by itself. If it doesn't, something is off.
                         if (clock.Elapsed.TotalSeconds > seconds + 30) return Outcome.Unclear;
@@ -449,11 +458,14 @@ namespace AnimaTools
                         try { speed = (int)Win.Ask("Win32_PerfFormattedData_Counters_ProcessorInformation", "PercentProcessorPerformance", "Name='_Total'")[0].Number("PercentProcessorPerformance"); } catch { }
                         try
                         {
-                            var zones = Win.Ask("Win32_PerfFormattedData_Counters_ThermalZoneInformation", "Temperature, PercentPassiveLimit, ThrottleReasons");
-                            if (zones.Any(IsHeldBack) && Live.Slowed != Slowed.Heat)
+                            var zones = Win.Ask(Zones, ZoneFacts);
+                            // One look can be a hiccup. A few in a row aren't, and then it's done.
+                            held = !always && zones.Any(IsHeldBack) ? held + 1 : 0;
+                            if (held >= 3)
                             {
                                 Live.Slowed = Slowed.Heat;
-                                Live.Say("Windows says your PC is slowing itself down because of heat. Your tune-up path will say what to check.");
+                                Live.Say("Windows says your PC is slowing itself down because of heat, so the test ends here. Your tune-up path will say what to check.");
+                                return Outcome.Hot;
                             }
                             zone = (int)zones.Max(z => z.Number("Temperature")) - 273;
                         }
@@ -488,7 +500,7 @@ namespace AnimaTools
                     if (Live.Slowed == Slowed.No && LostSpeed(speeds))
                     {
                         Live.Slowed = Slowed.Maybe;
-                        Live.Say("It lost speed during this burst. That's heat or a power limit.");
+                        Live.Say("It lost speed along the way. That's heat or a power limit.");
                     }
                     if (alarm.Contains("Data mismatch")) return Outcome.Mistakes;
                     if (!Regex.IsMatch(said, "total iterations: [1-9]"))
@@ -499,16 +511,11 @@ namespace AnimaTools
                         return code == 0 || code == 1 ? Outcome.Unclear : Outcome.Crashed;
                     }
                     var math = Regex.Match(said, @"floating point performance: ([\d.]+) GFLOPS");
-                    Live.Say("No mistakes in this burst." + (math.Success ? " It did " + Math.Round(double.Parse(math.Groups[1].Value, CultureInfo.InvariantCulture)) + " billion sums a second." : ""));
+                    Live.Say((steady ? "No mistakes in the whole run." : "No mistakes in the warm-up.") + (math.Success ? " It did " + Math.Round(double.Parse(math.Groups[1].Value, CultureInfo.InvariantCulture)) + " billion sums a second." : ""));
                 }
                 done += seconds;
-                Live.Part = done / total;
-                Live.Bursts++;
-                if (done >= total) break;
-                Live.Resting = true;
-                Live.Say("Resting for " + Settings.CpuRest + " seconds.");
-                for (var i = 0; i < Settings.CpuRest * 10 && !Live.Stop; i++) Thread.Sleep(100);
-                Live.Resting = false;
+                Live.Part = done / Seconds;
+                if (steady) Live.Steady = seconds;
                 if (Live.Stop) return Outcome.Stopped;
             }
             // Windows writes it down when the PC itself holds the processor back.
@@ -519,10 +526,10 @@ namespace AnimaTools
         /// <summary>Windows' own words for it: 100% means not held back, and the first bit of the reasons is heat.</summary>
         public static bool IsHeldBack(Row zone) { return zone.Number("PercentPassiveLimit") < 100 && ((long)zone.Number("ThrottleReasons") & 1) != 0; }
 
-        /// <summary>Compares the first seconds of a burst with the last ones. A few percent is normal, so that doesn't count.</summary>
+        /// <summary>Compares the first seconds of a run with the last ones. A few percent is normal, so that doesn't count.</summary>
         public static bool LostSpeed(List<int> speeds)
         {
-            if (speeds.Count < 12) return false;   // a short burst says nothing
+            if (speeds.Count < 12) return false;   // a short run says nothing
             return speeds.Skip(speeds.Count - 4).Average() < 0.88 * speeds.Skip(1).Take(4).Average();
         }
     }

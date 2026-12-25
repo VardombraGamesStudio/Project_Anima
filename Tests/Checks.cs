@@ -100,7 +100,7 @@ namespace AnimaTools
         /// <summary>The card slot test, with a pretend card that wakes up, stays slow or says nothing.</summary>
         static void Slot()
         {
-            Settings.SlotSeconds = 2; Settings.SlotPause = 40;
+            Settings.SlotSeconds = 1; Settings.SlotPause = 40;
             Func<Action<FakeWindows>, Tuple<HardwareTest, Pc, FakeWindows>> run = change =>
             {
                 var win = FakeWindows.Gamer(); var pc = new Pc(); PcCheck.Fill(new PcCheck(win, pc).Parts[2]); change(win);
@@ -109,7 +109,7 @@ namespace AnimaTools
             Func<string, string, Action<FakeWindows>> wakes = (lanes, state) => win => win.OnDraw = look => { var c = win.NvidiaCards[0]; c["pcie.link.width.current"] = lanes; c["pstate"] = state; c["pcie.link.gen.current"] = "4"; c["utilization.gpu"] = "90"; };
             var clock = System.Diagnostics.Stopwatch.StartNew(); var got = run(wakes("16", "P0")); var full = got.Item1;
             Is("a card that wakes up gets its lanes back", full.Result == Outcome.Passed && got.Item2.Lanes == "16 of 16" && !got.Item2.FewLanes && got.Item3.DrawBus == 1);
-            Is("it stops as soon as it knows", clock.Elapsed.TotalSeconds < 1.5);
+            Is("it runs its whole time, so there's time to read along", clock.Elapsed.TotalSeconds > 0.95);
             Is("the report has both, before and at work", full.ReportLine().Contains("before: 1 of 16 lanes, PCIe 1 of 4 (resting, P8)") && full.ReportLine().Contains("at work: 16 of 16 lanes, PCIe 4 of 4 (awake, P0)") && full.Meaning().Contains("drops to 1 when it rests, and that's normal"));
             got = run(wakes("1", "P0"));
             Is("one lane at work is noticed", got.Item1.Result == Outcome.FewLanes && got.Item2.BadLink && got.Item1.Meaning().Contains("doesn't mean the card is bad"));
@@ -625,6 +625,9 @@ namespace AnimaTools
             var kept = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs(), true); Is("a benchmark that's left out is named, without its numbers", kept.Contains("\r\nGame benchmark\r\n  Left out by the tester\r\n") && !kept.Contains("FPS") && DropBoxTakes(kept));
             Is("a report without one doesn't mention it", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("benchmark"));
             var began = new List<KeyValuePair<DateTime, string>> { new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-90), "Hardware"), new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-5), "Software") };
+            var none = Path.Combine(folder, "empty-place"); Directory.CreateDirectory(none); Is("no benchmark folder is said", Bench.Missing(new[] { none, Path.Combine(folder, "nowhere") }, ran) == "None found. It saw 0 benchmark folders");
+            Directory.CreateDirectory(Path.Combine(none, "Project Anima Performance", "Benchmark 2026-12-24 17-00")); var bad = Directory.CreateDirectory(Path.Combine(none, "Project Anima Performance", "Benchmark 2026-12-24 17-10")); File.WriteAllText(Path.Combine(bad.FullName, "Summary.txt"), "{ half of a file that is still being written");
+            Is("folders without a usable result are counted, not named", Bench.Missing(new[] { none }, ran) == "None found. It saw 2 benchmark folders: 1 without a result file, 1 with a file it couldn't read" && Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", null, false, Bench.Missing(new[] { none }, ran)).Contains("Game benchmark\r\n  None found. It saw 2"));
             Is("a match stays quiet", Bench.Find(new[] { folder }, ran, began).Where(b => b.Mode == "Software").All(b => b.Asked == "Software" && !b.Mixed && !b.ReportLines().Any(l => l.Contains("MATCH"))));
             Is("software that ran as hardware is marked", Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").Mixed && Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").ReportLines().Any(l => l.Contains("started from the app as software, but the game wrote down hardware")));
             Is("a start from long ago says nothing", Bench.Find(new[] { folder }, ran, began.Take(1)).All(b => b.Asked == "" && !b.Mixed));

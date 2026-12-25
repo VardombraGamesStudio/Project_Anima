@@ -19,7 +19,7 @@ namespace AnimaTools
         readonly HardwareTest test;
         readonly TextBox log = Look.Type("What the test is doing", "", true, true);
         readonly TextBlock[] numbers = new TextBlock[3], names = new TextBlock[3];
-        readonly TextBlock title, uses, left = Look.Say("", Look.Bone, 15), last = Look.Say("", Look.Dust, 12.5);
+        readonly TextBlock title, uses, verdict = Look.Heading("", 24, 6), left = Look.Say("", Look.Bone, 15), last = Look.Say("", Look.Dust, 13.5);
         readonly Graph graph = new Graph();
         readonly Button details, full, stop;
         readonly Grid inside = new Grid();
@@ -33,6 +33,10 @@ namespace AnimaTools
         /// <summary>The notes, and their place on the page behind this panel.</summary>
         readonly UIElement jot;
         readonly Border jotThere, jotHere = new Border { Margin = new Thickness(36, 6, 0, 0) };
+        /// <summary>The buttons for what comes next, and their place on the page. Only once the test is over.</summary>
+        UIElement acts;
+        Border actsThere;
+        readonly Border actsHere = new Border();
 
         public TestPanel(HardwareTest test, UIElement jot, Border jotThere)
         {
@@ -46,11 +50,11 @@ namespace AnimaTools
             for (var i = 0; i < 3; i++)
             {
                 tiles.ColumnDefinitions.Add(new ColumnDefinition());
+                names[i] = Look.Say("", Look.Text, 14);
                 numbers[i] = Look.Say("", Look.Bone, 23);
                 numbers[i].FontWeight = FontWeights.SemiBold;
                 numbers[i].TextWrapping = TextWrapping.NoWrap;
-                names[i] = Look.Say("", Look.Dust, 12.5);
-                var tile = Look.Stack(numbers[i], names[i]);
+                var tile = Look.Stack(names[i], numbers[i]);
                 SetColumn(tile, i);
                 tiles.Children.Add(tile);
             }
@@ -64,8 +68,10 @@ namespace AnimaTools
             details = Look.Press("Details", () => { Details = !Details; Arrange(); });
             full = Look.Press("Full screen", () => { Full = !Full; Arrange(); });
             stop = Look.Press("Stop this test", () => { test.Live.Stop = true; stop.IsEnabled = false; }, true);
-            var buttons = Look.Row(12, details, full, stop);
-            var rows = new UIElement[] { Look.Ends(title, left), uses, tiles, graph, log, last, buttons };
+            var buttons = Look.Row(12, actsHere, details, full, stop);
+            actsHere.Margin = new Thickness(0);
+            verdict.Visibility = Visibility.Collapsed;
+            var rows = new UIElement[] { Look.Stack(Look.Ends(title, left), verdict), uses, tiles, graph, log, last, buttons };
             inside.ColumnDefinitions.Add(new ColumnDefinition());
             inside.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             SetRow(jotHere, 4);
@@ -93,6 +99,11 @@ namespace AnimaTools
             var open = Details || Full;
             (Full ? jotThere : jotHere).Child = null;
             (Full ? jotHere : jotThere).Child = jot;
+            if (acts != null)
+            {
+                (Full ? actsThere : actsHere).Child = null;
+                (Full ? actsHere : actsThere).Child = acts;
+            }
             inside.ColumnDefinitions[1].Width = Full ? new GridLength(.55, GridUnitType.Star) : new GridLength(0);
             SetColumnSpan(this, Full ? 2 : 1);
             HorizontalAlignment = Full ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
@@ -104,8 +115,12 @@ namespace AnimaTools
             back.Margin = Full ? new Thickness(-4) : new Thickness(0);
             inside.Margin = Full ? new Thickness(48, 34, 48, 26) : new Thickness(20, 14, 20, 8);
             title.FontSize = Full ? 34 : 21;
-            for (var i = 0; i < 3; i++) { numbers[i].FontSize = Full ? 38 : 23; numbers[i].LineHeight = Full ? 52 : 33; names[i].FontSize = Full ? 14.5 : 12.5; }
-            graph.Height = Full ? 170 : 58;
+            for (var i = 0; i < 3; i++) { numbers[i].FontSize = Full ? 38 : 23; numbers[i].LineHeight = Full ? 52 : 33; names[i].FontSize = Full ? 18 : 14; names[i].LineHeight = Full ? 26 : 20; }
+            uses.FontSize = Full ? 16 : 14;
+            uses.LineHeight = Full ? 24 : 20;
+            left.FontSize = Full ? 18 : 15;
+            verdict.FontSize = Full ? 30 : 22;
+            graph.Height = Full ? (acts == null ? 170 : 90) : 58;
             graph.Margin = new Thickness(0, Full ? 18 : 10, 0, 0);
             uses.Visibility = log.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             last.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
@@ -113,12 +128,30 @@ namespace AnimaTools
             details.Visibility = Full ? Visibility.Collapsed : Visibility.Visible;
             details.Content = Details ? "Hide details" : "Details";
             full.Content = Full ? "Show it in the corner" : "Make it big";
-            log.FontSize = Full ? 13 : 12;
+            log.FontSize = Full ? 15 : 13;
             log.ScrollToEnd();
         }
 
         /// <summary>The time that's left, in words. The page knows that.</summary>
         public void Say(string words, string which = "") { left.Text = (Full && which != "" ? which + ", " : "") + words; }
+
+        /// <summary>The test is over. The numbers and the log stay, and the result comes on top, with the buttons for what comes next.</summary>
+        public void Finish(string word, Brush color, string meaning, string which, UIElement acts, Border actsThere)
+        {
+            timer.Stop();
+            More();
+            // Nothing more is coming, so the dots would only look like it's stuck.
+            foreach (var number in numbers.Where(n => n.Text == "...")) number.Text = "Not known";
+            verdict.Text = word;
+            verdict.Foreground = color;
+            verdict.Visibility = Visibility.Visible;
+            uses.Text = meaning;
+            left.Text = which;
+            stop.Visibility = Visibility.Collapsed;
+            this.acts = acts;
+            this.actsThere = actsThere;
+            Arrange();
+        }
 
         /// <summary>Puts in the newest numbers, and the lines that are new since the last look.</summary>
         void More()
@@ -127,16 +160,16 @@ namespace AnimaTools
             if (test.Key == "slot")
             {
                 var link = live.Link;
-                Tile(0, link == null ? "..." : link.Lanes + " of " + link.MostLanes, "lanes");
+                Tile(0, link == null ? "..." : link.Lanes + " of " + link.MostLanes, "Lanes in use");
                 Tile(1, link == null || link.Gen < 0 ? "..." : link.Gen + (link.MostGen > 0 ? " of " + link.MostGen : ""), "PCIe generation");
-                Tile(2, link == null || link.Busy < 0 ? "..." : link.Busy + "%", "card busy");
+                Tile(2, link == null || link.Busy < 0 ? "..." : link.Busy + "%", "Card busy");
                 numbers[2].Foreground = Look.Bone;
                 Log();
                 return;
             }
-            Tile(0, live.Heat > 0 ? live.Heat + " C" : live.Held > 0 ? Text.Size(live.Held) : live.Fast > 0 ? live.Bursts + " of " + Settings.CpuRounds.Length : "...", test.Key == "gpu" ? "temperature" : test.Key == "ram" ? "memory in the test" : "bursts done");
-            Tile(1, live.Clock > 0 ? live.Clock + " MHz" : live.Now > 0 ? live.Now + "%" : test.Key == "ram" && live.Checked > 0 ? Text.Size(live.Checked) : "...", test.Key == "gpu" ? "card speed" : test.Key == "ram" ? "checked so far" : "of its base speed");
-            Tile(2, live.Slowed == Slowed.Heat ? "Too warm" : live.Slowed == Slowed.Maybe ? "Slowed" : test.Key == "ram" ? "0" : "No", test.Key == "ram" ? "mistakes" : "slowed by heat");
+            Tile(0, live.Heat > 0 ? live.Heat + " C" : live.Held > 0 ? Text.Size(live.Held) : live.Steady > 0 ? Text.Clock(live.Steady) + " of " + Text.Clock(Settings.CpuSeconds) : live.Fast > 0 ? "Warming up" : "...", test.Key == "gpu" ? "Temperature" : test.Key == "ram" ? "Memory in the test" : "Steady run");
+            Tile(1, live.Clock > 0 ? live.Clock + " MHz" : live.Now > 0 ? live.Now + "%" : test.Key == "ram" && live.Checked > 0 ? Text.Size(live.Checked) : "...", test.Key == "gpu" ? "Card speed" : test.Key == "ram" ? "Checked so far" : "Of its base speed");
+            Tile(2, live.Slowed == Slowed.Heat ? "Yes" : live.Slowed == Slowed.Maybe ? "Maybe" : test.Key == "ram" ? "0" : "No", test.Key == "ram" ? "Mistakes" : "Slowed by heat?");
             numbers[2].Foreground = live.Slowed == Slowed.No ? Look.Moss : Look.Gold;
             graph.Show(live.Line(), test.Key == "gpu" ? " C" : "%");
             Log();
@@ -184,7 +217,7 @@ namespace AnimaTools
                 {
                     var y = 6 + (end == high ? 0 : tall);
                     to.DrawLine(thin, new Point(side, y), new Point(ActualWidth, y));
-                    var words = new FormattedText(end + unit, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Look.Plain, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 11, Look.Dust, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                    var words = new FormattedText(end + unit, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Look.Plain, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 13, Look.Text, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                     to.DrawText(words, new Point(0, y - words.Height / 2));
                 }
                 var line = new StreamGeometry();

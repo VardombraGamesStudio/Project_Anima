@@ -21,7 +21,9 @@ namespace AnimaTools
     partial class MainWindow
     {
         // Each part stays up at least this long, so there is time to see what is being read.
-        const int Pace = 1200;
+        const int Pace = 2600;
+        /// <summary>How long a test's result stays up if nobody presses anything, in seconds.</summary>
+        const int ReadTime = 30;
 
         readonly IWindows win = Start.Windows();
         readonly TestNote note = new TestNote(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vardombra Games", "Project Anima", "test-notes"));
@@ -49,40 +51,48 @@ namespace AnimaTools
             var states = new List<TextBlock>();
             Action<string, string> row = (name, why) =>
             {
-                var state = Look.Say("", Look.Dust, 14);
+                var state = Look.Say("", Look.Dust, 15);
                 states.Add(state);
-                var grid = new Grid { Margin = new Thickness(0, 0, 0, 5) };
-                foreach (var width in new[] { 225, 0, 74 }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
-                grid.Children.Add(Look.Say(name, Look.Bone, 14));
-                var reason = Look.Say(why, Look.Dust, 13); Grid.SetColumn(reason, 1); grid.Children.Add(reason);
+                var grid = new Grid { Margin = new Thickness(0, 0, 0, 10), Opacity = 0.6 };
+                foreach (var width in new[] { 245, 0, 74 }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
+                grid.Children.Add(Look.Say(name, Look.Bone, 16));
+                var reason = Look.Say(why, Look.Text, 15); Grid.SetColumn(reason, 1); grid.Children.Add(reason);
                 Grid.SetColumn(state, 2); grid.Children.Add(state);
                 rows.Children.Add(grid);
             };
             foreach (var part in parts) row(part.Title, part.Why);
             if (deep) row(DeepCheck.Title, "Windows asks you first");
             var bar = new Bar();
-            var words = Look.Say("Knocking politely...", Look.Cold, 14, 8);
-            Show("Looking at your PC", "This part only reads. Nothing gets changed, saved or sent.", "This is **open source**. Know some code? \"See the code\" on the first page shows you exactly what it does.", rows, Look.Stack(bar, words), true, false);
+            var words = Look.Say("Knocking politely...", Look.Cold, 15);
+            // For someone who has seen it before. It still reads everything.
+            var quick = false;
+            Button faster = null;
+            faster = Look.Link("Speed it up", () => { quick = true; faster.Visibility = Visibility.Hidden; }, 14);
+            var under = Look.Ends(words, faster);
+            under.Margin = new Thickness(0, 8, 0, 0);
+            // A step gets bright when it's its turn, and stays that way.
+            Action<int, string, System.Windows.Media.Brush> mark = (which, word, color) => { states[which].Text = word; states[which].Foreground = color; ((Grid)states[which].Parent).Opacity = 1; };
+            Show("Looking at your PC", "This part only reads. Nothing gets changed, saved or sent.", "This is **open source**. Know some code? \"See the code\" on the first page shows you exactly what it does.", rows, Look.Stack(bar, under), true, false);
 
             // The one that needs admin goes at the same time, so Windows asks right away and not a minute later.
             Task<DeepState> helper = null;
-            if (deep) { states[parts.Count].Text = "asking"; helper = Task.Run(() => Start.Deep(deepFolder, lines)); }
+            if (deep) { mark(parts.Count, "asking", Look.Gold); helper = Task.Run(() => Start.Deep(deepFolder, lines)); }
             var count = parts.Count;
             Later(() =>
             {
                 for (var i = 0; i < count; i++)
                 {
                     int at = i;
-                    Now(() => { states[at].Text = "reading"; states[at].Foreground = Look.Gold; });
+                    Now(() => mark(at, "reading", Look.Gold));
                     var clock = Stopwatch.StartNew();
                     var worked = PcCheck.Fill(parts[at]);
-                    while (clock.ElapsedMilliseconds < Start.Pace(Pace))
+                    while (!quick && clock.ElapsedMilliseconds < Start.Pace(Pace))
                     {
                         var part = (at + clock.ElapsedMilliseconds / (double)Pace) / (parts.Count + (deep ? 1 : 0));
                         Now(() => { bar.Part = part; words.Text = part >= 0.75 ? "Almost there..." : part >= 0.5 ? "Still only reading..." : part >= 0.25 ? "Admiring your setup..." : "Knocking politely..."; });
                         Thread.Sleep(50);
                     }
-                    Now(() => { states[at].Text = worked ? "done" : "skipped"; states[at].Foreground = worked ? Look.Moss : Look.Gold; });
+                    Now(() => mark(at, worked ? "done" : "skipped", worked ? Look.Moss : Look.Gold));
                 }
                 now.Cut = CutTest.Find(DropBox.Pasted, win, now.Pc.Cpu, now.When);
                 if (helper != null)
@@ -90,8 +100,10 @@ namespace AnimaTools
                     Now(() => { words.Text = "Waiting for the deeper look. Did Windows ask you something?"; });
                     helper.Wait();
                     var worked = helper.Result == DeepState.Done;
-                    Now(() => { states[count].Text = worked ? "done" : "skipped"; states[count].Foreground = worked ? Look.Moss : Look.Gold; });
+                    Now(() => mark(count, worked ? "done" : "skipped", worked ? Look.Moss : Look.Gold));
                 }
+                Now(() => { bar.Part = 1; words.Text = "That's all of it. Nothing was changed."; });
+                for (var i = 0; i < 40 && !quick; i++) Thread.Sleep(Start.Pace(Pace) / 26);
                 return true;
             }, ok =>
             {
@@ -185,7 +197,7 @@ namespace AnimaTools
             var left = Look.Heading(Text.Many(wait, "second"), 44, 6, Look.Ember);
             hold = Look.Press("Wait for me", () => { clock.Stop(); hold.IsEnabled = false; top.Text = "Take your time"; left.Text = "Waiting for you"; });
             Show("Save your work", "**Save anything you have open, right now.** If a PC is on the edge, this is a test that can freeze or restart it.", "Your notes save themselves.", Look.Stack(top, left,
-                Look.Say("It keeps every core busy, a bit harder than a game does. If yours freezes or restarts, **you lose whatever you didn't save**.", null, 15, 8),
+                Look.Say("It keeps every core busy for " + Math.Round(test.Seconds / 60.0) + " minutes, a bit harder than a game does. If yours freezes or restarts, **you lose whatever you didn't save**.", null, 15, 8),
                 Look.Say("Not sure? **Skip it.** The other results are still useful.", null, 15, 8)),
                 Look.Row(0, Look.Press("It's saved, start now", () => { clock.Stop(); run(); }, true), hold, Look.Press("Skip this test", () => { clock.Stop(); skip(); })), true, false);
             clock.Tick += (s, e) => { if (--wait > 0) left.Text = Text.Many(wait, "second"); else { clock.Stop(); run(); } };
@@ -205,16 +217,13 @@ namespace AnimaTools
         }
         static void Write(TextBox box) { box.Focus(); box.CaretIndex = box.Text.Length; }
 
-        /// <summary>Like "4:05". The tests keep good time, so this is right within a few seconds.</summary>
-        static string Clock(double seconds) { var all = (int)Math.Ceiling(seconds); return all / 60 + ":" + (all % 60).ToString("00"); }
-
         void RunOne(HardwareTest test, int number, List<HardwareTest> list, Action next)
         {
             var bar = new Bar { Margin = new Thickness(0, 22, 0, 0) };
             var status = Look.Say("Getting ready...", Look.Bone, 17, 12);
-            var facts = Look.Say("", Look.Dust, 14.5, 4);
+            var facts = Look.Say("", Look.Text, 15, 4);
             var rest = list.Skip(number).Sum(t => t.Seconds);   // the tests after this one
-            var count = Look.Say("", Look.Dust, 13.5);
+            var count = Look.Say("", Look.Text, 14.5);
             var hint = Look.Say("", Look.Dust, 13);
             var box = NoteBox(hint);
             box.Height = 118;
@@ -240,10 +249,10 @@ namespace AnimaTools
                 if (live.Clock > 0) seen.Add("Speed: " + live.Clock + " MHz");
                 if (live.Slowed == Slowed.Heat) seen.Add("It's slowing down because of heat");
                 if (live.Fast > 0) seen.Add("Speed: " + (live.Slow == live.Fast ? "" : live.Slow + "% to ") + live.Fast + "% of its base speed");
-                panel.Say(live.Stop ? "Stopping..." : live.Part <= 0 ? "Getting ready..." : Clock(left) + " left", list.Count > 1 ? "test " + number + " of " + list.Count : "");
+                panel.Say(live.Stop ? "Stopping..." : live.Part <= 0 ? "Getting ready..." : Text.Clock(left) + " left", list.Count > 1 ? "test " + number + " of " + list.Count : "");
                 count.Text = "test " + number + " of " + list.Count + (rest > 0 && live.Part > 0 ? ", about " + Text.Many((int)Math.Ceiling((left + rest) / 60), "minute") + " in all" : "");
                 facts.Text = live.Part <= 0 ? "" : string.Join(". ", seen) + ".";
-                facts.Foreground = live.Slowed == Slowed.Heat ? Look.Gold : Look.Dust;
+                facts.Foreground = live.Slowed == Slowed.Heat ? Look.Gold : Look.Text;
             };
             timer.Start();
             page.Children.Add(panel);
@@ -259,25 +268,30 @@ namespace AnimaTools
             {
                 timer.Stop();
                 running = null;
-                // Someone who was typing just goes on typing on the next page.
+                // Someone who was typing just goes on typing, and the page waits for them.
                 var typing = box.IsKeyboardFocusWithin;
-                // The result stays up until they press something. If they're away, it goes on by itself.
+                // The result stays up long enough to read it, or until they press something. If they're away, it goes on by itself.
                 var color = Look.Named(HardwareTest.Color(test.Result));
-                var word = HardwareTest.Word(test.Result);
+                var word = Text.Calm(HardwareTest.Word(test.Result));
                 var more = number < list.Count;
-                var wait = 20;
-                Button go = null;
+                var name = more ? "Next test" : "See my results";
+                var wait = ReadTime;
+                Button go = null, hold = null;
                 var auto = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
                 Action leave = () => { auto.Stop(); next(); };
-                go = Look.Press(more ? "Next test" : "See my results", leave, true);
+                go = Look.Press(name + " (" + wait + ")", leave, true);
+                hold = Look.Press("Wait for me", () => { auto.Stop(); hold.IsEnabled = false; go.Content = name; });
                 var end = more ? Look.Press("Skip the rest", () => { auto.Stop(); list.Clear(); next(); }) : null;
-                var said = Look.Say("", Look.Dust, 13);
-                var after = NoteBox(said);
-                after.Height = 118;
-                Show(more ? "One done" : "All done", "", "", Look.Stack(Look.Heading(test.Name, 30), Look.Heading(Text.Calm(word), 24, 14, color), Look.Say(test.Meaning(), null, 15.5, 6), Look.Divider(18, 12), Look.Heading("Notes for the dev", 20), Look.Say("Anything the PC can't tell us itself?", null, 14.5, 2), after, said), Look.Row(0, go, end), true, false);
-                after.TextChanged += (s, e) => wait = 20;   // never turns the page while they type
-                if (typing) Dispatcher.BeginInvoke(new Action(() => Write(after)), DispatcherPriority.Input);
-                auto.Tick += (s, e) => { if (--wait <= 0) leave(); else go.Content = (more ? "Next test" : "See my results") + " (" + wait + ")"; };
+                jotHere.Child = null;
+                middle.Children.Remove(jotHere);
+                var acts = new Border();
+                page.Children.Remove(panel);
+                Show(more ? "One done" : "All done", "", "", Look.Stack(Look.Heading(test.Name, 30), Look.Heading(word, 24, 14, color), Look.Say(test.Meaning(), null, 15.5, 6), Look.Divider(18, 12), jotHere), acts, true, false);
+                page.Children.Add(panel);
+                panel.Finish(word, color, test.Meaning(), list.Count > 1 ? "test " + number + " of " + list.Count + " is done" : "done", Look.Row(0, go, hold, end), acts);
+                box.TextChanged += (s, e) => wait = ReadTime;
+                if (typing) Dispatcher.BeginInvoke(new Action(() => Write(box)), DispatcherPriority.Input);
+                auto.Tick += (s, e) => { if (--wait <= 0) leave(); else go.Content = name + " (" + wait + ")"; };
                 auto.Start();
             });
         }

@@ -1079,7 +1079,14 @@ Function MakePlayShortcuts
     ${WordFind} "$2" "|" "+1" $3
     ${WordFind} "$2" "|" "+2" $4
     ${If} $3 != $2
-      CreateShortcut "$SMPROGRAMS\${NAME}\Play ${NAME} - $3.lnk" "$GameDir\$1" "$4" "$GameDir\$1"
+      ; A benchmark gets the tester's icon, so nobody mixes it up with the game.
+      ClearErrors
+      ${WordFind} "$4" "/BENCH" "E+1{" $2
+      ${If} ${Errors}
+        CreateShortcut "$SMPROGRAMS\${NAME}\Play ${NAME} - $3.lnk" "$GameDir\$1" "$4" "$GameDir\$1"
+      ${Else}
+        CreateShortcut "$SMPROGRAMS\${NAME}\Play ${NAME} - $3.lnk" "$GameDir\$1" "$4" "$INSTDIR\Setup\anima.ico"
+      ${EndIf}
     ${EndIf}
   ${Loop}
   FileClose $0

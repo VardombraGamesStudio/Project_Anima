@@ -95,6 +95,30 @@ namespace AnimaTools
             return Newest(found);
         }
 
+        /// <summary>For the report when there's no result: what was there instead. Only counts, never a folder's name or place.</summary>
+        public static string Missing(IEnumerable<string> places, DateTime now)
+        {
+            int all = 0, noFile = 0, unread = 0, old = 0, closed = 0;
+            foreach (var place in places)
+                try
+                {
+                    var parent = new DirectoryInfo(Path.Combine(place, Parent));
+                    if (!parent.Exists) continue;
+                    foreach (var folder in parent.GetDirectories("Benchmark *"))
+                    {
+                        all++;
+                        var file = Path.Combine(folder.FullName, FileName);
+                        var one = Read(file);
+                        if (!File.Exists(file)) noFile++;
+                        else if (one == null) unread++;
+                        else if ((now - one.When).TotalDays > AnimaTools.Settings.Days) old++;
+                    }
+                }
+                catch { closed++; }
+            var why = new[] { noFile > 0 ? noFile + " without a result file" : "", unread > 0 ? unread + " with a file it couldn't read" : "", old > 0 ? old + " older than " + AnimaTools.Settings.Days + " days" : "", closed > 0 ? Text.Many(closed, "place") + " it couldn't look in" : "" }.Where(w => w != "").ToList();
+            return "None found. It saw " + Text.Many(all, "benchmark folder") + (why.Count > 0 ? ": " + string.Join(", ", why) : "");
+        }
+
         public static List<Bench> Newest(IEnumerable<Bench> all) { return all.GroupBy(b => b.Mode + (b.Mixed ? b.Asked : "")).Select(g => g.OrderByDescending(b => b.Written).First()).OrderByDescending(b => b.Written).ToList(); }
 
         public IEnumerable<string> ReportLines()
