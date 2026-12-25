@@ -37,7 +37,7 @@ namespace AnimaTools
                     run.Mixed ? Look.Say(MixedWords(run), Look.Gold, 14.5, 6) : null, Look.Divider(16, 14)));
             if (runs.Count == 0 && started == null) view.Children.Add(Look.Say("There's no benchmark result yet. Pick a benchmark under \"Play the test build\" and press Play. This finds the result by itself.", null, 15));
             if (runs.Count > 0)
-                view.Children.Add(Look.Say(found != null ? "This goes in the same report as your PC check. You see all of it before it's sent, and you can leave it out." : "**One more thing before you send it:** the dev needs to know which PC did this. The check only reads, and takes about 20 seconds.", null, 15));
+                view.Children.Add(Look.Say(found != null ? "This goes in the same report as your PC check. You see all of it before it's sent, and you can leave it out." : "**One more thing before you send it:** the dev needs to know which PC did this. The check only reads, and takes under a minute.", null, 15));
             var send = runs.Count == 0 ? null : found != null ? Look.Press("Send to the dev", () => Share(null), started == null) : Look.Press("Check my PC first", AskCheck, started == null);
             Show(started != null && runs.Count == 0 ? "Benchmark" : "Your benchmark", "How fast the game runs on your PC.", "Same map, same route for everyone. The game picks settings that fit each PC, so those are listed too.", view,
                 Look.Row(0, send, Look.Press("Pick the file myself", () => PickBench(started, what))));

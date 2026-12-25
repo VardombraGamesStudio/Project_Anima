@@ -20,7 +20,7 @@ namespace AnimaTools
             var done = found != null;
             Button check = done ? Look.Press("Check again", AskCheck) : Look.Press("Check my PC", AskCheck, true);
             var deeper = Line3(Look.Tick("Look deeper", deep, on => deep = on), "Errors, crash files, drive wear", "needs admin");
-            steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", done ? "done" : "about 5 minutes for the check",
+            steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", done ? "done" : "under a minute for the check",
                 done ? "Your results are ready. Changed something since then? Check again and compare." : "Reads your parts, settings and crash history, then goes on to the tests ticked in step 2. You see it all before anything is sent.",
                 Look.Stack(deeper, Look.Say("Tick it and **Windows asks you for admin**. It's for one small program that only reads. Say no and the rest still works.", Look.Dust, 13.5, 3)), done ? Look.Row(13, Look.Press("See my results", () => Results(0), true), check) : Look.Row(13, check)));
             steps.Children.Add(Look.Divider(9, 14));
@@ -183,7 +183,7 @@ namespace AnimaTools
             }
             foreach (var test in picked) middle.Children.Add(About(test));
             middle.Children.Add(Fact("What will you see?", "A big panel shows how it goes, which program runs and every step. **Show it in the corner** makes it small. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
-            if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes about 20 seconds, and shows you everything."));
+            if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes under a minute, and shows you everything."));
             Show("Find weak parts", (next ? "**The PC check is done.** Now the tests. These don't just look, they make" : "This one doesn't just look. It makes") + " your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,
                 Look.Stack(Agree("These tests **push your PC hard**. It could get hot, freeze or restart, and you could **lose work you didn't save**.", "You run them **by choice and at your own risk**.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),
                 Look.Row(0, Look.Press("Yes, start " + (picked.Count == 1 ? "this test" : "these tests"), () => { if (found == null) Scan(picked); else { found.ByItself = false; RunTests(picked); } }, true), next ? Look.Press("Not now, show my results", () => Results(0)) : Look.Press("No thanks", Home))));
