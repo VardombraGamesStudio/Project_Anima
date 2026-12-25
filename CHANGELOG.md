@@ -2,6 +2,14 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.12
+
+- A new look for the app and the setup: a reaper in front of a blood moon, inside one frame of iron and thorns, with bigger and older letters.
+- While a test runs, the moon fills up with blood and shows the time that's left.
+- "Slowed by heat?" is now "Overheating?". It says "No", "Close" or "Yes", and whether heat is really holding the card or the processor back.
+- Every number in the tests says what it should be: how warm your card may get, the speed its maker promises, the speed your processor and your memory should reach.
+- The setup's window is bigger, and its first page is shorter.
+
 ## 1.0.0-alpha.11
 
 - The game's benchmark is found wherever the game saved it. If something keeps the game from writing on your desktop, it saves in its own folder instead. Before, the app only looked there when the game was installed next to it, and under one name.

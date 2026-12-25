@@ -13,13 +13,13 @@ using System.Windows.Media.Effects;
 namespace AnimaTools
 {
     /// <summary>
-    /// The window. One page at a time: the skeleton and a few words on the left, the page itself on the right.
+    /// The window. One page at a time: the reaper and a few words on the left, the page itself on the right.
     /// The pages are in the other files that start with "Pages".
     /// </summary>
     partial class MainWindow : Window
     {
         // The window was drawn at this size. Any other size is the same picture, bigger or smaller.
-        const double Wide = 1120, Tall = 706;
+        const double Wide = 1220, Tall = 770;
 
         readonly Grid page = new Grid { Width = Wide, Height = Tall, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         readonly ScaleTransform zoom = new ScaleTransform(1, 1);
@@ -45,22 +45,36 @@ namespace AnimaTools
             Top = room.Top + (room.Height - Height) / 2;
 
             var back = Look.Picture("background.jpg");
-            var art = new Image { Source = back, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+            // It's as tall as the window, and right of the reaper it's as dark as the rest.
+            var art = new Image { Source = back, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
             all.Children.Add(art);
+            all.Children.Add(dim);
+            all.Children.Add(shade);
+            all.ClipToBounds = true;
             page.LayoutTransform = zoom;
             all.Children.Add(page);
             // Full screen has no title bar, so its buttons are here, on top of every page.
             foreach (var link in new[] { Look.Link("Leave full screen (Esc)", () => FullScreen(false), 12.5), Look.Link("Minimize", () => WindowState = WindowState.Minimized, 12.5), Look.Link("Close", Close, 12.5) }) { link.Margin = new Thickness(18, 0, 0, 0); corner.Children.Add(link); }
             corner.LayoutTransform = zoom;
             all.Children.Add(corner);
+            var frame = new IronFrame();
+            all.Children.Add(frame);
             Content = all;
             all.SizeChanged += (s, e) =>
             {
                 var scale = Math.Min(all.ActualWidth / Wide, all.ActualHeight / Tall);
                 if (scale <= 0) return;
                 zoom.ScaleX = zoom.ScaleY = scale;
-                // Very wide screens cut off part of the picture. Then it's the feet and not the head.
-                art.VerticalAlignment = all.ActualWidth > all.ActualHeight * 2 ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+                art.Height = all.ActualHeight;
+                art.Width = all.ActualHeight * 16 / 9;
+                // A window that isn't that wide moves him a bit to the left, away from the words.
+                var over = art.Width - all.ActualWidth;
+                art.Margin = new Thickness(-Math.Max(0, Math.Min(over, all.ActualHeight * .055)), 0, 0, 0);
+                // What's still behind the words then gets darker.
+                shade.Margin = new Thickness(all.ActualWidth * .40, 0, 0, 0);
+                shade.Opacity = Math.Max(0, Math.Min(1, over / all.ActualHeight * 4 - .2));
+                frame.Scale = scale;
+                corner.Margin = new Thickness(0, 58 * scale, 74 * scale, 0);
                 page.Width = all.ActualWidth / scale;
                 page.Height = all.ActualHeight / scale;
             };
@@ -72,7 +86,10 @@ namespace AnimaTools
             if (!CutOff()) Home();
         }
 
-        readonly StackPanel corner = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 60, 0) };
+        /// <summary>Makes the lower half of the reaper darker, on pages with words there.</summary>
+        readonly Border dim = new Border { IsHitTestVisible = false, Background = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, 7, 3, 4), .30), new GradientStop(Color.FromArgb(225, 7, 3, 4), .62), new GradientStop(Color.FromArgb(255, 7, 3, 4), 1) }, 90) };
+        readonly Border shade = new Border { IsHitTestVisible = false, Background = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, 7, 3, 4), 0), new GradientStop(Color.FromArgb(225, 7, 3, 4), .16), new GradientStop(Color.FromArgb(240, 7, 3, 4), 1) }, 0) };
+        readonly StackPanel corner = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
         WindowState before;
         /// <summary>Over the whole screen without a title bar, or back to how it was.</summary>
         void FullScreen(bool on)
@@ -93,7 +110,7 @@ namespace AnimaTools
             try
             {
                 var handle = new WindowInteropHelper(window).Handle;
-                int dark = 1, color = 0x0C0D0E;
+                int dark = 1, color = 0x040307;
                 DwmSetWindowAttribute(handle, 20, ref dark, 4);
                 DwmSetWindowAttribute(handle, 35, ref color, 4);
             }
@@ -115,23 +132,20 @@ namespace AnimaTools
             page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(520, GridUnitType.Star) });
             page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(600, GridUnitType.Star) });
 
-            var left = new StackPanel { Width = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(38, 32, 0, 0) };
-            var name = title == null ? Look.Picture("title.png") : null;
-            if (name != null) left.Children.Add(Shadow(new Image { Source = name, Width = 179, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10) }));
-            else left.Children.Add(Shadow(Look.Heading(title ?? "Project Anima", 41)));
-            var said = Shadow(Look.Say(words, Look.Text, 15, 12));
-            said.MaxWidth = 245;
-            said.HorizontalAlignment = HorizontalAlignment.Left;
-            left.Children.Add(said);
+            var home = title == null;
+            dim.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
+            var side = home ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            var left = new StackPanel { HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Bottom, Width = home ? 500 : 440, Margin = new Thickness(home ? 62 : 76, 0, 0, home ? 62 : 70) };
+            var name = home ? Look.Picture("title.png") : null;
+            if (name != null) left.Children.Add(new Image { Source = name, Width = 490, HorizontalAlignment = side });
+            else left.Children.Add(Shadow(Look.Heading(title ?? "Project Anima", 46)));
+            var said = Shadow(home ? Look.Number(words, 21, 6) : Look.Say(words, Look.Text, 16, 6));
+            var below = Shadow(Look.Say(small, home ? Look.Dust : Look.Text, home ? 13 : 14, home ? 6 : 10));
+            foreach (var text in new[] { said, below }) { text.HorizontalAlignment = side; if (text.Inlines.Count > 0 || text.Text != "") left.Children.Add(text); }
             page.Children.Add(left);
-            var below = Shadow(Look.Say(small, Look.Text, 13));
-            below.Width = 235;
-            below.HorizontalAlignment = HorizontalAlignment.Left;
-            below.VerticalAlignment = VerticalAlignment.Bottom;
-            below.Margin = new Thickness(38, 0, 0, 24);
-            page.Children.Add(below);
+            if (home) page.Children.Add(Carl());
 
-            var right = new Grid { FocusVisualStyle = null, Margin = new Thickness(0, 30, 44, 22) };
+            var right = new Grid { FocusVisualStyle = null, Margin = new Thickness(0, corner.Visibility == Visibility.Visible && !home ? 84 : 60, 66, 68) };
             right.RowDefinitions.Add(new RowDefinition());
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -143,7 +157,7 @@ namespace AnimaTools
                 Grid.SetRow(box, 1);
                 right.Children.Add(box);
             }
-            var foot = Foot(title == null, canLeave);
+            var foot = Foot(home, canLeave);
             Grid.SetRow(foot, 2);
             right.Children.Add(foot);
             page.Children.Add(right);
@@ -151,6 +165,21 @@ namespace AnimaTools
             var start = scroll ? (UIElement)right.Children[0] : right;
             start.Focusable = true;
             if (IsLoaded) Dispatcher.BeginInvoke(new Action(() => { if (!right.IsKeyboardFocusWithin) start.Focus(); }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        /// <summary>The reaper has a name. Someone who clicks on him finds out.</summary>
+        static UIElement Carl()
+        {
+            var hello = Shadow(Look.Number("Hi, I'm Carl!", 30));
+            hello.Visibility = Visibility.Collapsed;
+            hello.HorizontalAlignment = HorizontalAlignment.Center;
+            var place = new Grid { Background = Brushes.Transparent, Width = 270, Height = 300, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(218, 160, 0, 0) };
+            hello.Margin = new Thickness(0, 172, 0, 0);
+            place.Children.Add(hello);
+            var clock = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            clock.Tick += (s, e) => { clock.Stop(); hello.Visibility = Visibility.Collapsed; };
+            place.MouseLeftButtonDown += (s, e) => { hello.Visibility = Visibility.Visible; clock.Stop(); clock.Start(); };
+            return place;
         }
 
         FrameworkElement Foot(bool home, bool canLeave)
@@ -185,7 +214,7 @@ namespace AnimaTools
 
         static UIElement Fact(string question, string answer, Brush color = null, double above = 16)
         {
-            return Look.Stack(Look.Heading(question, 20, above, color), Look.Say(answer, null, 14.5, 3));
+            return Look.Stack(Look.Heading(question, 21, above, color), Look.Say(answer, null, 14.5, 3));
         }
         /// <summary>The waiver. It sits right above the buttons, so it's always in view.</summary>
         static UIElement Agree(params string[] promises)

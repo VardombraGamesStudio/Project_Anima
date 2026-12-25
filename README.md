@@ -63,7 +63,7 @@ python3 Setup/build.py           the setup (its first lines say what else it nee
 
 - [memtest_vulkan](https://github.com/GpuZelenograd/memtest_vulkan) tests the graphics card (zlib license).
 - [FIRESTARTER](https://github.com/tud-zih-energy/FIRESTARTER) tests the processor (GPLv3).
-- The IM Fell English font (SIL Open Font License).
+- The Grenze Gotisch font, and IM Fell English with a clearer 1, named Anima Old because its license asks for that (both SIL Open Font License).
 
 Their licenses are in the [licenses](licenses) folder.
 

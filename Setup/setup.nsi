@@ -23,14 +23,14 @@ AllowRootDirInstall true   ; E:\ is fine to pick, it makes its own folder there
 ; ---- SETTINGS ----
 !define NAME "Project Anima"
 !define MAKER "Vardombra Games"
-!define VERSION "1.0.0-alpha.11"
-!define NUMBER "1.0.0.7"
+!define VERSION "1.0.0-alpha.12"
+!define NUMBER "1.0.0.12"
 !define EMAIL "vardombragames@proton.me"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VardombraGames.ProjectAnima"
 
 Name "${NAME}"
 OutFile "${OUT}"
-BrandingText "${MAKER} - version ${VERSION}, made ${MADE}"
+BrandingText "${VERSION}, made ${MADE}"
 ShowInstDetails show
 ShowUninstDetails show
 VIProductVersion "${NUMBER}"
@@ -74,14 +74,14 @@ Var EndBox
 !define MUI_UNICON "art/anima.ico"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_RIGHT
-!define MUI_HEADERIMAGE_BITMAP "look/head-100.bmp"
+!define MUI_HEADERIMAGE_BITMAP "look/none.bmp"
 !define MUI_UI "look/modern.exe"
 !define MUI_UI_HEADERIMAGE_RIGHT "look/modern_headerbmpr.exe"
 !define MUI_UI_COMPONENTSPAGE_SMALLDESC "look/modern_smalldesc.exe"
-!define MUI_BGCOLOR "0E0D0C"
-!define MUI_TEXTCOLOR "E4DCCB"
-!define MUI_LICENSEPAGE_BGCOLOR "0A0A09"
-!define MUI_INSTFILESPAGE_COLORS "E4DCCB 0A0A09"
+!define MUI_BGCOLOR "070304"
+!define MUI_TEXTCOLOR "EFE6D8"
+!define MUI_LICENSEPAGE_BGCOLOR "190E0F"
+!define MUI_INSTFILESPAGE_COLORS "EFE6D8 190E0F"
 !define MUI_INSTFILESPAGE_PROGRESSBAR "smooth"
 SetFont "Segoe UI" 9
 !define MUI_ABORTWARNING
@@ -104,6 +104,7 @@ Page custom WhoPage WhoLeave
 !define MUI_PAGE_HEADER_SUBTEXT "Untick anything you don't."
 !define MUI_COMPONENTSPAGE_TEXT_TOP "Point at a line to see what it is."
 !define MUI_COMPONENTSPAGE_SMALLDESC
+!define MUI_INNERTEXT_COMPONENTS_DESCRIPTION_INFO "Nothing goes on your PC until you press Install."
 !define MUI_COMPONENTSPAGE_TEXT_COMPLIST " "
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW DarkPage
 !insertmacro MUI_PAGE_COMPONENTS
@@ -126,6 +127,8 @@ Page custom WhoPage WhoLeave
 !define MUI_DIRECTORYPAGE_VARIABLE $GameDir
 !insertmacro MUI_PAGE_DIRECTORY
 
+!define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "It's on your PC"
+!define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Below is everything it did."
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW DarkPage
 !insertmacro MUI_PAGE_INSTFILES
 
@@ -674,19 +677,19 @@ Function MuteClick
   ${EndIf}
 FunctionEnd
 ; ---- THE FIRST AND THE LAST PAGE ----
-; Push the page's window first: the title and the text next to the picture.
+; Push the page's window first: the title and the text under the logo.
 !macro BigText TITLE TEXT
-  ${NSD_CreateLabel} 170u 24u 212u 44u "${TITLE}"
+  ${NSD_CreateLabel} 0 0 172u 24u "${TITLE}"
   Pop $2
   SendMessage $2 ${WM_SETFONT} $BigLetters 1
-  ${NSD_CreateLabel} 170u 74u 212u 112u "${TEXT}"
+  ${NSD_CreateLabel} 0 27u 172u 104u "${TEXT}"
   Pop $3
 !macroend
 Function WelcomePage
   Call SkipIfRestarted
   Call FullPage
-  !insertmacro BigText "Thanks for helping test ${NAME}!" "This puts the tester tools on your PC, and the game too if it came with this download.$\r$\n$\r$\nNothing starts by itself. The tools only read or test your PC after you open them and say yes.$\r$\n$\r$\nChange your mind later? Uninstall it like any other app.$\r$\n$\r$\nQuestions? ${EMAIL}"
-  !insertmacro DarkBox Checkbox $QuietBox $QuietWords 170 218 100 "Mute the music" MuteWords
+  !insertmacro BigText "Thanks for helping test it" "This puts the tester tools on your PC, and the game too if it came with this download.$\r$\n$\r$\nNothing starts by itself. The tools only read or test your PC after you open them and say yes.$\r$\n$\r$\nChange your mind later? Uninstall it like any other app.$\r$\n$\r$\nQuestions? ${EMAIL}"
+  !insertmacro DarkBox Checkbox $QuietBox $QuietWords 0 150 100 "Mute the music" MuteWords
   Push $1
   Call Darken
   Call MuteBox
@@ -695,9 +698,9 @@ FunctionEnd
 Function EndPage
   Call FullPage
   !insertmacro BigText "$EndTitle" "$EndText"
-  !insertmacro DarkBox Checkbox $EndBox $0 170 200 180 "Show me the shortcuts" EndWords
+  !insertmacro DarkBox Checkbox $EndBox $0 0 135 150 "Show me the shortcuts" EndWords
   ${NSD_Check} $EndBox
-  !insertmacro DarkBox Checkbox $QuietBox $QuietWords 170 218 100 "Mute the music" MuteWords
+  !insertmacro DarkBox Checkbox $QuietBox $QuietWords 0 150 100 "Mute the music" MuteWords
   Push $1
   Call Darken
   Call MuteBox

@@ -16,8 +16,13 @@ FIRESTARTER 2.1, by TU Dresden, tests the processor
                 left out to keep it small. They aren't needed to build it.
   Home page:    https://github.com/tud-zih-energy/FIRESTARTER
 
-IM Fell English, the old-looking letters in the window, by Igino Marini
-  File:         art/IMFellEnglish.ttf
+Grenze Gotisch, the big letters in the window, by Omnibus-Type
+  File:         art/GrenzeGotisch.ttf
+  License:      SIL Open Font License 1.1, in GrenzeGotisch-LICENSE.txt
+
+Anima Old, the old-looking letters in the window. It's IM Fell English by Igino Marini with a clearer 1,
+and the license asks for a new name when a font gets changed.
+  File:         art/AnimaOld.ttf
   License:      SIL Open Font License 1.1, in IMFellEnglish-LICENSE.txt
 
 The app itself is under the MIT License. Its code is in the source folder, and the memory (RAM) test is part of it.

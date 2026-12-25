@@ -563,6 +563,29 @@ namespace AnimaTools
             Is("a maybe is said as a maybe", fix(new Pc { CpuSlowed = Slowed.Maybe }).Any(s => s.Title == "Check your processor's cooling" && s.Why.Contains("can't tell")));
             Is("a cool PC gets no such step", !fix(new Pc()).Any(s => s.Title.Contains("cooling") || s.Title.StartsWith("Cool ")));
             win.Broken = true; Is("a broken Windows is 0", new CardHeat(win).Read("Radeon") == 0);
+            ShouldBe();
+        }
+
+        /// <summary>The line under every number in the tests.</summary>
+        static void ShouldBe()
+        {
+            Is("a card's promised speed is known", Rated.CardSpeed("NVIDIA GeForce RTX 5070") == 2510 && Rated.CardSpeed("NVIDIA GeForce RTX 5070 Ti") == 2450 && Rated.CardSpeed("NVIDIA GeForce RTX 4070 SUPER") == 2475 && Rated.CardSpeed("NVIDIA GeForce GTX 1060 6GB") == 1708);
+            foreach (var other in new[] { null, "", "NVIDIA GeForce RTX 4070 Laptop GPU", "AMD Radeon RX 7800 XT", "NVIDIA GeForce RTX 9999", "NVIDIA RTX 5000 Ada Generation" }) Is("no promise is made up for: " + other, Rated.CardSpeed(other) == 0);
+            Is("where a card slows itself down", Rated.Limit(71, 17) == 88 && Rated.Limit(88, 0) == 88 && Rated.Limit(71, -1) == 0 && Rated.Limit(0, 40) == 0 && Rated.Limit(40, 10) == 0 && Rated.Limit(60, 90) == 0);
+            Is("what's still fine is always below where the test stops", new[] { 0, 75, 83, 88, 105 }.All(limit => Rated.FineUntil(limit) < Settings.GpuLimit && Rated.FineUntil(limit) >= 70));
+            Func<Slowed, int, int, string> hot = (slowed, heat, limit) => Rated.Heat("gpu", slowed, heat, limit)[0];
+            Is("overheating or not", hot(Slowed.Heat, 60, 0) == "Yes" && hot(Slowed.Maybe, 60, 0) == "Maybe" && hot(Slowed.No, 60, 88) == "No" && hot(Slowed.No, 0, 0) == "No");
+            Is("close to it", hot(Slowed.No, Rated.FineUntil(83) + 1, 83) == "Close" && hot(Slowed.No, Rated.FineUntil(83), 83) == "No" && Rated.Heat("gpu", Slowed.No, 82, 83)[1].Contains("83 C"));
+            Is("a processor's speed", Rated.Processor(0, 3600)[0] == "..." && Rated.Processor(130, 3600)[2] == "" && Rated.Processor(80, 3600)[2] == "gold" && Rated.Processor(130, 0)[0] == "130%");
+            Is("memory below its speed", Rated.Memory(4800, 6000)[2] == "gold" && Rated.Memory(6000, 6000)[2] == "" && Rated.Memory(5986, 6000)[2] == "" && Rated.Memory(0, 6000)[0] == "Not known" && Rated.Memory(3200, 0)[2] == "");
+            var win = FakeWindows.Gamer(); win.NvidiaCards[0]["temperature.gpu.tlimit"] = "12";
+            Is("the card says itself where that is", Nvidia.Number(Nvidia.Ask(win, Nvidia.Cards(win)[0], "temperature.gpu.tlimit")[0]) == 12);
+            var words = new Pc(); Read(win, words, false); var tools = new ToolFolder("nowhere", ToolFolder.TestTools);
+            foreach (var test in new HardwareTest[] { new SlotTest(win, words, tools, "nowhere"), new GpuTest(win, words, tools, "nowhere"), new RamTest(win, words, tools, "nowhere"), new CpuTest(win, words, tools, "nowhere") })
+            {
+                var tiles = test.Tiles();
+                Is("three numbers with what they should be: " + test.Name, tiles.Length == 3 && tiles.All(t => t.Length == 4 && t[0] != "" && t[1] != "" && t[2] != "" && t[2].Length < 50));
+            }
         }
 
         static void Notes()

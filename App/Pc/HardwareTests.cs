@@ -33,6 +33,7 @@ namespace AnimaTools
         public int Looks, HotLooks;         // how often it looked at the card's speed, and how often heat held it back
         public Slowed Slowed;
         long speeds; int speedCount;        // for the usual speed, in MHz for the card and in % for the processor
+        public int Limit;                   // where the card slows itself down, in degrees C, or 0 if it doesn't say
         public int Now;                     // right now: the processor's speed, or how busy the card is, in %
         public void AddSpeed(int speed) { speeds += speed; speedCount++; }
         readonly List<int> line = new List<int>();   // for the graph: the card's temperature, or the processor's speed
@@ -170,6 +171,38 @@ namespace AnimaTools
             }
         }
 
+        /// <summary>The three big numbers of the test's panel. Each one is its name, the number, what it should be, and the name of a color or nothing.</summary>
+        public string[][] Tiles()
+        {
+            Func<string, string[], string[]> named = (name, rest) => new[] { name }.Concat(rest).ToArray();
+            var hot = named("Overheating?", Rated.Heat(Key, Live.Slowed, Live.Heat, Live.Limit));
+            if (Key == "slot")
+            {
+                var link = Live.Link;
+                return new[] {
+                    new[] { "Lanes in use", link == null ? "..." : link.Lanes.ToString(), link == null ? "Should be 16 for most cards" : "Should be " + link.MostLanes, link != null && link.Lanes < link.MostLanes && link.Awake ? "gold" : "" },
+                    new[] { "PCIe generation", link == null || link.Gen < 0 ? "..." : link.Gen.ToString(), link == null || link.MostGen <= 0 ? "Lower while it rests, and that's fine" : "Should be " + link.MostGen + " while it works", "" },
+                    new[] { "Card busy", link == null || link.Busy < 0 ? "..." : link.Busy + "%", "Just enough to keep it awake", "" } };
+            }
+            if (Key == "gpu")
+            {
+                var good = Rated.CardSpeed(Pc.Nvidia == null ? Pc.CardNames : Pc.Nvidia.Name);
+                return new[] {
+                    new[] { "Temperature", Live.Heat > 0 ? Live.Heat + " C" : "...", "Should stay under " + (Rated.FineUntil(Live.Limit) + 1) + " C", Live.Heat > Rated.FineUntil(Live.Limit) ? "gold" : "" },
+                    new[] { "Card speed", Live.Clock > 0 ? Live.Clock + " MHz" : Live.Resting ? "Resting" : "...", good > 0 ? "Should be " + good + " or more" : "Should stay about the same", good > 0 && Live.Clock > 0 && Live.Clock < good * .97 ? "gold" : "" },
+                    hot };
+            }
+            if (Key == "ram")
+                return new[] {
+                    new[] { "Memory in the test", Live.Held > 0 ? Text.Size(Live.Held) : "...", Pc.Ram > 0 ? "Out of " + Text.Size(Pc.Ram * Text.GB) + ", the rest is in use" : "The rest is in use", "" },
+                    named("Memory speed", Rated.Memory(Pc.RamSpeed, Pc.RamMade)),
+                    new[] { "Mistakes", Live.Result == Outcome.Mistakes ? "Yes" : "0", "Should be 0", Live.Result == Outcome.Mistakes ? "red" : "green" } };
+            return new[] {
+                new[] { "Steady run", Live.Steady > 0 ? Text.Clock(Live.Steady) : Live.Fast > 0 ? "Warming up" : "...", "Goes to " + Text.Clock(Settings.CpuSeconds) + " without a break", "" },
+                named("Processor speed", Rated.Processor(Live.Now, Pc.BaseMhz)),
+                hot };
+        }
+
         string Clocks() { return Live.ClockLow + (Live.ClockHigh > Live.ClockLow ? " to " + Live.ClockHigh : "") + " MHz"; }
 
         /// <summary>Like "104% to 127% of its 3.6 GHz base speed, so about 3.7 to 4.6 GHz". Above 100% is boost.</summary>
@@ -191,10 +224,10 @@ namespace AnimaTools
             if (Live.Link != null) facts.Add("at work: " + Live.Link.Words + " (" + Live.Link.State + ")");
             if (Key == "slot" && Live.Looks > 0) facts.Add(Text.Many(Live.Looks, "look") + " while it was drawing");
             if (Live.Steady > 0) facts.Add(Text.Clock(Live.Steady) + " of " + Text.Clock(Settings.CpuSeconds) + " in one steady run, medium load");
-            if (Live.ClockHigh > 0) facts.Add("speed " + Clocks());
+            if (Live.ClockHigh > 0) facts.Add("speed " + Clocks() + (Rated.CardSpeed(Pc.Nvidia == null ? Pc.CardNames : Pc.Nvidia.Name) > 0 ? " (NVIDIA promises " + Rated.CardSpeed(Pc.Nvidia == null ? Pc.CardNames : Pc.Nvidia.Name) + ")" : ""));
             if (Live.Fast > 0) facts.Add("speed " + Speeds());
-            if (Key == "gpu" && Live.Looks > 0) facts.Add("slowed by heat in " + Live.HotLooks + " of " + Live.Looks + " looks");
-            if (Key == "cpu" && Live.Fast > 0) facts.Add(Live.Slowed == Slowed.Heat ? "SLOWED BY HEAT" : Live.Slowed == Slowed.Maybe ? "lost speed, from heat or a power limit" : "kept its speed");
+            if (Key == "gpu" && Live.Looks > 0) facts.Add("too hot and slowing down in " + Live.HotLooks + " of " + Live.Looks + " looks");
+            if (Key == "cpu" && Live.Fast > 0) facts.Add(Live.Slowed == Slowed.Heat ? "TOO HOT, SLOWED ITSELF DOWN" : Live.Slowed == Slowed.Maybe ? "lost speed, from heat or a power limit" : "kept its speed");
             if (Live.Detail != "") facts.Add("it said: " + Live.Detail);
             if (Live.Note != "") facts.Add(Live.Note);
             if (Result == Outcome.None) facts.Add(Reason);
@@ -237,6 +270,7 @@ namespace AnimaTools
             if (Pc.Nvidia == null && cards.Count > 1) return "You have more than one NVIDIA card, and NVIDIA's own tool didn't say which is which. A fresh driver usually fixes that.";
             heatNow = new CardHeat(Win, Pc.Nvidia);
             var heat = heatNow.Read("NVIDIA");
+            try { var left = Pc.Nvidia == null ? null : Nvidia.Ask(Win, Pc.Nvidia, "temperature.gpu.tlimit"); Live.Limit = Rated.Limit(heat, left == null ? -1 : Nvidia.Number(left[0])); } catch { }
             if (heat == 0) return "Your card didn't share its temperature, so nothing could watch the heat." + heatNow.Said;
             var free = -1;
             try { var said = Pc.Nvidia == null ? null : Nvidia.Ask(Win, Pc.Nvidia, "memory.free"); if (said != null) free = Nvidia.Number(said[0]); } catch { }
@@ -320,7 +354,7 @@ namespace AnimaTools
                             if (speed.Hot && ++Live.HotLooks == 2)   // one can be a blip
                             {
                                 Live.Slowed = Pc.CardSlowed = Slowed.Heat;
-                                Live.Say("Your card is slowing itself down because of heat. The test goes on, and your tune-up path will say what to check.");
+                                Live.Say("Your card is too hot, so it slows itself down. The test goes on, and your tune-up path will say what to check.");
                             }
                         }
                         held = !resting && rounds > 0 && speed.Read();
@@ -328,7 +362,7 @@ namespace AnimaTools
                         {
                             next10 = clock.Elapsed.TotalSeconds + 10;
                             if (heat > 0) told = heat;
-                            Live.Say((heat > 0 ? heat + " C" : "no temperature") + (Live.Clock > 0 ? ", " + Live.Clock + " MHz" + (speed.Hot ? ", SLOWED BY HEAT" : "") : ""));
+                            Live.Say((heat > 0 ? heat + " C" : "no temperature") + (Live.Clock > 0 ? ", " + Live.Clock + " MHz" + (speed.Hot ? ", TOO HOT, SLOWING DOWN" : "") : ""));
                         }
                         Live.Mark(20, (heat > 0 ? heat + " C" : "no temperature") + (resting ? " rest" : Live.Clock > 0 ? " " + Live.Clock + " MHz" + (speed.Hot ? " HOT" : "") : ""));
                         for (var i = 0; i < 15 && !Live.Stop; i++) Thread.Sleep(100);
@@ -464,7 +498,7 @@ namespace AnimaTools
                             if (held >= 3)
                             {
                                 Live.Slowed = Slowed.Heat;
-                                Live.Say("Windows says your PC is slowing itself down because of heat, so the test ends here. Your tune-up path will say what to check.");
+                                Live.Say("Windows says your PC is too hot and slows itself down, so the test ends here. Your tune-up path will say what to check.");
                                 return Outcome.Hot;
                             }
                             zone = (int)zones.Max(z => z.Number("Temperature")) - 273;

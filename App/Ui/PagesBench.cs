@@ -41,7 +41,7 @@ namespace AnimaTools
             // Results from before this run look the same as a new one, so they get a title of their own.
             if (started != null && runs.Count > 0) view.Children.Add(Look.Stack(Look.Heading("From earlier runs", 22), Look.Say("Not from the one that's running now.", Look.Dust, 14, 0), Look.Divider(12, 12)));
             foreach (var run in runs)
-                view.Children.Add(Look.Stack(Look.Ends(Look.Heading(run.Value("Average FPS") + " FPS", 32, 0, Look.Moss), Look.Say((ended && run == runs[0] ? "**Just now:** " : "") + run.Mode + " ray tracing, " + run.When.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), Look.Dust, 13.5)),
+                view.Children.Add(Look.Stack(Look.Ends(Look.Number(run.Value("Average FPS") + " FPS", 36, 0, Look.Moss), Look.Say((ended && run == runs[0] ? "**Just now:** " : "") + run.Mode + " ray tracing, " + run.When.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), Look.Dust, 13.5)),
                     Look.Raw("On average. In the slowest moments it was " + run.Value("1% low FPS") + " FPS, and the longest single frame took " + run.Value("Slowest frame in ms") + " ms.", null, 14.5, 3),
                     Look.Raw(run.Settings + ". Held back by: " + run.Value("Limited by") + ".", Look.Dust, 14, 4),
                     run.Mixed ? Look.Say(MixedWords(run), Look.Gold, 14.5, 6) : null, Look.Divider(16, 14)));

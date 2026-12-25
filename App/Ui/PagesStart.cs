@@ -19,11 +19,11 @@ namespace AnimaTools
             // ---- 1 ----
             var done = found != null;
             Button check = done ? Look.Press("Check again", AskCheck) : Look.Press("Check my PC", AskCheck, true);
-            var deeper = Line3(Look.Tick("Look deeper", deep, on => deep = on), "Errors, crash files, drive wear", "needs admin");
-            steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", done ? "done" : "under a minute for the check",
-                done ? "Your results are ready. Changed something since then? Check again and compare." : "Reads your parts, settings and crash history, then goes on to the tests ticked in step 2. You see it all before anything is sent.",
-                Look.Stack(deeper, Look.Say("Tick it and **Windows asks you for admin**. It's for one small program that only reads. Say no and the rest still works.", Look.Dust, 13.5, 3)), done ? Look.Row(13, Look.Press("See my results", () => Results(0), true), check) : Look.Row(13, check)));
-            steps.Children.Add(Look.Divider(9, 14));
+            var deeper = Line3(Look.OldTick("Look deeper", deep, on => deep = on), "Errors, crash files, drive wear", "Windows asks you for admin");
+            steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", done ? "done" : "",
+                done ? "Your results are ready. Changed something since then? Check again and compare." : "Reads your parts, settings and crash history, then runs the tests ticked below. You see it all before anything is sent.",
+                deeper, done ? Look.Row(13, Look.Press("See my results", () => Results(0), true), check) : Look.Row(13, Bleeding(check))));
+            steps.Children.Add(Look.Divider(20, 12));
             // ---- 2 ----
             var time = Look.Say("", Look.Dust, 13.5);
             Button start = null;
@@ -35,11 +35,11 @@ namespace AnimaTools
                 if (start != null) start.IsEnabled = picked.Count > 0;
                 check.Content = (done ? "Check " : "Check my PC") + (picked.Count > 0 ? (done ? "and test again" : " and run the tests") : done ? "again" : "");
             };
-            var list = Look.Stack(tests.Select(t => Line3(Look.Tick(t.Short, t.Picked, on => { t.Picked = on; count(); }), t.Hint, t.Minutes)).ToArray());
+            var list = Look.Stack(tests.Select(t => Line3(Look.OldTick(t.Short, t.Picked, on => { t.Picked = on; count(); }), t.Hint, t.Minutes)).ToArray());
             start = Look.Press("Only these tests", () => AskTests());
             count();
             steps.Children.Add(Step("2", tests.Any(t => t.Result != Outcome.Skipped) ? Look.Moss : Look.Dust, "Find weak parts", time, "Makes your PC sweat. Bad parts can freeze it, so save your work.", list, Look.Row(13, start)));
-            steps.Children.Add(Look.Divider(9, 14));
+            steps.Children.Add(Look.Divider(5, 10));
             // ---- 3 ----
             var game = Game();
             var choices = PlayChoices();
@@ -53,7 +53,7 @@ namespace AnimaTools
             var plays = Look.Row(13, choices.Count > 1 ? Look.Choose("What to play", choices.Select(c => c.Name), 186, i => pick = i) : null, play, Look.Press("Report a problem", () => Problem("")));
             steps.Children.Add(Step("3", Look.Dust, "Play the test build", extras,
                 game == null ? "The game isn't on this PC yet. The dev will send it when it's ready." : "Play like you normally would. Found something weird? Tell the dev.", null, plays));
-            Show(null, "Thanks for testing. Three things to do, starting at the top. Don't mind the skeleton.",
+            Show(null, "Thanks for testing. Don't mind the reaper.",
                 "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".\nVersion " + Settings.Version, steps);
         }
 
@@ -92,16 +92,25 @@ namespace AnimaTools
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(50) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.Children.Add(Look.Heading(number, 38, -8, color));
-            var body = Look.Stack(Look.Ends(Look.Heading(title), side as UIElement ?? Look.Say((string)side, Look.Dust, 13.5)), Look.Say(words, null, 15, 4), extra, buttons);
+            grid.Children.Add(Look.Heading(number, 31, 0, color));
+            var body = Look.Stack(Look.Ends(Look.Heading(title, 31), side as UIElement ?? Look.Say((string)side, Look.Dust, 13.5)), Look.Say(words, null, 15, 4), extra, buttons);
             Grid.SetColumn(body, 1);
             grid.Children.Add(body);
             return grid;
         }
 
+        /// <summary>The one button to start with has a few drops under it.</summary>
+        static UIElement Bleeding(Button button)
+        {
+            var both = new Grid();
+            both.Children.Add(button);
+            both.Children.Add(new Drips { Height = 30, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, -29) });
+            return both;
+        }
+
         static UIElement Line3(UIElement first, string middle, string last)
         {
-            var grid = new Grid { Margin = new Thickness(0, 5, 0, 0) };
+            var grid = new Grid { Margin = new Thickness(0, 2, 0, 0) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(172) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -156,7 +165,7 @@ namespace AnimaTools
             var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             Button go = null, hold = null;
             var top = Look.Heading("The tests start in", 24);
-            var left = Look.Heading(wait + " seconds", 44, 6, Look.Ember);
+            var left = Look.Number(wait + " seconds", 46, 6, Look.Ember);
             go = Look.Press("Start now", () => { clock.Stop(); RunTests(picked); }, true);
             hold = Look.Press("Wait for me", () => { clock.Stop(); hold.IsEnabled = false; top.Text = "Take your time"; left.Text = "Waiting for you"; });
             var view = Look.Stack(top, left, Look.Say("First up: " + string.Join(", then ", picked.Select(t => "**" + t.Name + "**")) + ". You see every step while they run.", null, 15, 8));

@@ -11,7 +11,7 @@ namespace AnimaTools
         static DependencyProperty Make(string name, Type type, object start) { return DependencyProperty.Register(name, type, typeof(RoughBox), new FrameworkPropertyMetadata(start, FrameworkPropertyMetadataOptions.AffectsRender)); }
         public static readonly DependencyProperty FillProperty = Make("Fill", typeof(Brush), null);
         public static readonly DependencyProperty LineProperty = Make("Line", typeof(Brush), null);
-        public static readonly DependencyProperty TearProperty = Make("Tear", typeof(double), 1.7);
+        public static readonly DependencyProperty TearProperty = Make("Tear", typeof(double), 1.0);
         public Brush Fill { get { return (Brush)GetValue(FillProperty); } set { SetValue(FillProperty, value); } }
         public Brush Line { get { return (Brush)GetValue(LineProperty); } set { SetValue(LineProperty, value); } }
         public double Tear { get { return (double)GetValue(TearProperty); } set { SetValue(TearProperty, value); } }

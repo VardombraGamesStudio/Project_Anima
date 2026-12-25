@@ -194,7 +194,7 @@ namespace AnimaTools
             var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             Button hold = null;
             var top = Look.Heading("The " + Lower(test.Key) + " test starts in", 24);
-            var left = Look.Heading(Text.Many(wait, "second"), 44, 6, Look.Ember);
+            var left = Look.Number(Text.Many(wait, "second"), 46, 6, Look.Ember);
             hold = Look.Press("Wait for me", () => { clock.Stop(); hold.IsEnabled = false; top.Text = "Take your time"; left.Text = "Waiting for you"; });
             Show("Save your work", "**Save anything you have open, right now.** If a PC is on the edge, this is a test that can freeze or restart it.", "Your notes save themselves.", Look.Stack(top, left,
                 Look.Say("It keeps every core busy for " + Math.Round(test.Seconds / 60.0) + " minutes, a bit harder than a game does. If yours freezes or restarts, **you lose whatever you didn't save**.", null, 15, 8),
@@ -226,7 +226,7 @@ namespace AnimaTools
             var count = Look.Say("", Look.Text, 14.5);
             var hint = Look.Say("", Look.Dust, 13);
             var box = NoteBox(hint);
-            box.Height = 118;
+            box.Height = 74;
             // The notes sit on the page, or in the panel while that covers the page.
             var jot = Look.Stack(Look.Heading("Notes for the dev", 20), Look.Say("Loud fans? A flicker? A stutter? Write it down here.", null, 14.5, 2), box, hint);
             var jotHere = new Border { Margin = new Thickness(0, 16, 0, 0) };
@@ -247,9 +247,9 @@ namespace AnimaTools
                 if (live.Heat > 0) seen.Add(live.Heat + " C now, hottest " + live.Hottest + " C. It stops at " + Settings.GpuLimit + " C");
                 if (test.Key == "slot") seen = new List<string> { live.Link == null ? "Waking the card up" : "It uses " + live.Link.Words };
                 if (live.Clock > 0) seen.Add("Speed: " + live.Clock + " MHz");
-                if (live.Slowed == Slowed.Heat) seen.Add("It's slowing down because of heat");
+                if (live.Slowed == Slowed.Heat) seen.Add("It's too hot, so it slows itself down");
                 if (live.Fast > 0) seen.Add("Speed: " + (live.Slow == live.Fast ? "" : live.Slow + "% to ") + live.Fast + "% of its base speed");
-                panel.Say(live.Stop ? "Stopping..." : live.Part <= 0 ? "Getting ready..." : Text.Clock(left) + " left", list.Count > 1 ? "test " + number + " of " + list.Count : "");
+                panel.Say(live.Stop ? "Stopping..." : live.Part <= 0 ? "Getting ready..." : Text.Clock(left) + " left", list.Count > 1 ? "test " + number + " of " + list.Count : "", live.Part);
                 count.Text = "test " + number + " of " + list.Count + (rest > 0 && live.Part > 0 ? ", about " + Text.Many((int)Math.Ceiling((left + rest) / 60), "minute") + " in all" : "");
                 facts.Text = live.Part <= 0 ? "" : string.Join(". ", seen) + ".";
                 facts.Foreground = live.Slowed == Slowed.Heat ? Look.Gold : Look.Text;
