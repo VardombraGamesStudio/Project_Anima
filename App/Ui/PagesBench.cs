@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,7 +17,7 @@ namespace AnimaTools
         readonly List<KeyValuePair<DateTime, string>> benchStarts = new List<KeyValuePair<DateTime, string>>();
         bool hideBench;
 
-        List<Bench> Benches() { return Bench.Newest(Bench.Find(Bench.Places(Game()), DateTime.Now, benchStarts).Concat(byHand)); }
+        List<Bench> Benches() { return Bench.Newest(Bench.Find(Bench.Places(Path.GetDirectoryName(Game())), DateTime.Now, benchStarts).Concat(byHand)); }
 
         /// <summary>With a time, the benchmark was started just then, and this waits for its result.</summary>
         void ShowBench(DateTime? started = null, string trouble = "", string what = "", bool ended = false)

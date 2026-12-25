@@ -64,14 +64,38 @@ namespace AnimaTools
 
         static string Plain(string text) { return Regex.Replace(text, @"\\(.)", m => m.Groups[1].Value == "n" || m.Groups[1].Value == "r" || m.Groups[1].Value == "t" ? " " : m.Groups[1].Value); }
 
-        /// <summary>Where the game can put them: on the desktop, in the documents, or with its own saved files.</summary>
-        public static List<string> Places(string game)
+        /// <summary>
+        /// Where the game can put them: on the desktop, in the documents, or with its own saved files if Windows or virus protection didn't
+        /// let it write there. Home is the game's folder, or null.
+        /// </summary>
+        public static List<string> Places(string home)
         {
             var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var places = new List<string> { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), documents };
             if (documents != "") places.Add(Path.Combine(Path.GetDirectoryName(documents) ?? documents, "Desktop"));
-            if (game != null) places.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetFileNameWithoutExtension(game), "Saved", "Bench"));
+            places.AddRange(Saved(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
+            // A build for developers saves next to itself.
+            if (home != null) places.AddRange(Saved(home));
             return places.Where(p => p != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>
+        /// The game's saved files are in a folder with the game's inner name. That can be another name than its .exe has, and they stay when the
+        /// game is gone or the tester is on its own. So this only asks which folder has a benchmark folder in it, and opens no other.
+        /// </summary>
+        public static List<string> Saved(string parent)
+        {
+            try { return parent == "" ? new List<string>() : Directory.GetDirectories(parent).Select(d => Path.Combine(d, "Saved", "Bench")).Where(d => { try { return Directory.Exists(d); } catch { return false; } }).ToList(); }
+            catch { return new List<string>(); }
+        }
+
+        /// <summary>The benchmark's own folders in one place. With the game's saved files they can also be there without the folder around them.</summary>
+        static List<DirectoryInfo> Folders(string place)
+        {
+            var found = new List<DirectoryInfo>();
+            foreach (var parent in new[] { Path.Combine(place, Parent), Path.GetFileName(place) == "Bench" ? place : null }.Where(p => p != null && Directory.Exists(p)))
+                found.AddRange(new DirectoryInfo(parent).GetDirectories("Benchmark *").Where(d => Regex.IsMatch(d.Name, @"^Benchmark \d{4}-\d\d-\d\d \d\d-\d\d$")));
+            return found;
         }
 
         /// <summary>The newest result of each way to run it, newest first, and nothing older than the crash history goes back. Starts are the times the app started one, and with what.</summary>
@@ -81,9 +105,7 @@ namespace AnimaTools
             foreach (var place in places)
                 try
                 {
-                    var parent = new DirectoryInfo(Path.Combine(place, Parent));
-                    if (!parent.Exists) continue;
-                    foreach (var folder in parent.GetDirectories("Benchmark *").Where(d => Regex.IsMatch(d.Name, @"^Benchmark \d{4}-\d\d-\d\d \d\d-\d\d$")).OrderByDescending(d => d.Name, StringComparer.Ordinal).Take(20))
+                    foreach (var folder in Folders(place).OrderByDescending(d => d.Name, StringComparer.Ordinal).Take(20))
                     {
                         var one = Read(Path.Combine(folder.FullName, FileName));
                         if (one != null && (now - one.When).TotalDays <= AnimaTools.Settings.Days) found.Add(one);
@@ -102,9 +124,7 @@ namespace AnimaTools
             foreach (var place in places)
                 try
                 {
-                    var parent = new DirectoryInfo(Path.Combine(place, Parent));
-                    if (!parent.Exists) continue;
-                    foreach (var folder in parent.GetDirectories("Benchmark *"))
+                    foreach (var folder in Folders(place))
                     {
                         all++;
                         var file = Path.Combine(folder.FullName, FileName);

@@ -236,7 +236,7 @@ namespace AnimaTools
             var place = server ?? (address != "" ? new ReportPlace { Address = address } : null);
             var now = DateTimeOffset.Now;
             var benches = words == null ? Benches() : new List<Bench>();
-            var missing = words == null && benches.Count == 0 ? Bench.Missing(Bench.Places(Game()), DateTime.Now) : "";
+            var missing = words == null && benches.Count == 0 ? Bench.Missing(Bench.Places(Path.GetDirectoryName(Game())), DateTime.Now) : "";
             Func<string> report = () =>
             {
                 var name = Text.Nickname(nickname) == "" ? "(your nickname)" : Text.Nickname(nickname);

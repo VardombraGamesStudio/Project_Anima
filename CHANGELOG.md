@@ -2,6 +2,10 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.11
+
+- The game's benchmark is found wherever the game saved it. If something keeps the game from writing on your desktop, it saves in its own folder instead. Before, the app only looked there when the game was installed next to it, and under one name.
+
 ## 1.0.0-alpha.10
 
 - The app opens in full screen. Esc or "Leave full screen" makes it a normal window, F11 brings full screen back, and "Minimize" and "Close" are in the top right corner.
