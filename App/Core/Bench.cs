@@ -30,6 +30,10 @@ namespace AnimaTools
         /// <summary>When the file was written. Two runs in the same minute share a folder, and this tells them apart.</summary>
         public DateTime Written;
 
+        /// <summary>What was picked in the app, if it was started there. The game writes down what it really ran with, and the two should match.</summary>
+        public string Asked = "";
+        public bool Mixed { get { return Asked != "" && Asked != Mode; } }
+
         public string Value(string name) { string value; return said.TryGetValue(name, out value) && value != "" ? value : "unknown"; }
         public string Mode { get { return Value("Hardware ray tracing") == "On" ? "Hardware" : Value("Hardware ray tracing") == "Off" ? "Software" : "Unknown"; } }
         /// <summary>The settings that change the speed most. Two PCs can only be compared with these next to the FPS.</summary>
@@ -70,8 +74,8 @@ namespace AnimaTools
             return places.Where(p => p != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        /// <summary>The newest result of each way to run it, newest first, and nothing older than the crash history goes back.</summary>
-        public static List<Bench> Find(IEnumerable<string> places, DateTime now)
+        /// <summary>The newest result of each way to run it, newest first, and nothing older than the crash history goes back. Starts are the times the app started one, and with what.</summary>
+        public static List<Bench> Find(IEnumerable<string> places, DateTime now, IEnumerable<KeyValuePair<DateTime, string>> starts = null)
         {
             var found = new List<Bench>();
             foreach (var place in places)
@@ -86,14 +90,17 @@ namespace AnimaTools
                     }
                 }
                 catch { }
+            // A run takes about 5 minutes, so the start that belongs to a result is the last one shortly before it.
+            foreach (var one in found) one.Asked = (starts ?? new KeyValuePair<DateTime, string>[0]).Where(s => s.Key <= one.Written && one.Written - s.Key < TimeSpan.FromMinutes(20)).OrderBy(s => s.Key).Select(s => s.Value).LastOrDefault() ?? "";
             return Newest(found);
         }
 
-        public static List<Bench> Newest(IEnumerable<Bench> all) { return all.GroupBy(b => b.Mode).Select(g => g.OrderByDescending(b => b.Written).First()).OrderByDescending(b => b.Written).ToList(); }
+        public static List<Bench> Newest(IEnumerable<Bench> all) { return all.GroupBy(b => b.Mode + (b.Mixed ? b.Asked : "")).Select(g => g.OrderByDescending(b => b.Written).First()).OrderByDescending(b => b.Written).ToList(); }
 
         public IEnumerable<string> ReportLines()
         {
             yield return "  " + Mode + " ray tracing run, ended " + When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            if (Mixed) yield return "    DOESN'T MATCH: started from the app as " + Asked.ToLowerInvariant() + ", but the game wrote down " + Mode.ToLowerInvariant();
             foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];
         }
     }

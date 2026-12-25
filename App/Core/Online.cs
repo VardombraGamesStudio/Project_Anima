@@ -108,6 +108,9 @@ namespace AnimaTools
         /// <summary>The benchmark map plays by itself and writes down how fast it ran.</summary>
         public bool Bench { get { return Regex.IsMatch(Tells, @"(^|/)BENCH( |$)"); } }
 
+        /// <summary>Which kind of ray tracing it asks the game for, if it says so.</summary>
+        public string Mode { get { return Regex.IsMatch(Tells, "-AnimaSWLumen( |$)") ? "Software" : Regex.IsMatch(Tells, "-AnimaHWLumen( |$)") ? "Hardware" : ""; } }
+
         public static List<PlayChoice> Read(string folder)
         {
             var found = new List<PlayChoice>();

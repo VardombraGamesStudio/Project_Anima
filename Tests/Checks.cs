@@ -618,6 +618,11 @@ namespace AnimaTools
             var fast = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs());
             Is("it's in the report, without the lines nobody needs", fast.Contains("\r\nGame benchmark\r\n  Software ray tracing run, ended 2026-12-24 17:47\r\n    Average FPS: 80.1\r\n    1% low FPS: 25.9\r\n") && !fast.Contains("PC Info") && !fast.Contains("Player") && DropBoxTakes(fast));
             Is("a report without one doesn't mention it", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("benchmark"));
+            var began = new List<KeyValuePair<DateTime, string>> { new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-90), "Hardware"), new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-5), "Software") };
+            Is("a match stays quiet", Bench.Find(new[] { folder }, ran, began).Where(b => b.Mode == "Software").All(b => b.Asked == "Software" && !b.Mixed && !b.ReportLines().Any(l => l.Contains("MATCH"))));
+            Is("software that ran as hardware is marked", Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").Mixed && Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").ReportLines().Any(l => l.Contains("started from the app as software, but the game wrote down hardware")));
+            Is("a start from long ago says nothing", Bench.Find(new[] { folder }, ran, began.Take(1)).All(b => b.Asked == "" && !b.Mixed));
+            Is("each choice knows its kind", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaSWLumen" }.Mode == "Software" && new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaHWLumen" }.Mode == "Hardware" && new PlayChoice { Tells = "/Game/Maps/BENCH" }.Mode == "");
             Is("after 30 days it's old news", Bench.Find(new[] { folder }, ran.AddDays(31)).Count == 0);
             Is("the app knows which choice is the benchmark", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaHWLumen" }.Bench && !new PlayChoice { Tells = "/Game/Maps/TEST" }.Bench && !new PlayChoice { Tells = "/Game/Maps/BENCHES" }.Bench);
             Directory.Delete(folder, true);

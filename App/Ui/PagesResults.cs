@@ -93,7 +93,7 @@ namespace AnimaTools
             if (runs.Count == 0) view.Children.Add(Look.Say("Pick a benchmark under \"Play the test build\" on the first page. It takes about 5 minutes and plays by itself.", null, 14.5));
             foreach (var run in runs)
                 view.Children.Add(Look.Stack(Look.Ends(Look.Say(run.Mode + " ray tracing", Look.Bone, 15), Look.Say(run.Value("Average FPS") + " FPS", Look.Moss, 15)),
-                    Look.Raw("Slowest moments: " + run.Value("1% low FPS") + " FPS. " + run.Settings + ".", Look.Dust, 14, 2)));
+                    Look.Raw("Slowest moments: " + run.Value("1% low FPS") + " FPS. " + run.Settings + ".", Look.Dust, 14, 2), run.Mixed ? Look.Say(MixedWords(run), Look.Gold, 14, 4) : null));
             foreach (FrameworkElement one in view.Children) one.Margin = new Thickness(0, 0, 0, 14);
             if (runs.Count > 0) view.Children.Add(Look.Link("More about these runs", () => ShowBench(), 14));
             return view;

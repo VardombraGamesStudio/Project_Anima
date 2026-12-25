@@ -6,6 +6,8 @@ This is an early version. Each build also has its own date, which the app shows 
 
 - The results are easier to read. The first tab says in one line if something needs a look, and what to start with. The tests, the benchmark and your PC are below it, each with a short answer. Click one to see the rest.
 - "What to do" has its steps in groups: fix first, then update, then tune. Only the first step is open, and the others open with a click.
+- While a benchmark runs, the page says which one it is, and results from earlier runs have their own title. The new one says "Just now".
+- If you start the software benchmark and the game writes down hardware ray tracing, or the other way around, the app says so and marks it in the report.
 - "What it read" is in groups too, and says which parts have something to look at.
 - The tune-up page it saves on your desktop starts with the same short version. The steps to fix are open, the rest open with a click, and printed they're all there.
 

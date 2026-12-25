@@ -211,7 +211,7 @@ namespace AnimaTools
         void Play(PlayChoice choice)
         {
             var game = Game();
-            try { if (game != null) { Process.Start(new ProcessStartInfo { FileName = game, Arguments = choice.Tells, WorkingDirectory = Path.GetDirectoryName(game), UseShellExecute = true }); Music.On = false; if (choice.Bench) ShowBench(DateTime.Now); else Home(); } }
+            try { if (game != null) { Process.Start(new ProcessStartInfo { FileName = game, Arguments = choice.Tells, WorkingDirectory = Path.GetDirectoryName(game), UseShellExecute = true }); Music.On = false; if (choice.Bench) { benchStarts.Add(new KeyValuePair<DateTime, string>(DateTime.UtcNow, choice.Mode)); ShowBench(DateTime.Now, "", choice.Name); } else Home(); } }
             catch { Notice("The game didn't start", "Windows couldn't open it. Try installing it again, or tell the dev: " + Settings.Email); }
         }
 
