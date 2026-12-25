@@ -71,7 +71,7 @@ namespace AnimaTools
         /// <summary>What the person should know before they compare this result with another one, or empty.</summary>
         static string Warning(Bench run)
         {
-            return string.Join("\n", new[] { run.Older ? "**This is from the older, lighter benchmark**, so it can't be compared with new results. Run it again when you have time." : "",
+            return string.Join("\n", new[] { run.Older ? "**This is from an older benchmark**, so it can't be compared with new results. Run it again when you have time." : "",
                 run.OtherSize != "" ? "**It ran at " + run.OtherSize + " and not at 1920 x 1080**, so it's a bit off from everyone else's. It's marked in the report." : "", run.Mixed ? MixedWords(run) : "" }.Where(w => w != ""));
         }
 
@@ -84,7 +84,7 @@ namespace AnimaTools
             var one = Bench.Read(ask.FileName);
             if (one == null) { ShowBench(started, "That file isn't a finished benchmark result. Look for Summary.txt in a folder that starts with \"Benchmark\".", what); return; }
             var newest = Benches().Select(b => b.Version).DefaultIfEmpty(1).Max();
-            if (one.Version < newest) { ShowBench(started, "That one is from an older, lighter benchmark. There's a result from the new one already, so that's the one it uses.", what); return; }
+            if (one.Version < newest) { ShowBench(started, "That one is from an older benchmark. There's a result from the new one already, so that's the one it uses.", what); return; }
             picked.Write(ask.FileName);
             ShowBench();
         }

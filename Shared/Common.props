@@ -8,8 +8,8 @@
     <Company>Vardombra Games</Company>
     <Copyright>Vardombra Games. Open source, MIT license.</Copyright>
     <Product>Project Anima tester tools</Product>
-    <Version>1.0.0-alpha.13</Version>
-    <FileVersion>1.0.0.13</FileVersion>
+    <Version>1.0.0-alpha.14</Version>
+    <FileVersion>1.0.0.14</FileVersion>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- No debug file, and no folder names from the dev's PC in the program. The same source always gives the same file. -->

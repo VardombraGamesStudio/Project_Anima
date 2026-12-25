@@ -23,8 +23,8 @@ AllowRootDirInstall true   ; E:\ is fine to pick, it makes its own folder there
 ; ---- SETTINGS ----
 !define NAME "Project Anima"
 !define MAKER "Vardombra Games"
-!define VERSION "1.0.0-alpha.13"
-!define NUMBER "1.0.0.13"
+!define VERSION "1.0.0-alpha.14"
+!define NUMBER "1.0.0.14"
 !define EMAIL "vardombragames@proton.me"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VardombraGames.ProjectAnima"
 

@@ -2,6 +2,15 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.14
+
+- Goes with version 0.4 of the test game, which has a map to play on and the benchmark.
+- The benchmark runs at 1920 x 1080 for everyone now. If a run had another size, the result says so, because it can't be compared as well.
+- The report lists every benchmark run it finds, and says it when there's no hardware or software run. The app also remembers which one you started, even after you close it, and warns you if the game ran the other one.
+- The card slot test could let a resting card fall asleep again and then couldn't tell. Now it keeps the card awake.
+- Your notes go in the report with their empty lines and without a limit on lines. When the box is full, it says so.
+- The benchmark page doesn't promise 5 minutes anymore, because the time can change.
+
 ## 1.0.0-alpha.13
 
 A security and debug check of the whole app and the setup, before 1.0. What it changed:

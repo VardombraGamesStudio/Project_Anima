@@ -654,7 +654,7 @@ namespace AnimaTools
             System.Threading.Thread.Sleep(30); put("Benchmark 2026-12-24 17-58", real.Replace("tracing\":\"Off", "tracing\":\"On").Replace("73.7", "61.2")); System.Threading.Thread.Sleep(30); put("Benchmark 2026-12-24 17-59", real.Replace("73.7", "80.1"));
             Is("the newest of each kind, newest first", string.Join(" ", runs().Select(b => b.Mode + b.Value("Average FPS"))) == "Software80.1 Hardware61.2");
             var fast = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs());
-            Is("it's in the report, without the lines nobody needs", fast.Contains("\r\nGame benchmark\r\n  Software ray tracing run, ended 2026-12-24 17:47\r\n    Benchmark version: 1 (older and lighter, so don't compare it with version 2)\r\n    Average FPS: 80.1\r\n    1% low FPS: 25.9\r\n") && !fast.Contains("PC Info") && !fast.Contains("Player") && DropBoxTakes(fast));
+            Is("it's in the report, without the lines nobody needs", fast.Contains("\r\nGame benchmark\r\n  Software ray tracing run, ended 2026-12-24 17:47\r\n    Benchmark version: 1\r\n    Average FPS: 80.1\r\n    1% low FPS: 25.9\r\n") && !fast.Contains("PC Info") && !fast.Contains("Player") && DropBoxTakes(fast));
             var kept = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs(), true); Is("a benchmark that's left out is named, without its numbers", kept.Contains("\r\nGame benchmark\r\n  Left out by the tester\r\n") && !kept.Contains("FPS") && DropBoxTakes(kept));
             Is("a report without one doesn't mention it", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("benchmark"));
             var began = new List<KeyValuePair<DateTime, string>> { new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-90), "Hardware"), new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-5), "Software") };
@@ -682,15 +682,19 @@ namespace AnimaTools
             var starts = new BenchStarts(alone); Is("no starts yet", starts.Read().Count == 0); starts.Add(new DateTime(2026, 12, 24, 22, 0, 5, DateTimeKind.Utc), "Software"); starts.Add(DateTime.UtcNow, "");
             Is("a start is still known after closing the app", new BenchStarts(alone).Read().Single().Value == "Software" && new BenchStarts(alone).Read().Single().Key == new DateTime(2026, 12, 24, 22, 0, 5) && new BenchStarts(alone).Read().Single().Key.Kind == DateTimeKind.Utc);
             for (var n = 0; n < 30; n++) starts.Add(DateTime.UtcNow, "Hardware"); Is("only the last ones are kept", starts.Read().Count == 20); File.WriteAllText(Path.Combine(alone, "benchmark-starts.txt"), "x|Software\n2026-12-24 22:00:05|Kim\n\n|||"); Is("nonsense in it is skipped", starts.Read().Count == 0);
-            // The second benchmark is a lot heavier, so an old run must never stand next to it.
-            Is("a file without a version is the first benchmark", runs().All(b => b.Version == 1 && b.Older && b.OtherSize == "" && b.ReportLines().Any(l => l == "    Benchmark version: 1 (older and lighter, so don't compare it with version 2)")));
+            Is("today's benchmark has no warning, and another size is marked", runs().All(b => !b.Older && b.OtherSize == "") && Bench.Current == 1);
+            // When the benchmark changes, an old run must never stand next to a new one.
+            Bench.Current = 2;
+            Is("a file without a version is the first benchmark", runs().All(b => b.Version == 1 && b.Older && b.OtherSize == "" && b.ReportLines().Any(l => l == "    Benchmark version: 1 (an older one, so don't compare it with version 2)")));
             Func<string, string, string> second = (version, size) => real.Replace("\"Map\"", "\"Benchmark version\":\"" + version + "\",\"Map\"").Replace("1920x1080", size).Replace("73.7", "44.4");
             put("Benchmark 2026-12-24 17-20", second("2", "1920x1080")); File.SetLastWriteTimeUtc(Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 17-20", "Summary.txt"), DateTime.UtcNow.AddDays(-1));
             Is("one new run hides every old one, also a later one of the other kind", runs().Count == 1 && runs()[0].Version == 2 && !runs()[0].Older && runs()[0].Value("Average FPS") == "44.4" && runs()[0].ReportLines().Contains("    Benchmark version: 2") && !runs()[0].ReportLines().Any(l => l.Contains("OTHER SIZE")) && runs()[0].ReportLines().Count(l => l.Contains("version: 2")) == 1);
             put("Benchmark 2026-12-24 17-21", second("2", "2048x1152"));
             Is("another size is marked", runs().Count == 1 && runs()[0].OtherSize == "2048 x 1152" && runs()[0].ReportLines().Contains("    OTHER SIZE: it ran at 2048x1152 and not at 1920x1080"));
             foreach (var strange in new[] { "0", "-2", "two", "", "99999999999", "2.5" }) { put("Benchmark 2026-12-24 17-22", second(strange, "1920x1080")); Is("a strange version counts as the first: " + strange, Bench.Read(Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 17-22", "Summary.txt")).Version == 1); }
+            Bench.Current = 1;
             Is("after 30 days it's old news", Bench.Find(new[] { folder }, ran.AddDays(31)).Count == 0);
+            Is("a benchmark with a fixed size still counts as one", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaSWLumen -ResX=1920 -ResY=1080 -windowed -ForceRes" }.Bench && new PlayChoice { Tells = "/Game/Maps/BENCH -ResX=1920 -AnimaSWLumen -ResY=1080" }.Mode == "Software");
             Is("the app knows which choice is the benchmark", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaHWLumen" }.Bench && !new PlayChoice { Tells = "/Game/Maps/TEST" }.Bench && !new PlayChoice { Tells = "/Game/Maps/BENCHES" }.Bench);
             Directory.Delete(folder, true);
             var chip = new CpuTest(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"); var noise = "'wmic' is not recognized as an internal or external command,";

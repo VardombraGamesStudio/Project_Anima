@@ -20,7 +20,15 @@ It only works a bit harder than a game, but that can be enough. Save your work f
 
 ## A second run of the same benchmark replaces the first
 
-The report has the newest result of each kind, hardware and software ray tracing. The older ones stay on your desktop. When the benchmark itself changes, results from before that drop out, because they can't be compared.
+The report has the newest result of each kind, hardware and software ray tracing. The older ones stay on your desktop, and the report lists them in one line.
+
+## The two benchmarks can come out about the same
+
+Hardware and software ray tracing cost about the same on the benchmark map. The report says which one really ran.
+
+## The test map is rough on purpose
+
+It's an early version, so things can look odd, float or be missing. You don't have to report every little thing. Please do tell the dev if you get stuck, or if the game closes by itself.
 
 ## The deeper look may need a second try
 

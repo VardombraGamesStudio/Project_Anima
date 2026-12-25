@@ -17,8 +17,8 @@ namespace AnimaTools
         /// <summary>More folders than this in one place aren't opened. The newest go first.</summary>
         const int Most = 200;
         const string Parent = "Project Anima Performance", FileName = "Summary.txt";
-        /// <summary>The benchmark this version of the app belongs with. A result of an older one was made on a lighter map, so the two can't be compared.</summary>
-        public const int Current = 2;
+        /// <summary>The benchmark this version of the app belongs with. A result of an older one can't be compared with it.</summary>
+        public static int Current = 1;
         /// <summary>The size every benchmark should run at since version 2.</summary>
         const string Size = "1920x1080";
         /// <summary>The names the game uses, in the order they go in the report.</summary>
@@ -46,7 +46,7 @@ namespace AnimaTools
         public int Version { get { return Regex.IsMatch(Value("Benchmark version"), @"^[1-9]\d{0,2}$") ? int.Parse(Value("Benchmark version"), CultureInfo.InvariantCulture) : 1; } }
         public bool Older { get { return Version < Current; } }
         /// <summary>The size it really ran at, if that isn't the one everybody should have. Otherwise empty.</summary>
-        public string OtherSize { get { return !Older && Regex.IsMatch(Value("Window size"), @"^\d{3,5}x\d{3,5}$") && Value("Window size") != Size ? Value("Window size").Replace("x", " x ") : ""; } }
+        public string OtherSize { get { return Regex.IsMatch(Value("Window size"), @"^\d{3,5}x\d{3,5}$") && Value("Window size") != Size ? Value("Window size").Replace("x", " x ") : ""; } }
         /// <summary>The settings that change the speed most. Two PCs can only be compared with these next to the FPS.</summary>
         public string Settings { get { return Value("Graphics preset") + " settings, " + Value("Window size").Replace("x", " x ") + ", render scale " + Value("Render scale in percent") + "%"; } }
 
@@ -196,7 +196,7 @@ namespace AnimaTools
         {
             yield return "  " + Mode + " ray tracing run, ended " + When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
             if (Mixed) yield return "    DOESN'T MATCH: started as " + Asked.ToLowerInvariant() + ", but the game wrote down " + Mode.ToLowerInvariant();
-            yield return "    Benchmark version: " + Version + (Older ? " (older and lighter, so don't compare it with version " + Current + ")" : "");
+            yield return "    Benchmark version: " + Version + (Older ? " (an older one, so don't compare it with version " + Current + ")" : "");
             if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size;
             foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];
         }
