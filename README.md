@@ -42,7 +42,7 @@ Windows or your antivirus may still say it doesn't know the app, because it's ne
 - It doesn't put your PC name, username or serial numbers in the report.
 - It doesn't save or send a report until you've seen it and said yes.
 
-See [what's new](CHANGELOG.md) in the latest build.
+See [what's new](CHANGELOG.md) in the latest build, and the [known issues](KNOWN-ISSUES.md).
 
 ## Build it yourself
 

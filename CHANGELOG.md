@@ -2,6 +2,19 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.13
+
+A security and debug check of the whole app and the setup, before 1.0. What it changed:
+
+- If a phone, a headset or a power plan on your PC has a name in it, like "Kim's phone", that name stays out of the report now.
+- "Everyone on this PC" with the game in its own folder: the setup skipped the Windows parts that Unreal games need. Now it installs them.
+- The setup only makes shortcuts for the lines in a game's list of maps that the app takes too, and there's always at least one to start the game with.
+- "Install it" on the SHA page keeps the file locked from the last check until Windows opens it, so no other program can swap it in between.
+- If something in the app breaks over and over, you see one message about it and not a pile of them.
+- A benchmark with a very long list of stutters was too big to be read. Now it isn't.
+- "Get help" has a list of known issues, and "Updates" says it when a newer version could be out by message.
+- Every small file the app reads was tried empty, damaged, huge and locked. None of them can stop it.
+
 ## 1.0.0-alpha.12
 
 - A new look for the app and the setup: a reaper in front of a blood moon, inside one frame of iron and thorns, with bigger and older letters.

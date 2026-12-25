@@ -45,7 +45,7 @@ namespace AnimaTools
             try
             {
                 var file = new FileInfo(path);
-                if (!file.Exists || file.Length < 20 || file.Length > 20000) return null;
+                if (!file.Exists || file.Length < 20 || file.Length > 200000) return null;   // a run with lots of stutters has a long list of them
                 var text = File.ReadAllText(file.FullName, Encoding.UTF8).Trim();
                 // A file the game is still writing has no end yet.
                 if (!text.StartsWith("{", StringComparison.Ordinal) || !text.EndsWith("}", StringComparison.Ordinal)) return null;

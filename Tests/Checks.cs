@@ -29,7 +29,7 @@ namespace AnimaTools
         /// <summary>All of them, or only the ones named after "--", like: dotnet run --project Tests -- Slot Memory.</summary>
         public static int Run(string[] only)
         {
-            foreach (var group in new Action[] { Scan, Cards, Slot, Rest, StillUpdated, Unknown, BrokenWindows, Errors, Deep, Reports, Hostile, Page, Fingerprints, Online, Sending, Tools, Heat, Notes, Memory, Kept })
+            foreach (var group in new Action[] { Scan, Cards, Slot, Rest, StillUpdated, Unknown, BrokenWindows, Errors, Deep, Reports, Hostile, Page, Fingerprints, Online, Sending, Tools, Heat, Notes, Memory, Kept, Personal, Strange, KnownIssues })
                 if (only.Length == 0 || only.Contains(group.Method.Name)) group();
             Console.WriteLine(good + " right, " + bad + " wrong");
             return bad == 0 ? 0 : 1;
@@ -358,6 +358,7 @@ namespace AnimaTools
             Is("the verdict counts what needs fixing", short1.Title == path.Fix.Steps.Count + " things to look at" && short1.Words.Contains(path.Fix.Steps[0].Title) && short1.Color == "gold" && short1.Tests == "not run yet");
             foreach (var t in all) t.Result = Outcome.Passed; Is("all passed", new Verdict(path, all).Tests == "all 4 passed" && new Verdict(path, all).TestsColor == "green");
             all[0].Result = Outcome.Skipped; all[1].Result = Outcome.Mistakes; var bad = new Verdict(path, all); Is("a failed test turns it red", bad.Tests == "2 passed, 1 made mistakes, 1 skipped" && bad.TestsColor == "red" && bad.Color == "red");
+            all[1].Result = Outcome.Hot; Is("why a test stopped can't be taken for another test", new Verdict(path, all).Tests == "2 passed, 1 stopped (too hot), 1 skipped");
             var calm = new Verdict(new TuneUp(new Pc(), k => Outcome.Skipped, win.Today), all); Is("nothing to fix is said plainly", calm.Words.StartsWith("Nothing here needs fixing") || calm.Title != "Looking good");
             Is("the page loads nothing from outside", !Regex.IsMatch(page, "<(script|img|iframe|link|object)|url\\(|@import", RegexOptions.IgnoreCase) && page.Contains("default-src 'none'"));
         }
@@ -667,6 +668,97 @@ namespace AnimaTools
             var chip = new CpuTest(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"); var noise = "'wmic' is not recognized as an internal or external command,";
             Is("the missing wmic is said in plain words, once", chip.NoWmic(noise).Contains("That's fine") && chip.NoWmic("operable program or batch file.") == "" && chip.NoWmic(noise) == "" && chip.NoWmic("Error: Data mismatch between Threads") != "" && chip.NoWmic("something else") == "something else");
             Is("the processor test leaves out the heavy math", CpuTest.Routine(new Pc { Cores = 8, Threads = 16 }) == " -i 15" && CpuTest.Routine(new Pc { Cores = 8, Threads = 8 }) == " -i 14" && CpuTest.Routine(new Pc()) == " -i 14");
+        }
+
+        /// <summary>People put their names in the names of their devices, and those must not reach the report.</summary>
+        static void Personal()
+        {
+            foreach (var name in new[] { "Kim's phone", "Kim\u2019s AirPods", "James' headset", "JBL of kimsmith", "KIMSMITH", "Printer on DESKTOP-4QX" }) Is("a name in a device is seen: " + name, Text.IsPersonal(name, "kimsmith", "DESKTOP-4QX"));
+            foreach (var name in new[] { "CMDFU", "USB Input Device", "Unknown USB Device (Device Descriptor Request Failed)", "Xbox 360 Controller for Windows", "Kimsmithing 3000", "Balanced", "", null }) Is("a normal device isn't: " + name, !Text.IsPersonal(name, "kimsmith", "DESKTOP-4QX", "", null, "PC"));
+            var win = FakeWindows.Gamer(); win.Answers["Win32_PnPEntity?ConfigManagerErrorCode <> 0"] = new List<Dictionary<string, object>> { new Dictionary<string, object> { { "Name", "Kim's Galaxy" }, { "PNPClass", "" }, { "ConfigManagerErrorCode", 28 } } };
+            win.OnRun = (program, asked) => program.StartsWith("powercfg") ? "Power Scheme GUID: 381b4222  (Kim's plan)" : win.Nvidia(asked);
+            var all = All(Read(win, new Pc(), true));
+            Is("a device or a plan with someone's name in it is named without it", !all.Contains("Kim") && all.Contains("Device problems: A device with a name in it (no driver)") && all.Contains("Power plan: one you made yourself"));
+        }
+
+        /// <summary>
+        /// Every small file the app reads can be empty, broken, huge, locked or not even a file. None of that may stop the app, take long,
+        /// or bring something odd into the report.
+        /// </summary>
+        static void Strange()
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "anima-odd-" + Guid.NewGuid().ToString("N"));
+            var bench = Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 11-00"); Directory.CreateDirectory(bench);
+            var names = new[] { "play.txt", "drop-box.txt", "friends.txt", "server-code.bin", "picked-benchmark.txt", "last-results.txt", "cut-off.txt", "notes.txt", "notes.new", "crash-note.txt", "running.txt" }.Select(n => Path.Combine(folder, n)).Concat(new[] { Path.Combine(bench, "Summary.txt") }).ToList();
+            var win = FakeWindows.Gamer(); var test = new RamTest(win, new Pc(), new ToolFolder(folder, ToolFolder.TestTools), folder);
+            var held = new List<FileStream>();
+            Func<string> readAll = () =>
+            {
+                var plays = PlayChoice.Read(folder);
+                if (plays.Any(c => !Regex.IsMatch(c.Name, "^[A-Za-z0-9 ]+$") || !Regex.IsMatch(c.Tells, "^[A-Za-z0-9_/=. -]+$")) || plays.Count > 8) return "play.txt";
+                if (DropBox.Address(folder) != "" || ServerCode.Find(folder) != null) return "a code";
+                Friends.Hello(folder, "kim"); new PickedFile(folder).Read(); new TestNote(folder);
+                test.Result = Outcome.Passed; var keep = File.Exists(names[5]) && held.Count == 0 ? File.ReadAllBytes(names[5]) : null; new LastResults(folder).Compare(test, "x", Today);
+                if (keep != null) File.WriteAllBytes(names[5], keep);
+                var notes = new Notes(folder).Text; var runs = Bench.Find(new[] { folder }, Today); var crash = CrashNote.Read(folder);
+                var report = Report.Check("kim", Now, Built.Date, Sha64, new Part[0], null, false, "", CutTest.Find(folder, win, "Intel", Today).Words, notes, runs, false, Bench.Missing(new[] { folder }, Today));
+                if (!DropBoxTakes(report)) return "a report";
+                if (!DropBoxTakes(Report.Problem("kim", Now, Built.Date, Sha64, "It broke.\r\n" + crash))) return "a problem report";
+                return "";
+            };
+            var dice = new Random(7);
+            Func<int, byte[]> noise = size => { var bytes = new byte[size]; dice.NextBytes(bytes); return bytes; };
+            var good = new[] { "Benchmark|/Game/Maps/BENCH -A", "nope", "kim|hello", "x", "C:\\x\\Summary.txt", "ram|2026-12-20|Passed|70|100|x", "cpu 2026-12-24 09:00", "a note", "a note", "App made", "cpu 2026-12-24 09:00", "{\"Player\":\"Benchmark\",\"Date\":\"2026-12-24 11-00\",\"Map\":\"BENCH\",\"Average FPS\":\"60\"}" };
+            var kinds = new List<KeyValuePair<string, Action<string, int>>>
+            {
+                new KeyValuePair<string, Action<string, int>>("missing files", (f, i) => { }),
+                new KeyValuePair<string, Action<string, int>>("empty files", (f, i) => File.WriteAllText(f, "")),
+                new KeyValuePair<string, Action<string, int>>("files full of zeros", (f, i) => File.WriteAllBytes(f, new byte[900])),
+                new KeyValuePair<string, Action<string, int>>("files with one endless line", (f, i) => File.WriteAllText(f, new string('"', 90) + new string('a', 1700))),
+                new KeyValuePair<string, Action<string, int>>("files with thousands of quotes", (f, i) => File.WriteAllText(f, "{" + new string('"', 190000) + "}")),
+                new KeyValuePair<string, Action<string, int>>("files with two bytes for each letter", (f, i) => File.WriteAllText(f, good[i], Encoding.Unicode)),
+                new KeyValuePair<string, Action<string, int>>("huge files", (f, i) => File.WriteAllBytes(f, noise(3000000))),
+                new KeyValuePair<string, Action<string, int>>("files that another program keeps locked", (f, i) => { File.WriteAllText(f, good[i]); held.Add(new FileStream(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None)); }),
+                new KeyValuePair<string, Action<string, int>>("folders where files should be", (f, i) => Directory.CreateDirectory(f))
+            };
+            foreach (var kind in kinds)
+            {
+                foreach (var file in names) { if (Directory.Exists(file)) Directory.Delete(file, true); File.Delete(file); }
+                for (var i = 0; i < names.Count; i++) kind.Value(names[i], i);
+                var clock = System.Diagnostics.Stopwatch.StartNew(); string wrong;
+                try { wrong = readAll(); } catch (Exception problem) { wrong = problem.GetType().Name; }
+                held.ForEach(h => h.Dispose()); held.Clear();
+                Is(kind.Key + " are no problem: " + wrong + " " + clock.ElapsedMilliseconds + " ms", wrong == "" && clock.Elapsed.TotalSeconds < 4);
+            }
+            // Real files with a few bytes changed, over and over.
+            foreach (var file in names) if (Directory.Exists(file)) Directory.Delete(file, true);
+            var trouble = "";
+            for (var round = 0; round < 400 && trouble == ""; round++)
+            {
+                for (var i = 0; i < names.Count; i++)
+                {
+                    var bytes = Encoding.UTF8.GetBytes(good[i] + "\r\n" + good[i]).ToList();
+                    for (var hits = dice.Next(6); hits > 0; hits--) if (dice.Next(3) == 0 && bytes.Count > 2) bytes.RemoveAt(dice.Next(bytes.Count)); else bytes.Insert(dice.Next(bytes.Count), (byte)dice.Next(256));
+                    File.WriteAllBytes(names[i], bytes.ToArray());
+                }
+                try { trouble = readAll(); } catch (Exception problem) { trouble = problem.GetType().Name + problem.StackTrace; }
+            }
+            Is("damaged files are no problem: " + trouble, trouble == "");
+            foreach (var file in names) File.Delete(file);
+            // Unreal writes a file with two bytes for each letter as soon as one letter isn't plain, and long lists of stutters make it big.
+            File.WriteAllText(names[11], good[11].Replace("\"60\"", "\"60\",\"Stutter spots (time, length, where in metres)\":\"" + string.Join(", ", Enumerable.Repeat("50.6 s, 50.3 ms, at X -162 Y -545 Z 18 \u00e9", 900)) + "\""), Encoding.Unicode);
+            Is("a benchmark with a very long list of stutters still counts", new FileInfo(names[11]).Length > 20000 && Bench.Find(new[] { folder }, Today).Count == 1);
+            Directory.Delete(folder, true);
+        }
+
+        /// <summary>The list in the app and the one on GitHub have to say the same.</summary>
+        static void KnownIssues()
+        {
+            var folder = AppContext.BaseDirectory;
+            while (folder != null && !File.Exists(Path.Combine(folder, "KNOWN-ISSUES.md"))) folder = Path.GetDirectoryName(folder);
+            if (folder == null) folder = Directory.GetCurrentDirectory();
+            var page = File.ReadAllText(Path.Combine(folder, "KNOWN-ISSUES.md"));
+            Is("the known issues on GitHub are the ones in the app", Known.Issues.All(i => page.Contains("## " + i.Key + "\n\n" + i.Value + "\n")) && Regex.Matches(page, "^## ", RegexOptions.Multiline).Count == Known.Issues.Length);
         }
 
         /// <summary>The memory test runs for real here, but short and small.</summary>

@@ -431,7 +431,7 @@ namespace AnimaTools
             {
                 var found = Look(win.Run("powercfg.exe", "/getactivescheme"), @"\((.+)\)");
                 if (!found.Success) throw new NoReading();
-                return pc.Power = found.Groups[1].Value;
+                return pc.Power = Text.IsPersonal(found.Groups[1].Value) ? "one you made yourself" : found.Groups[1].Value;
             });
         }
 
@@ -513,7 +513,7 @@ namespace AnimaTools
                     {
                         string reason;
                         var code = (int)d.Number("ConfigManagerErrorCode");
-                        var name = d.Text("Name") == "" ? "Unknown device" : d.Text("Name");
+                        var name = d.Text("Name") == "" ? "Unknown device" : Text.IsPersonal(d.Text("Name")) ? "A device with a name in it" : d.Text("Name");
                         return name + " (" + (DeviceReasons.TryGetValue(code, out reason) ? reason : "Windows code " + code) + ")";
                     }).ToList();
                 return pc.Broken.Count > 0 ? string.Join(", ", pc.Broken) : "none";

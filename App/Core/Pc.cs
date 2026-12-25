@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace AnimaTools
 {
@@ -100,6 +101,16 @@ namespace AnimaTools
         {
             var kept = new string((text ?? "").Where(c => !IsHidden(c)).ToArray());
             return kept.Length > most ? kept.Substring(0, most) : kept;
+        }
+
+        /// <summary>
+        /// People name their phones, headphones and power plans, like "Kim's phone". So anything with a name like that in it,
+        /// or the name of this PC or its user, isn't used.
+        /// </summary>
+        public static bool IsPersonal(string text) { return IsPersonal(text, Environment.UserName, Environment.MachineName); }
+        public static bool IsPersonal(string text, params string[] names)
+        {
+            return Regex.IsMatch(text ?? "", @"\w['\u2019\u00B4`](s|S)?(\W|$)") || names.Any(n => (n ?? "").Trim().Length >= 3 && Regex.IsMatch(text ?? "", @"(?<!\w)" + Regex.Escape(n.Trim()) + @"(?!\w)", RegexOptions.IgnoreCase));
         }
 
         /// <summary>"PASSED" becomes "Passed". The report shouts a little so it's quick to scan, the window doesn't.</summary>

@@ -100,7 +100,7 @@ namespace AnimaTools
         {
             Live = new Live();
             Reason = Before = "";
-            if (Pc.Laptop && Win.PowerPlug() == "Offline") Reason = "Your laptop is on battery. Plug it in, then run this again.";
+            try { if (Pc.Laptop && Win.PowerPlug() == "Offline") Reason = "Your laptop is on battery. Plug it in, then run this again."; } catch { }
             if (Reason == "") try { Reason = Ready() ?? ""; } catch { Reason = "Windows didn't share what this test needs to know."; }
             if (Reason != "") { Result = Outcome.None; return; }
             try { Run(); }

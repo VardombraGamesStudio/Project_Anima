@@ -23,8 +23,8 @@ AllowRootDirInstall true   ; E:\ is fine to pick, it makes its own folder there
 ; ---- SETTINGS ----
 !define NAME "Project Anima"
 !define MAKER "Vardombra Games"
-!define VERSION "1.0.0-alpha.12"
-!define NUMBER "1.0.0.12"
+!define VERSION "1.0.0-alpha.13"
+!define NUMBER "1.0.0.13"
 !define EMAIL "vardombragames@proton.me"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VardombraGames.ProjectAnima"
 
@@ -56,6 +56,7 @@ Var List        ; the open list of game files
 Var Bad         ; the first game file that didn't copy right
 Var EndTitle    ; what the last page says
 Var EndText
+Var Made        ; how many shortcuts the play.txt gave
 Var Open        ; the first program that's still open
 Var Spot        ; scratch, for the parts that ${Locate} calls: it needs $0 to $9 for itself
 Var Spot2
@@ -381,9 +382,10 @@ SectionEnd
 ; Only offered with admin, and only if Unreal put it in the build.
 Section /o "Windows parts the game needs" SecParts
   ${If} $Everyone = 1
-  ${AndIf} ${FileExists} "$INSTDIR\Game\Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe"
+  ${AndIf} $GameDir != ""
+  ${AndIf} ${FileExists} "$GameDir\Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe"
     DetailPrint "Installing the Windows parts the game needs."
-    ExecWait '"$INSTDIR\Game\Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe" /passive /norestart' $0
+    ExecWait '"$GameDir\Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe" /passive /norestart' $0
     DetailPrint "Finished with code $0."
   ${EndIf}
 SectionEnd
@@ -1050,10 +1052,13 @@ Function MakeShortcuts
   ${Else}
     CreateDirectory "$SMPROGRAMS\${NAME}"
     Delete "$SMPROGRAMS\${NAME}\Play ${NAME}*.lnk"   ; from the last build
+    StrCpy $Made 0
     ${If} $1 != ""
     ${AndIf} ${FileExists} "$GameDir\play.txt"
       Call MakePlayShortcuts
-    ${ElseIf} $1 != ""
+    ${EndIf}
+    ${If} $1 != ""
+    ${AndIf} $Made = 0
       !insertmacro Shortcut "$SMPROGRAMS\${NAME}" "Play ${NAME}" "$GameDir\$1" "$GameDir" "$GameDir\$1"
     ${EndIf}
     !insertmacro Shortcut "$SMPROGRAMS\${NAME}" "Tester Tools" "$INSTDIR\Tools\ProjectAnimaTools.exe" "$INSTDIR\Tools" "$INSTDIR\Setup\anima.ico"
@@ -1064,7 +1069,7 @@ Function MakeShortcuts
   Pop $0
 FunctionEnd
 ; A build with more than one way to start it has a play.txt, with a name, a bar and what Unreal gets told on each line.
-; $1 is the game's file.
+; $1 is the game's file. $Made counts the shortcuts, and 0 means no line was any good. The app goes by the same rules: plain names, one map and plain settings.
 Function MakePlayShortcuts
   Push $0
   Push $2
@@ -1081,7 +1086,14 @@ Function MakePlayShortcuts
     ${TrimNewLines} "$2" $2
     ${WordFind} "$2" "|" "+1" $3
     ${WordFind} "$2" "|" "+2" $4
+    ${StrFilter} "$3" "12" " " "" $Spot2
+    ${StrFilter} "$4" "12" " /_=.-" "" $Spot3
     ${If} $3 != $2
+    ${AndIf} $3 != ""
+    ${AndIf} $3 == $Spot2
+    ${AndIf} $4 == $Spot3
+    ${AndIf} $Made < 8
+      IntOp $Made $Made + 1
       ; A benchmark gets the tester's icon, so nobody mixes it up with the game.
       ClearErrors
       ${WordFind} "$4" "/BENCH" "E+1{" $2

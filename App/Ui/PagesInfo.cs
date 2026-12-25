@@ -47,9 +47,12 @@ namespace AnimaTools
             {
                 try
                 {
-                    // Looks once more, in case the file changed since the check.
-                    if (ShaCheck.OfFile(file, p => { }, () => false) != sha) { sha = null; more.Text = "The file changed just now, so it wasn't opened. Pick it again."; return; }
-                    Process.Start(new ProcessStartInfo { FileName = file, UseShellExecute = true });
+                    // Looks once more, in case the file changed since the check. While it's held open like this, no program can swap it.
+                    using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    {
+                        if (ShaCheck.OfFile(file, p => { }, () => false) != sha) { sha = null; more.Text = "The file changed just now, so it wasn't opened. Pick it again."; return; }
+                        using (Process.Start(new ProcessStartInfo { FileName = file, UseShellExecute = true })) { }
+                    }
                     Close();
                 }
                 catch { more.Text = "Windows didn't start it. Open the file yourself instead."; }
@@ -128,7 +131,7 @@ namespace AnimaTools
                 UIElement view, buttons = null;
                 if (!got.Item1 || got.Item2 == null) { view = Look.Say("The page couldn't be read. Check your internet, or ask the dev.", null, 16); buttons = Look.Row(0, Look.Press("Try again", CheckUpdates, true)); }
                 else if (got.Item2.Made == "") view = Look.Say("Nothing is posted there yet, so there's nothing to update to. The dev will say so when there is.", null, 16);
-                else if (!Updates.IsNewer(got.Item2.Made)) view = Look.Stack(Look.Heading("You have the newest one", 28, 0, Look.Moss), Look.Say(mine, null, 15, 6));
+                else if (!Updates.IsNewer(got.Item2.Made)) view = Look.Stack(Look.Heading("Nothing newer is posted", 28, 0, Look.Moss), Look.Say(mine + " Test versions can go out before they're posted here. If the dev sent you a newer one, use that.", null, 15, 6));
                 else
                 {
                     view = Look.Stack(Look.Heading("There's a newer one", 28, 0, Look.Ember), Look.Say(mine + " The new one" + (got.Item2.Version != "" ? " is **" + got.Item2.Version + "** and" : "") + " was made on **" + got.Item2.Made + "**.", null, 15, 6),
@@ -156,7 +159,14 @@ namespace AnimaTools
                 Fact("Something else?", "Ask the dev in chat, or email **" + Settings.Email + "**."));
             Button copy = null;
             copy = Look.Press("Copy the email address", () => { try { Clipboard.SetDataObject(Settings.Email, true); copy.Content = "Copied"; } catch { } });
-            Show("Get help", "No question is too small. If it confused you, it'll confuse someone else too.", "Version " + Settings.Version + ", made " + Built.Date + ".", view, Look.Row(0, copy));
+            Show("Get help", "No question is too small. If it confused you, it'll confuse someone else too.", "Version " + Settings.Version + ", made " + Built.Date + ".", view, Look.Row(0, copy, Look.Press("Known issues", KnownIssues)));
+        }
+
+        void KnownIssues()
+        {
+            var view = new StackPanel();
+            foreach (var issue in Known.Issues) view.Children.Add(Fact(issue.Key, issue.Value, null, view.Children.Count == 0 ? 0 : 16));
+            Show("Known issues", "The dev knows about these already, so you don't have to report them.", "Something that isn't on this list? **Tell the dev**, even if it's small.", view, Look.Row(0, Look.Press("Report a problem", () => Problem("")), Look.Press("Go back", Help)));
         }
     }
 }

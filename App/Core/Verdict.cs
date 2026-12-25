@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace AnimaTools
 {
@@ -20,7 +21,7 @@ namespace AnimaTools
 
             if (tests.All(t => t.Result == Outcome.Skipped)) { Tests = "not run yet"; TestsColor = "dim"; return; }
             var kinds = tests.GroupBy(t => t.Result).OrderBy(g => g.Key == Outcome.Passed ? 0 : g.Key == Outcome.Skipped ? 2 : 1).ToList();
-            Tests = kinds.Count == 1 && kinds[0].Key == Outcome.Passed ? "all " + tests.Count + " passed" : string.Join(", ", kinds.Select(g => g.Count() + " " + HardwareTest.Word(g.Key).ToLowerInvariant()));
+            Tests = kinds.Count == 1 && kinds[0].Key == Outcome.Passed ? "all " + tests.Count + " passed" : string.Join(", ", kinds.Select(g => g.Count() + " " + Regex.Replace(HardwareTest.Word(g.Key).ToLowerInvariant(), ", (.+)$", " ($1)")));
             TestsColor = broken ? "red" : tests.Any(t => HardwareTest.Color(t.Result) == "gold") ? "gold" : tests.Any(t => t.Result == Outcome.Passed) ? "green" : "dim";
         }
     }
