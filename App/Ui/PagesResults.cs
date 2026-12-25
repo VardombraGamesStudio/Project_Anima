@@ -20,8 +20,8 @@ namespace AnimaTools
         void Results(int tab)
         {
             var tabs = new StackPanel { Orientation = Orientation.Horizontal };
-            var views = new Func<UIElement>[] { ScoreView, StepsView, ReadView, NotesView };
-            var names = new[] { "Score", "What to do", "What it read", "Notes" };
+            var views = new Func<UIElement>[] { OverView, StepsView, ReadView, NotesView };
+            var names = new[] { "Overview", "What to do", "What it read", "Notes" };
             var holder = new ContentControl { Focusable = false };
             for (var i = 0; i < names.Length; i++)
             {
@@ -53,86 +53,151 @@ namespace AnimaTools
             Show("Your results", found.DeepNote != "" ? found.DeepNote : "Nothing is sent yet. Read it over, then it's your call.", found.Pc.Virus == "off" ? "**You MAY be at risk.** Windows says your virus protection is off or out of date. That doesn't mean you have a virus. \"What to do\" says how to fix it." : "A pass is good news, not a promise. These are quick checks, so they can miss a small problem.", middle, bottom, false);
         }
 
-        UIElement ScoreView()
+        /// <summary>The verdict first, then one line for each group. Everything else is one click away.</summary>
+        UIElement OverView()
+        {
+            var verdict = new Verdict(found.Path, tests);
+            var score = found.Score;
+            var runs = Benches();
+            var view = Look.Stack(Look.Heading(verdict.Title, 34, 0, Look.Named(verdict.Color)), Look.Raw(verdict.Words, null, 16, 4));
+            if (found.Pc.Support.Warning != "") view.Children.Add(Look.Say(found.Pc.Support.Warning, Look.Gold, 14.5, 12));
+            view.Children.Add(Look.Row(16, Look.Press("See what to do", () => Results(1))));
+            view.Children.Add(Look.Divider(12, 8));
+
+            view.Children.Add(new Fold("over", "Tests", verdict.Tests, Look.Named(verdict.TestsColor), TestsBody, false, "", 17));
+            if (runs.Count > 0 || PlayChoices().Any(c => c.Bench))
+                view.Children.Add(new Fold("over", "Benchmark", runs.Count == 0 ? "not run yet" : string.Join(", ", runs.Select(r => r.Value("Average FPS") + " FPS" + (runs.Count > 1 ? " " + r.Mode.ToLowerInvariant() : ""))), runs.Count == 0 ? Look.Dust : Look.Moss, () => BenchBody(runs), false, "", 17));
+            view.Children.Add(new Fold("over", "Your PC", score.Total > 0 ? score.Total + " out of 5, " + Text.Lower(score.Word) : "no total", ScoreColors[score.Total], ScoreBody, false, "", 17));
+            return view;
+        }
+
+        UIElement TestsBody()
+        {
+            var view = new StackPanel();
+            if (tests.All(t => t.Result == Outcome.Skipped))
+                return Look.Stack(Look.Say("They find weak parts that reading alone can't.", null, 14.5), Look.Row(10, tests.Any(t => t.Picked) ? Look.Press("Run the tests", () => AskTests(true)) : Look.Press("Pick the tests", Home)));
+            foreach (var test in tests)
+            {
+                var one = Look.Stack(Look.Ends(Look.Say(test.Name, Look.Bone, 15), Look.Say(Text.Calm(HardwareTest.Word(test.Result)), Look.Named(HardwareTest.Color(test.Result)), 13.5)));
+                // A skipped one has nothing more to say.
+                if (test.Result != Outcome.Skipped) one.Children.Add(Look.Raw(test.Meaning(), Look.Dust, 14, 2));
+                one.Margin = new Thickness(0, 0, 0, 14);
+                view.Children.Add(one);
+            }
+            return view;
+        }
+
+        UIElement BenchBody(List<Bench> runs)
+        {
+            var view = new StackPanel();
+            if (runs.Count == 0) view.Children.Add(Look.Say("Pick a benchmark under \"Play the test build\" on the first page. It takes about 5 minutes and plays by itself.", null, 14.5));
+            foreach (var run in runs)
+                view.Children.Add(Look.Stack(Look.Ends(Look.Say(run.Mode + " ray tracing", Look.Bone, 15), Look.Say(run.Value("Average FPS") + " FPS", Look.Moss, 15)),
+                    Look.Raw("Slowest moments: " + run.Value("1% low FPS") + " FPS. " + run.Settings + ".", Look.Dust, 14, 2)));
+            foreach (FrameworkElement one in view.Children) one.Margin = new Thickness(0, 0, 0, 14);
+            if (runs.Count > 0) view.Children.Add(Look.Link("More about these runs", () => ShowBench(), 14));
+            return view;
+        }
+
+        UIElement ScoreBody()
         {
             var score = found.Score;
             var view = new StackPanel();
-            if (found.Pc.Support.Warning != "") { view.Children.Add(Look.Say(found.Pc.Support.Warning, Look.Gold, 14.5)); view.Children.Add(Look.Divider(12, 12)); }
-            if (score.Total > 0)
-            {
-                view.Children.Add(Look.Ends(Look.Heading(score.Total + " out of 5. " + score.Word + ".", 32, 0, ScoreColors[score.Total]), Look.Blocks(score.Total, ScoreColors[score.Total])));
-                view.Children.Add(Look.Say(score.Quip, Look.Cold, 15, 2));
-            }
-            else view.Children.Add(Look.Say("Your graphics card or processor isn't on the list yet, so there's no total.", null, 16));
+            if (score.Total > 0) view.Children.Add(Look.Ends(Look.Say(score.Quip, Look.Cold, 15), Look.Blocks(score.Total, ScoreColors[score.Total])));
+            else view.Children.Add(Look.Say("Your graphics card or processor isn't on the list yet, so there's no total.", null, 15));
             foreach (var part in score.Parts)
             {
-                var grid = new Grid { Margin = new Thickness(0, 13, 0, 0) };
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition());
-                grid.Children.Add(Look.Say(part.Name, Look.Bone, 14.5));
-                var body = part.Score == 0 ? (UIElement)Look.Say("couldn't be scored", Look.Dust, 14.5) : Look.Stack(Look.Ends(Look.Raw(part.Note, Look.Bone, 14.5), Look.Blocks(part.Score, ScoreColors[part.Score])), Look.Raw(part.Why, Look.Dust, 13.5, 1));
-                Grid.SetColumn(body, 1);
-                grid.Children.Add(body);
-                view.Children.Add(grid);
+                var head = Look.Ends(Look.Say(part.Name + (part.Score == 0 || part.Note == "" ? "" : ": "), Look.Bone, 15), part.Score == 0 ? Look.Say("couldn't be scored", Look.Dust, 13.5) : Look.Blocks(part.Score, ScoreColors[part.Score]));
+                if (part.Score > 0) ((TextBlock)head.Children[0]).Inlines.Add(new System.Windows.Documents.Run(part.Note) { FontWeight = FontWeights.Normal, Foreground = Look.Text });
+                var one = Look.Stack(head, part.Score == 0 ? null : Look.Raw(part.Why, Look.Dust, 14, 1));
+                one.Margin = new Thickness(0, 14, 0, 0);
+                view.Children.Add(one);
             }
-            view.Children.Add(Look.Divider(16, 12));
-            if (score.Preset != "") { view.Children.Add(Look.Say("**Your likely preset:** " + score.Preset, null, 14.5)); if (score.Help != "") view.Children.Add(Look.Say("**How you help:** " + score.Help, null, 14.5, 5)); }
-            view.Children.Add(Look.Say("**Low score? That's not bad news.** Older PCs help the most to find slow spots. It's a rough guess from your parts, not a speed test.", null, 14.5, 5));
-            view.Children.Add(Look.Say("Two things a scan can't see, so tell the dev in chat: **do you play with a controller or keyboard and mouse**, and **what resolution and FPS do you like?**", null, 14.5, 5));
+            view.Children.Add(Look.Divider(18, 12));
+            if (score.Preset != "") { view.Children.Add(Look.Say("**Your likely preset:** " + score.Preset, null, 14.5)); if (score.Help != "") view.Children.Add(Look.Say("**How you help:** " + score.Help, null, 14.5, 8)); }
+            view.Children.Add(Look.Say("**Low score? That's not bad news.** Older PCs help the most to find slow spots. It's a rough guess from your parts, not a speed test.", null, 14.5, 8));
             return view;
         }
 
         UIElement StepsView()
         {
+            var folds = new List<Fold>();
             var view = new StackPanel();
-            if (tests.Any(t => t.Result != Outcome.Skipped))
-            {
-                view.Children.Add(Look.Heading("How the tests went", 22));
-                foreach (var test in tests) view.Children.Add(Look.Stack(Look.Ends(Look.Say(test.Name, Look.Bone, 15, 8), Look.Say(Text.Calm(HardwareTest.Word(test.Result)), Look.Named(HardwareTest.Color(test.Result)), 13.5)), Look.Raw(test.Meaning(), Look.Dust, 13.5)));
-                view.Children.Add(Look.Divider());
-            }
-            else if (tests.Any(t => t.Picked))
-                view.Children.Add(Look.Stack(Look.Heading("The tests haven't run yet", 22), Look.Say("They find weak parts that reading alone can't.", null, 14.5, 3), Look.Row(10, Look.Press("Run the tests", () => AskTests(true))), Look.Divider()));
-            view.Children.Add(Look.Say("Go from top to bottom, **one step at a time**, and use your PC for a bit after each one. Every step is optional, and you do them yourself.", null, 14.5));
+            view.Children.Add(Look.Say("Go from top to bottom, **one step at a time**. Every step is optional, and you do them yourself. Click one to see how.", null, 14.5));
+            view.Children.Add(Look.Row(10, Fold.All(folds)));
             var number = 0;
             foreach (var stage in found.Path.Stages.Where(s => s.Steps.Count > 0 || s.IfEmpty != ""))
             {
-                view.Children.Add(Look.Heading(stage.Title, 24, 20));
-                if (stage.Steps.Count == 0) view.Children.Add(Look.Say(stage.IfEmpty, Look.Moss, 14.5, 2));
+                var title = Look.Ends(Look.Heading(stage.Title, 25), Look.Say(stage.Steps.Count == 0 ? "" : Text.Many(stage.Steps.Count, "step"), Look.Dust, 13.5));
+                title.Margin = new Thickness(0, number == 0 && stage == found.Path.Fix ? 6 : 26, 0, 6);
+                view.Children.Add(title);
+                if (stage.Steps.Count == 0) view.Children.Add(Look.Say(stage.IfEmpty, Look.Moss, 14.5));
                 foreach (var step in stage.Steps)
                 {
-                    var body = Look.Stack(Look.Ends(Look.Raw(++number + ". " + step.Title, Look.Bone, 16), Look.Say(Text.Calm(step.LevelWord), Look.Named(step.LevelColor), 12.5)), Look.Raw(step.Why, null, 14.5, 2));
-                    foreach (var how in step.How) body.Children.Add(Look.Raw((step.How.Count > 1 ? "\u2022  " : "") + how, Look.Dust, 14, 4));
-                    if (step.Links.Count > 0) body.Children.Add(Look.Row(8, step.Links.Select(l => (UIElement)Look.Link(l.Name, () => Browsers.Open(l.Address), 14)).ToArray()));
-                    body.Margin = new Thickness(0, 12, 0, 4);
-                    view.Children.Add(body);
+                    var one = step;
+                    // The very first thing to fix is open, so it's clear that there's more behind the others.
+                    var fold = new Fold("steps", ++number + ". " + one.Title, Text.Calm(one.LevelWord), Look.Named(one.LevelColor), () => HowBody(one), number == 1 && stage == found.Path.Fix);
+                    folds.Add(fold);
+                    view.Children.Add(fold);
                 }
             }
             if (found.Path.Good.Count > 0)
             {
-                view.Children.Add(Look.Heading("Already good", 24, 20));
-                foreach (var good in found.Path.Good) view.Children.Add(Look.Raw(good, Look.Moss, 14.5, 4));
+                view.Children.Add(Look.Divider(24, 8));
+                var good = new Fold("steps", "Already good", Text.Many(found.Path.Good.Count, "thing"), Look.Moss, () => Look.Stack(found.Path.Good.Select(g => (UIElement)Look.Raw(g, null, 14.5, 5)).ToArray()));
+                folds.Add(good);
+                view.Children.Add(good);
             }
             return view;
         }
 
+        static UIElement HowBody(Step step)
+        {
+            var body = Look.Stack(Look.Raw(step.Why, null, 14.5));
+            foreach (var how in step.How) body.Children.Add(Look.Raw((step.How.Count > 1 ? "\u2022  " : "") + how, Look.Dust, 14.5, 7));
+            if (step.Links.Count > 0) body.Children.Add(Look.Row(12, step.Links.Select(l => (UIElement)Look.Link(l.Name, () => Browsers.Open(l.Address), 14)).ToArray()));
+            return body;
+        }
+
+        static string Group(string title)
+        {
+            return Regex.IsMatch(title, "[Cc]rash|errors|^Deeper") ? "Crashes and errors" : Regex.IsMatch(title, "^Settings|^Virus") ? "Settings and safety" : Regex.IsMatch(title, "^Controllers|^Open") ? "Plugged in and open" : "Your parts";
+        }
+
         UIElement ReadView()
         {
-            var view = new StackPanel();
-            foreach (var part in found.Parts)
+            var folds = new List<Fold>();
+            var view = Look.Stack(Look.Say("Everything it read. The lines in gold are worth a look, and \"What to do\" says how.", null, 14.5), Look.Row(10, Fold.All(folds)));
+            var first = true;
+            foreach (var group in found.Parts.GroupBy(p => Group(p.Title)))
             {
-                view.Children.Add(Look.Heading(part.Title, 21, view.Children.Count == 0 ? 0 : 20));
-                view.Children.Add(Look.Say(part.What, Look.Dust, 13));
-                foreach (var line in part.Found) view.Children.Add(Look.Raw(line, LineColor(line), 14.5, 4));
-                if (part.Private) view.Children.Add(Look.Say("This one is just for you. It's not in the report.", Look.Cold, 13.5, 3));
-                var all = string.Join(" ", part.Found);
-                var card = Regex.Match(all, "RTX (4090|5080|5090)");
-                if (part.Title.Contains("GPU") && card.Success) view.Children.Add(Look.Say("A " + card.Groups[1].Value + "? Really? In this economy?", Look.Cold, 14.5, 4));
-                if (part.Title.Contains("RAM") && found.Pc.Ram > 32.5) view.Children.Add(Look.Say(Math.Round(found.Pc.Ram) + " GB of RAM? In this economy?", Look.Cold, 14.5, 4));
+                view.Children.Add(Look.Heading(group.Key, 25, first ? 6 : 26));
+                first = false;
+                foreach (var part in group)
+                {
+                    var one = part;
+                    var gold = one.Found.Count(l => LineColor(l) == Look.Gold);
+                    var fold = new Fold("read", one.Title, one.Private ? "only for you" : gold > 0 ? gold + " to look at" : "", one.Private ? Look.Cold : Look.Gold, () => PartBody(one), false, one.Found.Count > 0 ? one.Found[0] : "");
+                    folds.Add(fold);
+                    view.Children.Add(fold);
+                    var all = string.Join(" ", one.Found);
+                    var card = Regex.Match(all, "RTX (4090|5080|5090)");
+                    var joke = one.Title.Contains("GPU") && card.Success ? "A " + card.Groups[1].Value + "? Really? In this economy?" : one.Title.Contains("RAM") && found.Pc.Ram > 32.5 ? Math.Round(found.Pc.Ram) + " GB of RAM? In this economy?" : "";
+                    if (joke != "") { var line = Look.Say(joke, Look.Cold, 14.5); line.Margin = new Thickness(24, 0, 0, 8); view.Children.Add(line); }
+                }
             }
             view.Children.Add(Look.Divider());
             view.Children.Add(Look.Say("Like, again, I really don't need to see your balls or butthole or whatever. I just want the logs.", Look.Cold, 14.5));
             return view;
+        }
+
+        static UIElement PartBody(Part part)
+        {
+            var body = new StackPanel();
+            foreach (var line in part.Found) body.Children.Add(Look.Raw(line, LineColor(line), 14.5, 4));
+            if (part.Private) body.Children.Add(Look.Say("This one is just for you. It's not in the report.", Look.Cold, 13.5, 6));
+            body.Children.Add(Look.Say(part.What, Look.Dust, 13.5, 12));
+            return body;
         }
 
         UIElement NotesView()
@@ -140,7 +205,8 @@ namespace AnimaTools
             var hint = Look.Say("", Look.Dust, 13);
             var box = NoteBox(hint);
             box.Height = 250;
-            return Look.Stack(Look.Say("How did it feel? What was weird, loud, slow or confusing? Bits and pieces are fine. Don't put passwords or anything private in it.", null, 15), box, hint);
+            return Look.Stack(Look.Say("How did it feel? What was weird, loud, slow or confusing? Bits and pieces are fine. Don't put passwords or anything private in it.", null, 15), box, hint,
+                Look.Say("**Two things a scan can't see:** do you play with a controller or keyboard and mouse, and what resolution and FPS do you like?", null, 14.5, 14));
         }
 
         /// <summary>The same notes, without needing a PC check first.</summary>
@@ -241,7 +307,7 @@ namespace AnimaTools
             {
                 var path = Report.SaveNew(desktop, (words == null ? "AnimaSpecs_" : "AnimaProblem_") + name, ".txt", report);
                 if (words == null)
-                    Report.SaveNew(desktop, "PCTuneUp_" + name, ".html", TuneUpPage.Make(name, DateTime.Now, found.Score, tests, found.Path, ""));
+                    Report.SaveNew(desktop, "PCTuneUp_" + name, ".html", TuneUpPage.Make(name, DateTime.Now, found.Score, tests, found.Path, "", hideBench ? null : Benches()));
                 return path;
             }
             catch { return null; }
@@ -265,7 +331,7 @@ namespace AnimaTools
             view.Children.Add(Look.Say(joke, Look.Cold, 15.5, 18));
             Button clear = null;
             if (words == null && !hideNotes && notes.Text.Trim() != "" && (sent || saved != null)) clear = Look.Press("Start with empty notes", () => { notes.Change(""); clear.IsEnabled = false; clear.Content = "Your notes are empty"; });
-            Show(sent ? "All done" : saved != null ? "Saved" : "Not yet", "Nothing keeps running after you close this.", "If anything, I hope I helped you make your PC run better!", view, Look.Row(0, words == null ? Look.Press("Back to my results", () => Results(1)) : null, tried && !sent ? Look.Press("Try again", () => Share(words), true) : null, clear));
+            Show(sent ? "All done" : saved != null ? "Saved" : "Not yet", "Nothing keeps running after you close this.", "If anything, I hope I helped you make your PC run better!", view, Look.Row(0, words == null ? Look.Press("Back to my results", () => Results(0)) : null, tried && !sent ? Look.Press("Try again", () => Share(words), true) : null, clear));
         }
 
         void Problem(string words)

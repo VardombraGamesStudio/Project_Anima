@@ -42,7 +42,7 @@ namespace AnimaTools
             steps.Children.Add(Look.Divider(9, 14));
             // ---- 3 ----
             var game = Game();
-            var choices = game == null ? new List<PlayChoice>() : PlayChoice.Read(Path.GetDirectoryName(game));
+            var choices = PlayChoices();
             if (choices.Count == 0) choices.Add(new PlayChoice { Name = "Play" });
             var pick = 0;
             var extras = new StackPanel { Orientation = Orientation.Horizontal };
@@ -205,6 +205,8 @@ namespace AnimaTools
             }
             catch { return null; }
         }
+
+        static List<PlayChoice> PlayChoices() { var game = Game(); return game == null ? new List<PlayChoice>() : PlayChoice.Read(Path.GetDirectoryName(game)); }
 
         void Play(PlayChoice choice)
         {

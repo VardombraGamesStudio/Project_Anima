@@ -171,6 +171,13 @@ namespace AnimaTools
       <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='words' Property='Foreground' Value='White'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key='Fold' TargetType='{x:Type Button}'>
+    <Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{StaticResource Focus}'/>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='{x:Type Button}'>
+      <Border x:Name='box' Background='Transparent' Padding='0,7,4,7'><ContentPresenter/></Border>
+      <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='box' Property='Background' Value='#16E4DCCB'/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key='Tab' TargetType='{x:Type RadioButton}'>
     <Setter Property='Foreground' Value='#9A988F'/><Setter Property='FontSize' Value='21'/><Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{StaticResource Focus}'/><Setter Property='Margin' Value='0,0,28,0'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='{x:Type RadioButton}'>

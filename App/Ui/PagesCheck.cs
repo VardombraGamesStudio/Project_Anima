@@ -167,7 +167,7 @@ namespace AnimaTools
                     note.CutKey = null;
                     found.TestsTo = DateTime.Now;
                     Rethink();
-                    Results(1);
+                    Results(0);
                     return;
                 }
                 var test = list[at++];

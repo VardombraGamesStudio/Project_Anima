@@ -353,6 +353,12 @@ namespace AnimaTools
             Is("every link is a safe one", steps.SelectMany(s => s.Links).All(l => l.Address.StartsWith("https://") && !Regex.IsMatch(l.Address, "[\"<> ]")));
             Is("no step says to turn off protection", !steps.Any(s => Regex.IsMatch(string.Join(" ", s.How) + s.Why, "(disable|turn off|exclu).{0,20}(virus|defender|firewall)", RegexOptions.IgnoreCase)));
             var page = TuneUpPage.Make("Kronk", win.Today, new Score(pc, win.Today), HardwareTest.All(win, pc, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"), path, "The memory test got cut off.");
+            Is("the page starts with the short version", page.Contains("class=\"short\"") && page.IndexOf("class=\"short\"") < page.IndexOf("What to do") && Regex.Matches(page, "<details").Count == steps.Count && Regex.Matches(page, "<details[^>]* open>").Count == path.Fix.Steps.Count);
+            var all = HardwareTest.All(win, pc, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"); var short1 = new Verdict(path, all);
+            Is("the verdict counts what needs fixing", short1.Title == path.Fix.Steps.Count + " things to look at" && short1.Words.Contains(path.Fix.Steps[0].Title) && short1.Color == "gold" && short1.Tests == "not run yet");
+            foreach (var t in all) t.Result = Outcome.Passed; Is("all passed", new Verdict(path, all).Tests == "all 4 passed" && new Verdict(path, all).TestsColor == "green");
+            all[0].Result = Outcome.Skipped; all[1].Result = Outcome.Mistakes; var bad = new Verdict(path, all); Is("a failed test turns it red", bad.Tests == "2 passed, 1 made mistakes, 1 skipped" && bad.TestsColor == "red" && bad.Color == "red");
+            var calm = new Verdict(new TuneUp(new Pc(), k => Outcome.Skipped, win.Today), all); Is("nothing to fix is said plainly", calm.Words.StartsWith("Nothing here needs fixing") || calm.Title != "Looking good");
             Is("the page loads nothing from outside", !Regex.IsMatch(page, "<(script|img|iframe|link|object)|url\\(|@import", RegexOptions.IgnoreCase) && page.Contains("default-src 'none'"));
         }
 

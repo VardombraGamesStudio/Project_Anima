@@ -2,6 +2,13 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.8
+
+- The results are easier to read. The first tab says in one line if something needs a look, and what to start with. The tests, the benchmark and your PC are below it, each with a short answer. Click one to see the rest.
+- "What to do" has its steps in groups: fix first, then update, then tune. Only the first step is open, and the others open with a click.
+- "What it read" is in groups too, and says which parts have something to look at.
+- The tune-up page it saves on your desktop starts with the same short version. The steps to fix are open, the rest open with a click, and printed they're all there.
+
 ## 1.0.0-alpha.7
 
 - The tests run inside the app now, in a panel in the bottom left corner. "Details" shows which program runs and every step, and "Full screen" makes it big. The time left and the Stop button are always in view.
