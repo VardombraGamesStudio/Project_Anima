@@ -66,17 +66,22 @@ namespace AnimaTools
 
         /// <summary>
         /// Where the game can put them: on the desktop, in the documents, or with its own saved files if Windows or virus protection didn't
-        /// let it write there. Home is the game's folder, or null.
+        /// let it write there. Home is the game's folder, or null. Picked is a file
+        /// someone picked by hand before, or null.
         /// </summary>
-        public static List<string> Places(string home)
+        public static List<string> Places(string home, string picked = null)
         {
             var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var places = new List<string> { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), documents };
             if (documents != "") places.Add(Path.Combine(Path.GetDirectoryName(documents) ?? documents, "Desktop"));
+            // OneDrive can move the desktop and the documents, and leaves the old ones behind.
+            foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable("OneDrive") }.Where(r => !string.IsNullOrEmpty(r)))
+                places.AddRange(new[] { Path.Combine(root, "Desktop"), Path.Combine(root, "Documents") });
             places.AddRange(Saved(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
             // A build for developers saves next to itself.
             if (home != null) places.AddRange(Saved(home));
-            return places.Where(p => p != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            try { if (picked != null) places.Add(PlaceOf(picked)); } catch { }
+            return places.Where(p => !string.IsNullOrEmpty(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         /// <summary>
@@ -89,11 +94,18 @@ namespace AnimaTools
             catch { return new List<string>(); }
         }
 
-        /// <summary>The benchmark's own folders in one place. With the game's saved files they can also be there without the folder around them.</summary>
+        /// <summary>The place that a result file belongs to, so the next one is found there without picking it.</summary>
+        public static string PlaceOf(string file)
+        {
+            var around = new FileInfo(file).Directory.Parent;
+            return around == null ? "" : around.Name == Parent && around.Parent != null ? around.Parent.FullName : around.FullName;
+        }
+
+        /// <summary>The benchmark's own folders in one place. They can also be there without the folder that's usually around them.</summary>
         static List<DirectoryInfo> Folders(string place)
         {
             var found = new List<DirectoryInfo>();
-            foreach (var parent in new[] { Path.Combine(place, Parent), Path.GetFileName(place) == "Bench" ? place : null }.Where(p => p != null && Directory.Exists(p)))
+            foreach (var parent in new[] { Path.Combine(place, Parent), place }.Where(Directory.Exists))
                 found.AddRange(new DirectoryInfo(parent).GetDirectories("Benchmark *").Where(d => Regex.IsMatch(d.Name, @"^Benchmark \d{4}-\d\d-\d\d \d\d-\d\d$")));
             return found;
         }
@@ -136,7 +148,7 @@ namespace AnimaTools
                 }
                 catch { closed++; }
             var why = new[] { noFile > 0 ? noFile + " without a result file" : "", unread > 0 ? unread + " with a file it couldn't read" : "", old > 0 ? old + " older than " + AnimaTools.Settings.Days + " days" : "", closed > 0 ? Text.Many(closed, "place") + " it couldn't look in" : "" }.Where(w => w != "").ToList();
-            return "None found. It saw " + Text.Many(all, "benchmark folder") + (why.Count > 0 ? ": " + string.Join(", ", why) : "");
+            return "None found. It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw " + Text.Many(all, "benchmark folder") + (why.Count > 0 ? ": " + string.Join(", ", why) : "");
         }
 
         public static List<Bench> Newest(IEnumerable<Bench> all) { return all.GroupBy(b => b.Mode + (b.Mixed ? b.Asked : "")).Select(g => g.OrderByDescending(b => b.Written).First()).OrderByDescending(b => b.Written).ToList(); }

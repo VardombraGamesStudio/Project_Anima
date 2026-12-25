@@ -11,13 +11,22 @@ namespace AnimaTools
     /// <summary>The game's own benchmark: waiting for it, and what came out.</summary>
     partial class MainWindow
     {
-        /// <summary>Results someone byHand by hand, for when the game saved them in an unusual place.</summary>
-        readonly List<Bench> byHand = new List<Bench>();
+        /// <summary>A result someone picked by hand, for when the game saved it in an unusual place.</summary>
+        readonly PickedFile picked = new PickedFile(DropBox.Pasted);
         /// <summary>When a benchmark was started here, by the world's clock like the files' times, and with which kind of ray tracing.</summary>
         readonly List<KeyValuePair<DateTime, string>> benchStarts = new List<KeyValuePair<DateTime, string>>();
         bool hideBench;
 
-        List<Bench> Benches() { return Bench.Newest(Bench.Find(Bench.Places(Path.GetDirectoryName(Game())), DateTime.Now, benchStarts).Concat(byHand)); }
+        List<string> BenchPlaces() { return Bench.Places(Path.GetDirectoryName(Game()), picked.Read()); }
+        List<Bench> Benches()
+        {
+            var file = picked.Read();
+            var one = file == null ? null : Bench.Read(file);
+            var found = Bench.Find(BenchPlaces(), DateTime.Now, benchStarts);
+            // The file they picked can also be in one of the usual places, and then it's already there.
+            if (one != null && (DateTime.Now - one.When).TotalDays <= Settings.Days && !found.Any(f => f.Written == one.Written)) found.Add(one);
+            return Bench.Newest(found);
+        }
 
         /// <summary>With a time, the benchmark was started just then, and this waits for its result.</summary>
         void ShowBench(DateTime? started = null, string trouble = "", string what = "", bool ended = false)
@@ -67,7 +76,7 @@ namespace AnimaTools
             if (ask.ShowDialog(this) != true) return;
             var one = Bench.Read(ask.FileName);
             if (one == null) { ShowBench(started, "That file isn't a finished benchmark result. Look for Summary.txt in a folder that starts with \"Benchmark\".", what); return; }
-            byHand.Add(one);
+            picked.Write(ask.FileName);
             ShowBench();
         }
     }

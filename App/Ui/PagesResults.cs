@@ -65,8 +65,7 @@ namespace AnimaTools
             view.Children.Add(Look.Divider(12, 8));
 
             view.Children.Add(new Fold("over", "Tests", verdict.Tests, Look.Named(verdict.TestsColor), TestsBody, false, "", 17));
-            if (runs.Count > 0 || PlayChoices().Any(c => c.Bench))
-                view.Children.Add(new Fold("over", "Benchmark", runs.Count == 0 ? "not run yet" : string.Join(", ", runs.Select(r => r.Value("Average FPS") + " FPS" + (runs.Count > 1 ? " " + r.Mode.ToLowerInvariant() : ""))), runs.Count == 0 ? Look.Dust : Look.Moss, () => BenchBody(runs), false, "", 17));
+            view.Children.Add(new Fold("over", "Benchmark", runs.Count == 0 ? "none found" : string.Join(", ", runs.Select(r => r.Value("Average FPS") + " FPS" + (runs.Count > 1 ? " " + r.Mode.ToLowerInvariant() : ""))), runs.Count == 0 ? Look.Dust : Look.Moss, () => BenchBody(runs), false, "", 17));
             view.Children.Add(new Fold("over", "Your PC", score.Total > 0 ? score.Total + " out of 5, " + Text.Lower(score.Word) : "no total", ScoreColors[score.Total], ScoreBody, false, "", 17));
             return view;
         }
@@ -91,6 +90,8 @@ namespace AnimaTools
         {
             var view = new StackPanel();
             if (runs.Count == 0) view.Children.Add(Look.Say("Pick a benchmark under \"Play the test build\" on the first page. It takes about 5 minutes and plays by itself.", null, 14.5));
+            if (runs.Count == 0) view.Children.Add(Look.Say(Bench.Missing(BenchPlaces(), DateTime.Now) + ".", Look.Dust, 14));
+            if (runs.Count == 0) view.Children.Add(Look.Link("I ran it, but it's not here", () => ShowBench(), 14));
             foreach (var run in runs)
                 view.Children.Add(Look.Stack(Look.Ends(Look.Say(run.Mode + " ray tracing", Look.Bone, 15), Look.Say(run.Value("Average FPS") + " FPS", Look.Moss, 15)),
                     Look.Raw("Slowest moments: " + run.Value("1% low FPS") + " FPS. " + run.Settings + ".", Look.Dust, 14, 2), run.Mixed ? Look.Say(MixedWords(run), Look.Gold, 14, 4) : null));
@@ -236,7 +237,7 @@ namespace AnimaTools
             var place = server ?? (address != "" ? new ReportPlace { Address = address } : null);
             var now = DateTimeOffset.Now;
             var benches = words == null ? Benches() : new List<Bench>();
-            var missing = words == null && benches.Count == 0 ? Bench.Missing(Bench.Places(Path.GetDirectoryName(Game())), DateTime.Now) : "";
+            var missing = words == null && benches.Count == 0 ? Bench.Missing(BenchPlaces(), DateTime.Now) : "";
             Func<string> report = () =>
             {
                 var name = Text.Nickname(nickname) == "" ? "(your nickname)" : Text.Nickname(nickname);

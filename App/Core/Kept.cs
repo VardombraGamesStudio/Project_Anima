@@ -9,6 +9,28 @@ using System.Threading.Tasks;
 
 namespace AnimaTools
 {
+    /// <summary>The benchmark file someone picked by hand, so it's still there the next time the app opens. The place stays on this PC and is never in the report.</summary>
+    class PickedFile
+    {
+        readonly string path;
+        public PickedFile(string folder) { path = Path.Combine(folder, "picked-benchmark.txt"); }
+
+        /// <summary>The file, or null if there's none.</summary>
+        public string Read()
+        {
+            try
+            {
+                var file = new FileInfo(path);
+                if (!file.Exists || file.Length > 2000) return null;
+                var picked = File.ReadAllText(path).Trim();
+                return picked != "" && Path.IsPathRooted(picked) ? picked : null;
+            }
+            catch { return null; }
+        }
+
+        public void Write(string picked) { try { Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllText(path, picked); } catch { } }   // then they pick it again next time
+    }
+
     /// <summary>
     /// Remembers how each test went, in a small file on this PC, so the next time can be compared with it.
     /// Handy after cleaning out the dust: did it really get cooler?

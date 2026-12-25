@@ -5,6 +5,9 @@ This is an early version. Each build also has its own date, which the app shows 
 ## 1.0.0-alpha.11
 
 - The game's benchmark is found wherever the game saved it. If something keeps the game from writing on your desktop, it saves in its own folder instead. Before, the app only looked there when the game was installed next to it, and under one name.
+- It also looks in OneDrive's desktop and documents, and a result you picked by hand is still there after you close the app.
+- The tester has its own icon, made from the game's art.
+- No benchmark? Then the report and the results page say where it looked and what it saw.
 
 ## 1.0.0-alpha.10
 
