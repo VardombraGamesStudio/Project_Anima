@@ -157,7 +157,7 @@ namespace AnimaTools
             Func<string> report = () =>
             {
                 var name = Text.Nickname(nickname) == "" ? "(your nickname)" : Text.Nickname(nickname);
-                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times);
+                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times, found.Cut.Words);
             };
             var preview = Look.Type("The report, exactly as it will be saved or sent", report(), true, true);
             preview.FontFamily = Look.Mono;

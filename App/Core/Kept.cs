@@ -73,6 +73,78 @@ namespace AnimaTools
     }
 
     /// <summary>
+    /// A test that never finished. The note of that test gets cleared, so this keeps it in its own small file for the report,
+    /// and looks up if Windows wrote down that the whole PC restarted.
+    /// </summary>
+    class CutTest
+    {
+        const string FileName = "cut-off.txt";
+        public string Key = "";
+        /// <summary>Windows listed a sudden restart after that test began.</summary>
+        public bool Restarted;
+        /// <summary>One sentence for the report, or empty if nothing was cut off lately.</summary>
+        public string Words = "";
+
+        public static void Keep(string folder, string key, string when)
+        {
+            try { Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(folder, FileName), key + " " + when); } catch { }
+        }
+
+        /// <summary>Once that test passes, it's old news.</summary>
+        public static void Forget(string folder) { try { File.Delete(Path.Combine(folder, FileName)); } catch { } }
+
+        public static CutTest Find(string folder, IWindows win, string cpu, DateTime now)
+        {
+            var cut = new CutTest();
+            DateTime when;
+            try
+            {
+                var file = new FileInfo(Path.Combine(folder, FileName));
+                if (!file.Exists || file.Length > 100) return cut;
+                var found = Regex.Match(File.ReadAllText(file.FullName), @"^(slot|gpu|ram|cpu) (\d{4}-\d\d-\d\d \d\d:\d\d)$");
+                if (!found.Success || !DateTime.TryParseExact(found.Groups[2].Value, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out when)) return cut;
+                if (when > now || (now - when).TotalDays > Settings.Days) return cut;
+                cut.Key = found.Groups[1].Value;
+            }
+            catch { return cut; }
+            cut.Words = "the " + (cut.Key == "slot" ? "card slot" : cut.Key == "gpu" ? "graphics card" : cut.Key == "ram" ? "memory" : "processor") + " test that started on " + when.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " never finished. ";
+            try
+            {
+                // Windows writes this down when it starts up again, so it can be a while later.
+                var restart = win.Records("System", "Microsoft-Windows-Kernel-Power", new[] { 41 }, null).Where(r => r.When >= when && (r.When - when).TotalHours <= 24).OrderBy(r => r.When).FirstOrDefault();
+                cut.Restarted = restart != null;
+                cut.Words += restart == null ? "Windows didn't list a sudden restart in the day after it" : "Windows listed a sudden restart after it, at " + restart.When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + Screen(restart, cpu);
+            }
+            catch { cut.Words += "Windows' list of sudden restarts could not be read"; }
+            return cut;
+        }
+
+        /// <summary>Like " (blue screen 0x124, the processor's own code 0x0400, internal timer)".</summary>
+        static string Screen(Record record, string cpu)
+        {
+            uint code;
+            if (!uint.TryParse(PcCheck.Value(record, 0), out code) || code == 0) return " (no blue screen code)";
+            var words = " (blue screen 0x" + code.ToString("X");
+            // 0x124 with a first number of 0 comes from the processor. The last number then holds its error code, in the low 16 bits.
+            if (code == 0x124 && Hex(record, 1) == 0 && Hex(record, 4) is ulong last) words += ", the processor's own code 0x" + (last & 0xFFFF).ToString("X4") + Meaning((uint)last & 0xEFFF, cpu);
+            return words + ")";
+        }
+
+        static ulong? Hex(Record record, int number)
+        {
+            var m = Regex.Match(PcCheck.Value(record, number), @"^0x([0-9a-fA-F]{1,16})$");
+            return m.Success ? ulong.Parse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture) : (ulong?)null;
+        }
+
+        /// <summary>From the machine check chapter of Intel's manual, so only for Intel.</summary>
+        static string Meaning(uint code, string cpu)
+        {
+            if ((cpu ?? "").IndexOf("Intel", StringComparison.OrdinalIgnoreCase) < 0) return "";
+            return code == 0x400 ? ", internal timer" : code == 5 ? ", internal parity" : (code & 0xFF00) == 0x100 ? ", cache" : (code & 0xF800) == 0x800 ? ", bus" : "";
+        }
+    }
+
+    /// <summary>
     /// If this app breaks and closes, it first writes down where it broke. Next time it opens, it shows that note
     /// and asks if you want to tell the dev. Only names from the app's own code are in it.
     /// </summary>

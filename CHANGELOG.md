@@ -2,6 +2,11 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.7
+
+- The processor test is gentler. It still keeps every core busy, a bit harder than a game does, but without the heavy math that stress tests use. It can miss a problem that only shows at full power.
+- If a test never finished, the report says which one and when, and if Windows listed a sudden restart or blue screen after it.
+
 ## 1.0.0-alpha.6
 
 **Fixed**

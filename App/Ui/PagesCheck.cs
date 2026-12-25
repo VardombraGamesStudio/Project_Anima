@@ -13,7 +13,7 @@ using System.Windows.Threading;
 namespace AnimaTools
 {
     /// <summary>Everything one check found.</summary>
-    class Found { public Pc Pc = new Pc(); public List<Part> Parts = new List<Part>(); public Score Score; public TuneUp Path; public DateTime When, TestsFrom, TestsTo; public bool ByItself, DeepAgain; public string DeepNote = "";
+    class Found { public Pc Pc = new Pc(); public List<Part> Parts = new List<Part>(); public Score Score; public TuneUp Path; public DateTime When, TestsFrom, TestsTo; public bool ByItself, DeepAgain; public string DeepNote = ""; public CutTest Cut = new CutTest();
         /// <summary>For the report, so the dev can see if a game was running at the same time.</summary>
         public string Times { get { return Report.Times(When, TestsFrom, TestsTo, ByItself); } } }
 
@@ -83,6 +83,7 @@ namespace AnimaTools
                     }
                     Now(() => { states[at].Text = worked ? "done" : "skipped"; states[at].Foreground = worked ? Look.Moss : Look.Gold; });
                 }
+                now.Cut = CutTest.Find(DropBox.Pasted, win, now.Pc.Cpu, now.When);
                 if (helper != null)
                 {
                     Now(() => { words.Text = "Waiting for the deeper look. Did Windows ask you something?"; });
@@ -135,7 +136,15 @@ namespace AnimaTools
         }
 
         /// <summary>Works out the steps again, after a check or a test.</summary>
-        void Rethink() { found.Path = new TuneUp(found.Pc, key => tests.First(t => t.Key == key).Result, DateTime.Now); }
+        void Rethink()
+        {
+            found.Path = new TuneUp(found.Pc, key =>
+            {
+                var result = tests.First(t => t.Key == key).Result;
+                // A test that took the whole PC down counts as a crash, until that test has a new result.
+                return result == Outcome.Skipped && found.Cut.Restarted && found.Cut.Key == key ? Outcome.Crashed : result;
+            }, DateTime.Now);
+        }
 
         // ---- TESTING ----
         void RunTests(List<HardwareTest> list)
@@ -200,7 +209,8 @@ namespace AnimaTools
                 note.Save(test.Key);
                 CrashNote.Doing = "the " + Lower(test.Key) + " test";
                 try { test.Start(); } finally { note.Remove(); CrashNote.Doing = ""; }
-                last.Compare(test, test.Key == "gpu" ? found.Pc.CardNames : test.Key == "cpu" ? found.Pc.Cpu : Math.Round(found.Pc.Ram) + " GB", DateTime.Now);
+                if (test.Result == Outcome.Passed && found.Cut.Key == test.Key) CutTest.Forget(DropBox.Pasted);
+                last.Compare(test, test.Key == "gpu" ? found.Pc.CardNames : test.Key == "cpu" ? found.Pc.Cpu + " (medium)" : Math.Round(found.Pc.Ram) + " GB", DateTime.Now);
                 return true;
             }, ok =>
             {

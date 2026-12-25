@@ -564,6 +564,25 @@ namespace AnimaTools
             Is("a strange note is ignored", new TestNote(folder).CutKey == null);
             new TestNote(folder).Remove(); Is("someone else's file in there stays", File.Exists(Path.Combine(folder, "mine.txt")));
             Directory.Delete(folder, true);
+
+            // A test that never finished, and a PC that restarted during it.
+            var win = new FakeWindows(); var start = new DateTime(2026, 12, 24, 21, 59, 0); var intel = "Intel Core i9-9900K";
+            Func<string, CutTest> find = cpu => CutTest.Find(folder, win, cpu, start.AddMinutes(30));
+            Is("nothing was cut off", find(intel).Words == "" && find(intel).Key == "");
+            CutTest.Keep(folder, "cpu", "2026-12-24 21:59");
+            Is("a cut-off test is in the report", find(intel).Key == "cpu" && !find(intel).Restarted && find(intel).Words == "the processor test that started on 2026-12-24 21:59 never finished. Windows didn't list a sudden restart in the day after it");
+            win.Add("Microsoft-Windows-Kernel-Power", 41, 1, start.AddMinutes(-90), 1, "0");
+            Is("an older restart doesn't count", !find(intel).Restarted);
+            win.Add("Microsoft-Windows-Kernel-Power", 41, 1, start.AddMinutes(4), 1, "292", "0x0", "0xffffb58a12345678", "0xbe000000", "0x800400");
+            Is("the restart and its code are in there", find(intel).Restarted && find(intel).Words.EndsWith("Windows listed a sudden restart after it, at 2026-12-24 22:03 (blue screen 0x124, the processor's own code 0x0400, internal timer)"));
+            Is("only Intel's codes get a name", find("AMD Ryzen 7 5800X").Words.EndsWith("the processor's own code 0x0400)"));
+            Is("the report has a line for it", Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", find(intel).Words).Contains("\r\nCut off: the processor test that started on"));
+            win.Broken = true; Is("an unread list is said as unread", !find(intel).Restarted && find(intel).Words.EndsWith("could not be read")); win.Broken = false;
+            Is("after 30 days it's gone", CutTest.Find(folder, win, intel, start.AddDays(31)).Words == "");
+            File.WriteAllText(Path.Combine(folder, "cut-off.txt"), "cpu 2026-12-24 21:59 && calc"); Is("a strange cut-off note is ignored", find(intel).Words == "");
+            CutTest.Forget(folder); Is("a pass clears it", !File.Exists(Path.Combine(folder, "cut-off.txt")));
+            Directory.Delete(folder, true);
+            Is("the processor test leaves out the heavy math", CpuTest.Routine(new Pc { Cores = 8, Threads = 16 }) == " -i 15" && CpuTest.Routine(new Pc { Cores = 8, Threads = 8 }) == " -i 14" && CpuTest.Routine(new Pc()) == " -i 14");
         }
 
         /// <summary>The memory test runs for real here, but short and small.</summary>

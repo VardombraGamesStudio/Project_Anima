@@ -59,6 +59,7 @@ namespace AnimaTools
         {
             var crash = CrashNote.Read(DropBox.Pasted);
             if (crash == null && note.CutKey == null) return false;
+            if (note.CutKey != null) CutTest.Keep(DropBox.Pasted, note.CutKey, note.CutWhen);
             Action leave = () => { CrashNote.Forget(DropBox.Pasted); note.Remove(); };
             var during = note.CutKey != null ? "the **" + Lower(note.CutKey) + " test**, which started at " + note.CutWhen : "";
             var view = Look.Stack(crash != null

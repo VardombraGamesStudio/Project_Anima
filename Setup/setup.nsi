@@ -23,8 +23,8 @@ AllowRootDirInstall true   ; E:\ is fine to pick, it makes its own folder there
 ; ---- SETTINGS ----
 !define NAME "Project Anima"
 !define MAKER "Vardombra Games"
-!define VERSION "1.0.0-alpha.6"
-!define NUMBER "1.0.0.6"
+!define VERSION "1.0.0-alpha.7"
+!define NUMBER "1.0.0.7"
 !define EMAIL "vardombragames@proton.me"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VardombraGames.ProjectAnima"
 
@@ -1119,6 +1119,7 @@ Section "Uninstall"
   ; What the app remembers: the last test results, and where it broke if it did.
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\last-results.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\crash-note.txt"
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\cut-off.txt"
   ; The drop box code or server code, if one was pasted into the app.
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\drop-box.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\server-code.bin"

@@ -189,7 +189,7 @@ namespace AnimaTools
             if (Live.Rest != null) facts.Add("before: " + Live.Rest.Words + " (" + Live.Rest.State + ")");
             if (Live.Link != null) facts.Add("at work: " + Live.Link.Words + " (" + Live.Link.State + ")");
             if (Key == "slot" && Live.Looks > 0) facts.Add(Text.Many(Live.Looks, "look") + " while it was drawing");
-            if (Live.Bursts > 0) facts.Add(Live.Bursts + " of " + Settings.CpuRounds.Length + " bursts done");
+            if (Live.Bursts > 0) facts.Add(Live.Bursts + " of " + Settings.CpuRounds.Length + " bursts done, medium load");
             if (Live.ClockHigh > 0) facts.Add("speed " + Clocks());
             if (Live.Fast > 0) facts.Add("speed " + Speeds());
             if (Key == "gpu" && Live.Looks > 0) facts.Add("slowed by heat in " + Live.HotLooks + " of " + Live.Looks + " looks");
@@ -366,7 +366,7 @@ namespace AnimaTools
     }
 
     /// <summary>
-    /// Processor: FIRESTARTER does heavy math on every core, and each core's answers are compared with its neighbor's.
+    /// Processor: FIRESTARTER does math on every core, and each core's answers are compared with its neighbor's.
     /// Windows won't tell a normal program how hot the processor is. So this runs in short bursts with rests, and
     /// watches the speed instead. A processor that gets too hot slows itself down.
     /// </summary>
@@ -374,34 +374,29 @@ namespace AnimaTools
     {
         public CpuTest(IWindows win, Pc pc, ToolFolder tools, string notes) : base(win, pc, tools, notes)
         {
-            Key = "cpu"; Name = Short = "Processor"; Hint = "The hot one. Skip it if you overclock"; Picked = false;
+            Key = "cpu"; Name = Short = "Processor"; Hint = "Gets warm, a bit harder than a game"; Picked = false;
             Uses = "This runs **" + ToolFolder.CpuTool + "**, an open source program. You can follow along below.";
-            Does = "Hard math on every core, harder than any game, where the cores check each other's answers. It runs in four short bursts with a rest after each one.";
-            Feel = "This is the heaviest test. Your processor gets hot and loud. A PC with weak cooling or a shaky overclock can freeze or restart.";
-            SkipIf = "your PC is overclocked, runs hot, or has been restarting by itself.";
+            Does = "Math on every core at once, a bit harder than a game, where the cores check each other's answers. It runs in four short bursts with a rest after each one.";
+            Feel = "Your processor gets warm and its fans get loud. A PC with weak cooling or a shaky overclock can still freeze or restart.";
+            SkipIf = "your PC runs hot, has been restarting by itself, or your overclock isn't stable.";
         }
 
         public override int Seconds { get { return Settings.CpuRounds.Sum() + Settings.CpuRest * (Settings.CpuRounds.Length - 1); } }
 
         protected override string PassedMeaning()
         {
-            return "No mistakes in " + Live.Bursts + " bursts." + (Live.Fast > 0 ? " Its speed was " + Speeds() + "." + (Live.Fast > 100 ? " Above 100% is boost, and that's normal." : "") : "");
+            return "No mistakes in " + Live.Bursts + " bursts." + (Live.Fast > 0 ? " Its speed was " + Speeds() + "." + (Live.Fast > 100 ? " Above 100% is boost, and that's normal." : "") : "") + " This is a medium test, so it can miss a problem that only shows at full power.";
         }
 
         protected override string Ready() { return Missing(ToolFolder.CpuTool) ?? ((Pc.Threads > 0 ? Pc.Threads : Environment.ProcessorCount) < 2 ? "It needs a processor with at least 2 threads." : null); }
 
         protected override void Run() { Live.Result = Tools.Use(ToolFolder.CpuTool, Work, Outcome.Changed); Pc.CpuSlowed = Live.Slowed; }
 
-        /// <summary>Picks a routine that suits this kind of processor and keeps memory use small, about 100 MB per thread.</summary>
-        public static string Routine(Pc pc)
-        {
-            var both = pc.Threads > pc.Cores;
-            Func<string, bool> cpu = p => Regex.IsMatch(pc.Cpu, p, RegexOptions.IgnoreCase);
-            // Processors from before 2013 can't do either one, so the program picks for them.
-            if (cpu(@"i[3579]-[23]?\d{3}\w?\b")) return "";
-            if (cpu("AMD Ryzen")) return both ? " -i 22" : " -i 21";
-            return cpu("Intel.*(i[3579]-|Ultra)") ? (both ? " -i 3" : " -i 2") : "";
-        }
+        /// <summary>
+        /// The program's SSE2 routine. It keeps every core busy, but leaves out the wide AVX math that makes stress tests draw so much power.
+        /// Every 64-bit processor can do it. 14 is for one thread per core, 15 for two.
+        /// </summary>
+        public static string Routine(Pc pc) { return pc.Threads > pc.Cores ? " -i 15" : " -i 14"; }
 
         Outcome Work(string path)
         {
