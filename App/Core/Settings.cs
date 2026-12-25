@@ -6,7 +6,7 @@ namespace AnimaTools
     static partial class Settings
     {
         /// <summary>The tester's own version. It has nothing to do with the game's. Common.props has the same one, and Setup/build.py checks that.</summary>
-        public const string Version = "1.0.0-alpha.9";
+        public const string Version = "1.0.0-alpha.10";
         /// <summary>Goes up when the lines of the report change in a way that someone who reads them has to know about.</summary>
         public const int ReportFormat = 2;
         public const string Maker = "Vardombra Games";

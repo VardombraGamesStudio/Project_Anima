@@ -2,6 +2,11 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## 1.0.0-alpha.10
+
+- The app opens in full screen. Esc or "Leave full screen" makes it a normal window, F11 brings full screen back, and "Minimize" and "Close" are in the top right corner.
+- The tests start big, with every step, the notes box, the time left and the Stop button in view. "Show it in the corner" makes them small.
+
 ## 1.0.0-alpha.9
 
 - "Look deeper" could fail the first time after an update, because its file was still in use, most likely by virus protection looking at it. Now it waits up to 20 seconds for the file and tries again.

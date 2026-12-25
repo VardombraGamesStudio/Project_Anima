@@ -11,7 +11,8 @@ namespace AnimaTools
 {
     /// <summary>
     /// The panel in the bottom left corner while a test runs: how warm and fast the part is right now.
-    /// "Details" adds which program runs and a log with every step. "Full screen" makes it fill the screen.
+    /// "Details" adds which program runs and a log with every step. It starts big, over the whole
+    /// window, and "Show it in the corner" makes it small.
     /// </summary>
     class TestPanel : Grid
     {
@@ -28,13 +29,16 @@ namespace AnimaTools
         int seen;
 
         /// <summary>Open or not, for the whole run, so the next test looks the same as this one.</summary>
-        public static bool Details, Full;
-        /// <summary>The window has to go in or out of full screen.</summary>
-        public event Action Changed = () => { };
+        public static bool Details, Full = true;
+        /// <summary>The notes, and their place on the page behind this panel.</summary>
+        readonly UIElement jot;
+        readonly Border jotThere, jotHere = new Border { Margin = new Thickness(36, 6, 0, 0) };
 
-        public TestPanel(HardwareTest test)
+        public TestPanel(HardwareTest test, UIElement jot, Border jotThere)
         {
             this.test = test;
+            this.jot = jot;
+            this.jotThere = jotThere;
             AutomationProperties.SetName(this, "Test: " + test.Name);
             title = Look.Heading(test.Name, 21);
             uses = Look.Say(test.Uses, null, 13.5, 6);
@@ -58,12 +62,18 @@ namespace AnimaTools
             last.FontFamily = Look.Mono;
             last.Margin = new Thickness(0, 8, 0, 0);
             details = Look.Press("Details", () => { Details = !Details; Arrange(); });
-            full = Look.Press("Full screen", () => { Full = !Full; Arrange(); Changed(); });
+            full = Look.Press("Full screen", () => { Full = !Full; Arrange(); });
             stop = Look.Press("Stop this test", () => { test.Live.Stop = true; stop.IsEnabled = false; }, true);
             var buttons = Look.Row(12, details, full, stop);
             var rows = new UIElement[] { Look.Ends(title, left), uses, tiles, graph, log, last, buttons };
+            inside.ColumnDefinitions.Add(new ColumnDefinition());
+            inside.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            SetRow(jotHere, 4);
+            SetColumn(jotHere, 1);
+            inside.Children.Add(jotHere);
             for (var i = 0; i < rows.Length; i++)
             {
+                if (rows[i] != log) SetColumnSpan(rows[i], 2);
                 inside.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 SetRow(rows[i], i);
                 inside.Children.Add(rows[i]);
@@ -81,6 +91,9 @@ namespace AnimaTools
         public void Arrange()
         {
             var open = Details || Full;
+            (Full ? jotThere : jotHere).Child = null;
+            (Full ? jotHere : jotThere).Child = jot;
+            inside.ColumnDefinitions[1].Width = Full ? new GridLength(.55, GridUnitType.Star) : new GridLength(0);
             SetColumnSpan(this, Full ? 2 : 1);
             HorizontalAlignment = Full ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
             VerticalAlignment = Full ? VerticalAlignment.Stretch : VerticalAlignment.Bottom;
@@ -99,12 +112,13 @@ namespace AnimaTools
             inside.RowDefinitions[4].Height = open ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
             details.Visibility = Full ? Visibility.Collapsed : Visibility.Visible;
             details.Content = Details ? "Hide details" : "Details";
-            full.Content = Full ? "Leave full screen (Esc)" : "Full screen";
+            full.Content = Full ? "Show it in the corner" : "Make it big";
+            log.FontSize = Full ? 13 : 12;
             log.ScrollToEnd();
         }
 
         /// <summary>The time that's left, in words. The page knows that.</summary>
-        public void Say(string words) { left.Text = words; }
+        public void Say(string words, string which = "") { left.Text = (Full && which != "" ? which + ", " : "") + words; }
 
         /// <summary>Puts in the newest numbers, and the lines that are new since the last look.</summary>
         void More()

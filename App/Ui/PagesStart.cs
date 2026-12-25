@@ -159,7 +159,7 @@ namespace AnimaTools
             var left = Look.Heading(wait + " seconds", 44, 6, Look.Ember);
             go = Look.Press("Start now", () => { clock.Stop(); RunTests(picked); }, true);
             hold = Look.Press("Wait for me", () => { clock.Stop(); hold.IsEnabled = false; top.Text = "Take your time"; left.Text = "Waiting for you"; });
-            var view = Look.Stack(top, left, Look.Say("First up: " + string.Join(", then ", picked.Select(t => "**" + t.Name + "**")) + ". You can follow each one in the bottom left corner.", null, 15, 8));
+            var view = Look.Stack(top, left, Look.Say("First up: " + string.Join(", then ", picked.Select(t => "**" + t.Name + "**")) + ". You see every step while they run.", null, 15, 8));
             if (BigOnes() != "") view.Children.Add(Look.Stack(Look.Divider(16, 12), Look.Heading("Close the big programs first", 20, 0, Look.Gold), Look.Say(BigOnes() + " Need longer? Press **Wait for me**.", null, 14.5, 3)));
             Show("Tests are next", "**The PC check is done.** Now save your work and close your games.", "Changed your mind? \"Skip the tests\" goes to your results.", view, Look.Row(0, go, hold, Look.Press("Skip the tests", () => { clock.Stop(); Results(0); })), true, false);
             clock.Tick += (s, e) => { if (--wait > 0) left.Text = Text.Many(wait, "second"); else { clock.Stop(); found.ByItself = true; RunTests(picked); } };
@@ -182,7 +182,7 @@ namespace AnimaTools
                 middle.Children.Add(Look.Stack(Look.Heading("Which graphics card?", 20, middle.Children.Count == 0 ? 0 : 16), Look.Say("You have " + cards.Count + " NVIDIA cards. The tests look at one at a time.", null, 14.5, 3), Look.Row(8, choose)));
             }
             foreach (var test in picked) middle.Children.Add(About(test));
-            middle.Children.Add(Fact("What will you see?", "A panel in the bottom left corner shows how it goes. **Details** says which program runs and lists every step, and **Full screen** makes it big. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
+            middle.Children.Add(Fact("What will you see?", "A big panel shows how it goes, which program runs and every step. **Show it in the corner** makes it small. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
             if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes about 20 seconds, and shows you everything."));
             Show("Find weak parts", (next ? "**The PC check is done.** Now the tests. These don't just look, they make" : "This one doesn't just look. It makes") + " your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,
                 Look.Stack(Agree("These tests **push your PC hard**. It could get hot, freeze or restart, and you could **lose work you didn't save**.", "You run them **by choice and at your own risk**.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),

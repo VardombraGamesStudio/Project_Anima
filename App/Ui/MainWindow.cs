@@ -40,39 +40,51 @@ namespace AnimaTools
             Height = (Tall + 39) * fit;
             MinWidth = 720;
             MinHeight = 480;
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            // This is where the window goes when someone leaves full screen.
+            Left = room.Left + (room.Width - Width) / 2;
+            Top = room.Top + (room.Height - Height) / 2;
 
             var back = Look.Picture("background.jpg");
-            if (back != null) all.Children.Add(new Image { Source = back, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom });
+            var art = new Image { Source = back, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+            all.Children.Add(art);
             page.LayoutTransform = zoom;
             all.Children.Add(page);
+            // Full screen has no title bar, so its buttons are here, on top of every page.
+            foreach (var link in new[] { Look.Link("Leave full screen (Esc)", () => FullScreen(false), 12.5), Look.Link("Minimize", () => WindowState = WindowState.Minimized, 12.5), Look.Link("Close", Close, 12.5) }) { link.Margin = new Thickness(18, 0, 0, 0); corner.Children.Add(link); }
+            corner.LayoutTransform = zoom;
+            all.Children.Add(corner);
             Content = all;
             all.SizeChanged += (s, e) =>
             {
                 var scale = Math.Min(all.ActualWidth / Wide, all.ActualHeight / Tall);
                 if (scale <= 0) return;
                 zoom.ScaleX = zoom.ScaleY = scale;
+                // Very wide screens cut off part of the picture. Then it's the feet and not the head.
+                art.VerticalAlignment = all.ActualWidth > all.ActualHeight * 2 ? VerticalAlignment.Top : VerticalAlignment.Bottom;
                 page.Width = all.ActualWidth / scale;
                 page.Height = all.ActualHeight / scale;
             };
             SourceInitialized += (s, e) => DarkTitle(this);
             Closing += (s, e) => { notes.Finish(); if (running != null) { running.Live.Stop = true; note.Remove(); } Music.Held = true; };
-            PreviewKeyDown += (s, e) => { if (e.Key != Key.Escape || WindowStyle != WindowStyle.None) return; e.Handled = true; TestPanel.Full = false; FullScreen(false); var panel = page.Children.OfType<TestPanel>().FirstOrDefault(); if (panel != null) panel.Arrange(); };
+            PreviewKeyDown += (s, e) => { if (e.Key == Key.F11) FullScreen(WindowStyle != WindowStyle.None); else if (e.Key == Key.Escape && WindowStyle == WindowStyle.None) FullScreen(false); else return; e.Handled = true; };
+            FullScreen(true);
             tests = NewTests(new Pc());
             if (!CutOff()) Home();
         }
 
+        readonly StackPanel corner = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 60, 0) };
         WindowState before;
         /// <summary>Over the whole screen without a title bar, or back to how it was.</summary>
         void FullScreen(bool on)
         {
             if (on == (WindowStyle == WindowStyle.None)) return;
-            if (on) before = WindowState;
+            if (on) before = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
             // Windows only covers the taskbar if the window wasn't already maximized.
             WindowState = WindowState.Normal;
             WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
             ResizeMode = on ? ResizeMode.NoResize : ResizeMode.CanResize;
             WindowState = on ? WindowState.Maximized : before;
+            corner.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>Asks Windows for a dark title bar. Older versions just keep theirs.</summary>

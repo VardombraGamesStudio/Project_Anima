@@ -162,8 +162,6 @@ namespace AnimaTools
                 {
                     try { RealWindows.StayAwake(false); } catch { }
                     Music.Held = false;
-                    TestPanel.Full = false;
-                    FullScreen(false);
                     note.CutKey = null;
                     found.TestsTo = DateTime.Now;
                     Rethink();
@@ -220,12 +218,15 @@ namespace AnimaTools
             var hint = Look.Say("", Look.Dust, 13);
             var box = NoteBox(hint);
             box.Height = 118;
+            // The notes sit on the page, or in the panel while that covers the page.
+            var jot = Look.Stack(Look.Heading("Notes for the dev", 20), Look.Say("Loud fans? A flicker? A stutter? Write it down here.", null, 14.5, 2), box, hint);
+            var jotHere = new Border { Margin = new Thickness(0, 16, 0, 0) };
             var middle = Look.Stack(Look.Ends(Look.Heading(test.Name, 30), count), Look.Say(test.Does, null, 15, 6), bar, status, facts,
                 Look.Divider(18, 12), Look.Say("You can leave it alone, but don't use the PC for anything important. It stops by itself at the first mistake, when something gets too hot, or when the time is up. **Stop this test** is in the panel on the left and works right away.", null, 14.5),
-                Look.Heading("Notes for the dev", 20, 16), Look.Say("Loud fans? A flicker? A stutter? Write it down here.", null, 14.5, 2), box, hint);
+                jotHere);
             Show(test.Key == "slot" ? "Waking it up" : "Working hard", test.Feel, "", middle, null, true, false);
 
-            var panel = new TestPanel(test);
+            var panel = new TestPanel(test, jot, jotHere);
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             timer.Tick += (s, e) =>
             {
@@ -239,13 +240,12 @@ namespace AnimaTools
                 if (live.Clock > 0) seen.Add("Speed: " + live.Clock + " MHz");
                 if (live.Slowed == Slowed.Heat) seen.Add("It's slowing down because of heat");
                 if (live.Fast > 0) seen.Add("Speed: " + (live.Slow == live.Fast ? "" : live.Slow + "% to ") + live.Fast + "% of its base speed");
-                panel.Say(live.Stop ? "Stopping..." : live.Part <= 0 ? "Getting ready..." : Clock(left) + " left");
+                panel.Say(live.Stop ? "Stopping..." : live.Part <= 0 ? "Getting ready..." : Clock(left) + " left", list.Count > 1 ? "test " + number + " of " + list.Count : "");
                 count.Text = "test " + number + " of " + list.Count + (rest > 0 && live.Part > 0 ? ", about " + Text.Many((int)Math.Ceiling((left + rest) / 60), "minute") + " in all" : "");
                 facts.Text = live.Part <= 0 ? "" : string.Join(". ", seen) + ".";
                 facts.Foreground = live.Slowed == Slowed.Heat ? Look.Gold : Look.Dust;
             };
             timer.Start();
-            panel.Changed += () => FullScreen(TestPanel.Full);
             page.Children.Add(panel);
             Later(() =>
             {

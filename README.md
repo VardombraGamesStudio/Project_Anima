@@ -26,7 +26,7 @@ Windows or your antivirus may still say it doesn't know the app, because it's ne
 
 - **Checks your PC.** It reads your parts, game settings and crash history, and gives your PC a score out of 5. This part only reads.
 - **Looks deeper, if you want.** It also counts Windows errors and crash files, and reads how worn your drives are. **This part needs admin, so Windows asks you for it.** It's the only part of the app that does, it only reads, and it's off until you tick it.
-- **Finds weak parts.** Four tests check your graphics card's slot and memory, your RAM and your processor. The slot test is short and light, and the other three work hard. Each one is optional, shows what it does in a panel you can open up or make full screen, and stops whenever you want.
+- **Finds weak parts.** Four tests check your graphics card's slot and memory, your RAM and your processor. The slot test is short and light, and the other three work hard. Each one is optional, shows what it does while it runs, and stops whenever you want.
 - **Watches the heat.** It logs speeds, and temperatures where Windows or your card shares them. If a part slows down because it's too warm, it says so and tells you what to check, like dust, fans, the pump or the paste.
 - **Is honest about what it can't know.** The heat, slot and Resizable BAR checks for graphics cards only work on NVIDIA cards for now. Passing a test means it didn't find a problem, not that the part is perfect.
 - **Compares with last time.** The last test results stay in a small file on your PC, so you can see if cleaning it really helped.
