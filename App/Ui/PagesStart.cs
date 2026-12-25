@@ -45,10 +45,13 @@ namespace AnimaTools
             var choices = game == null ? new List<PlayChoice>() : PlayChoice.Read(Path.GetDirectoryName(game));
             if (choices.Count == 0) choices.Add(new PlayChoice { Name = "Play" });
             var pick = 0;
-            var play = Look.Press("Play", () => Play(choices[pick].Tells));
+            var extras = new StackPanel { Orientation = Orientation.Horizontal };
+            if (choices.Any(c => c.Bench) || Benches().Count > 0) { var link = Look.Link("Benchmark results", () => ShowBench(), 13.5); link.Margin = new Thickness(0, 0, 16, 0); extras.Children.Add(link); }
+            extras.Children.Add(Look.Link("My notes", MyNotes, 13.5));
+            var play = Look.Press("Play", () => Play(choices[pick]));
             play.IsEnabled = game != null;
-            var plays = Look.Row(13, choices.Count > 1 ? Look.Choose("What to play", choices.Select(c => c.Name), 186, i => pick = i) : null, play, Look.Press("Report a problem", () => Problem("")), Look.Press("My notes", MyNotes));
-            steps.Children.Add(Step("3", Look.Dust, "Play the test build", game == null ? "not installed yet" : "",
+            var plays = Look.Row(13, choices.Count > 1 ? Look.Choose("What to play", choices.Select(c => c.Name), 186, i => pick = i) : null, play, Look.Press("Report a problem", () => Problem("")));
+            steps.Children.Add(Step("3", Look.Dust, "Play the test build", extras,
                 game == null ? "The game isn't on this PC yet. The dev will send it when it's ready." : "Play like you normally would. Found something weird? Tell the dev.", null, plays));
             Show(null, "Thanks for testing. Three things to do, starting at the top. Don't mind the skeleton.",
                 "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".\nVersion " + Settings.Version, steps);
@@ -203,10 +206,10 @@ namespace AnimaTools
             catch { return null; }
         }
 
-        void Play(string tells)
+        void Play(PlayChoice choice)
         {
             var game = Game();
-            try { if (game != null) { Process.Start(new ProcessStartInfo { FileName = game, Arguments = tells, WorkingDirectory = Path.GetDirectoryName(game), UseShellExecute = true }); Music.On = false; Home(); } }
+            try { if (game != null) { Process.Start(new ProcessStartInfo { FileName = game, Arguments = choice.Tells, WorkingDirectory = Path.GetDirectoryName(game), UseShellExecute = true }); Music.On = false; if (choice.Bench) ShowBench(DateTime.Now); else Home(); } }
             catch { Notice("The game didn't start", "Windows couldn't open it. Try installing it again, or tell the dev: " + Settings.Email); }
         }
 

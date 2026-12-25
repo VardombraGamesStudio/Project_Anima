@@ -597,6 +597,24 @@ namespace AnimaTools
             mine.Change(" "); mine.Finish(); Is("empty notes leave no file", Directory.GetFiles(folder).Length == 0);
             var trouble = false; var stuck = new Notes(Path.Combine(folder, "a\0b")); stuck.Said = ok => trouble = !ok; stuck.Change("x"); stuck.Finish(); Is("it says so if notes can't be saved", trouble && stuck.Text == "x");
             Directory.Delete(folder, true);
+            // The game's benchmark. The first one is what a real run wrote.
+            var real = "{\"Player\":\"Benchmark\",\"Date\":\"2026-12-24 17-47\",\"Average FPS\":\"73.7\",\"Base FPS (before frame generation)\":\"73.7\",\"Frame generation\":\"Off (not available yet)\",\"Graphics preset\":\"Epic\",\"Upscaler\":\"TSR (Unreal's own)\",\"1% low FPS\":\"25.9\",\"Slowest frame in ms\":\"87\",\"Stutter spots (time, length, where in metres)\":\"50.6 s, 50.3 ms, at X -162 Y -545 Z 18\",\"Limited by\":\"Graphics card (estimate)\",\"Window size\":\"1920x1080\",\"PC details and notes\":\"Double-click PC Info.bat\",\"Render scale in percent\":\"100\",\"Hardware ray tracing\":\"Off\",\"Map\":\"BENCH\",\"Game version\":\"0.3\"}";
+            Action<string, string> put = (name, text) => { var to = Directory.CreateDirectory(Path.Combine(folder, "Project Anima Performance", name)).FullName; File.WriteAllText(Path.Combine(to, "Summary.txt"), text); };
+            var ran = new DateTime(2026, 12, 24, 18, 0, 0); Func<List<Bench>> runs = () => Bench.Find(new[] { folder, Path.Combine(folder, "nowhere") }, ran);
+            Is("no benchmark yet", runs().Count == 0);
+            put("Benchmark 2026-12-24 17-47", real); var one = runs();
+            Is("a finished benchmark is found", one.Count == 1 && one[0].Mode == "Software" && one[0].Value("Average FPS") == "73.7" && one[0].Settings == "Epic settings, 1920 x 1080, render scale 100%");
+            put("Somebody's run 2026-12-24 17-50", real); put("Benchmark of someone", real); put("Problem Marks", real); Is("other folders are left alone", runs().Count == 1);
+            put("Benchmark 2026-12-24 17-52", real.Replace("\"Benchmark\"", "\"Some Name\"")); put("Benchmark 2026-12-24 17-53", real.Substring(0, 300)); put("Benchmark 2026-12-24 17-54", real.Replace("73.7", "fast")); put("Benchmark 2026-12-24 17-55", "");
+            Is("a recording with a name, an unfinished file and nonsense don't count", runs().Count == 1);
+            System.Threading.Thread.Sleep(30); put("Benchmark 2026-12-24 17-58", real.Replace("tracing\":\"Off", "tracing\":\"On").Replace("73.7", "61.2")); System.Threading.Thread.Sleep(30); put("Benchmark 2026-12-24 17-59", real.Replace("73.7", "80.1"));
+            Is("the newest of each kind, newest first", string.Join(" ", runs().Select(b => b.Mode + b.Value("Average FPS"))) == "Software80.1 Hardware61.2");
+            var fast = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs());
+            Is("it's in the report, without the lines nobody needs", fast.Contains("\r\nGame benchmark\r\n  Software ray tracing run, ended 2026-12-24 17:47\r\n    Average FPS: 80.1\r\n    1% low FPS: 25.9\r\n") && !fast.Contains("PC Info") && !fast.Contains("Player") && DropBoxTakes(fast));
+            Is("a report without one doesn't mention it", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("benchmark"));
+            Is("after 30 days it's old news", Bench.Find(new[] { folder }, ran.AddDays(31)).Count == 0);
+            Is("the app knows which choice is the benchmark", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaHWLumen" }.Bench && !new PlayChoice { Tells = "/Game/Maps/TEST" }.Bench && !new PlayChoice { Tells = "/Game/Maps/BENCHES" }.Bench);
+            Directory.Delete(folder, true);
             var chip = new CpuTest(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"); var noise = "'wmic' is not recognized as an internal or external command,";
             Is("the missing wmic is said in plain words, once", chip.NoWmic(noise).Contains("That's fine") && chip.NoWmic("operable program or batch file.") == "" && chip.NoWmic(noise) == "" && chip.NoWmic("Error: Data mismatch between Threads") != "" && chip.NoWmic("something else") == "something else");
             Is("the processor test leaves out the heavy math", CpuTest.Routine(new Pc { Cores = 8, Threads = 16 }) == " -i 15" && CpuTest.Routine(new Pc { Cores = 8, Threads = 8 }) == " -i 14" && CpuTest.Routine(new Pc()) == " -i 14");

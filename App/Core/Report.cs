@@ -19,7 +19,7 @@ namespace AnimaTools
         public const string FirstLine = "VARDOMBRA GAMES - PROJECT ANIMA PC CHECK";   // the drop box only takes files that start with this
         const int Most = 18000;
 
-        public static string Check(string nickname, DateTimeOffset now, string toolDate, string toolSha, IEnumerable<Part> parts, List<HardwareTest> tests, bool hidePrograms, string times = "", string cut = "", string notes = "")
+        public static string Check(string nickname, DateTimeOffset now, string toolDate, string toolSha, IEnumerable<Part> parts, List<HardwareTest> tests, bool hidePrograms, string times = "", string cut = "", string notes = "", IEnumerable<Bench> benches = null)
         {
             var lines = Head("app check", nickname, now, toolDate, toolSha, "the person at this PC agreed to the waiver, said yes to each test that ran, saw this report and agreed to share it");
             if (times != "") lines.Add("Times: " + times);
@@ -41,6 +41,8 @@ namespace AnimaTools
                 lines.AddRange(tests.SelectMany(t => new[] { "  " + t.ReportLine() }.Concat(t.ReportTrack().Select(l => "    " + l))));
             }
             else if (tests != null) lines.AddRange(new[] { "", "Hardware tests", "  None were run" });
+            var runs = (benches ?? new Bench[0]).ToList();
+            if (runs.Count > 0) { lines.Add(""); lines.Add("Game benchmark"); lines.AddRange(runs.SelectMany(b => b.ReportLines())); }
             lines.AddRange(Body(parts, hidePrograms));
             return Finish(lines);
         }

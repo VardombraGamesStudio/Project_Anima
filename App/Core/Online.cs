@@ -105,6 +105,8 @@ namespace AnimaTools
     class PlayChoice
     {
         public string Name = "", Tells = "";
+        /// <summary>The benchmark map plays by itself and writes down how fast it ran.</summary>
+        public bool Bench { get { return Regex.IsMatch(Tells, @"(^|/)BENCH( |$)"); } }
 
         public static List<PlayChoice> Read(string folder)
         {

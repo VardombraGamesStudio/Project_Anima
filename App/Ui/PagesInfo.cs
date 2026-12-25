@@ -23,7 +23,7 @@ namespace AnimaTools
             foreach (var part in new WindowsErrors(win, new Pc()).Parts) view.Children.Add(Fact(part.Title, part.What, null, 14));
             view.Children.Add(Fact(DeepCheck.Title, DeepCheck.What, null, 14));
             view.Children.Add(Look.Divider(20, 16));
-            view.Children.Add(Fact("Only if they're there", "**Your notes**, if you wrote any. And if a test never finished: **which one, when**, and the **restart and blue screen code** Windows wrote down after it. Both are in the report you see before it goes, and you can leave your notes out.", null, 14));
+            view.Children.Add(Fact("Only if they're there", "**Your notes**, if you wrote any. **Your benchmark results**, from the file the game's own benchmark writes. And if a test never finished: **which one, when**, and the **restart and blue screen code** Windows wrote down after it. All of it is in the report you see before it goes, and you can leave your notes and the benchmark out.", null, 14));
             view.Children.Add(Look.Divider(20, 16));
             view.Children.Add(Look.Say("**Never:** your files, photos, passwords, browsing, window titles, PC name, username, serial numbers or internet address.", null, 15));
             Show("What does it read?", "Only things that help a game run well, and only after you say yes.", "It goes online for three things, each after you press something: sending a report, checking for updates, and opening a web page.", view);

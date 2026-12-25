@@ -169,10 +169,11 @@ namespace AnimaTools
             var address = pasted != "" ? pasted : DropBox.Address(Path.GetDirectoryName(Look.Folder));
             var place = server ?? (address != "" ? new ReportPlace { Address = address } : null);
             var now = DateTimeOffset.Now;
+            var benches = words == null ? Benches() : new List<Bench>();
             Func<string> report = () =>
             {
                 var name = Text.Nickname(nickname) == "" ? "(your nickname)" : Text.Nickname(nickname);
-                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times, found.Cut.Words, hideNotes ? "" : notes.Text);
+                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times, found.Cut.Words, hideNotes ? "" : notes.Text, hideBench ? null : benches);
             };
             var preview = Look.Type("The report, exactly as it will be saved or sent", report(), true, true);
             preview.FontFamily = Look.Mono;
@@ -206,7 +207,8 @@ namespace AnimaTools
             var change = new StackPanel();
             if (place != null) change.Children.Add(Look.Link("I got a new code from the dev", () => { change.Children.Clear(); change.Children.Add(ask); code.Focus(); }, 13));
             var options = Look.Stack(place == null ? ask : Look.Row(0, change, server != null || pasted != "" ? forget : null), words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null,
-                words == null && notes.Text.Trim() != "" ? Look.Tick("Leave out my notes", hideNotes, on => { hideNotes = on; preview.Text = report(); }) : null, place != null ? also : null);
+                words == null && notes.Text.Trim() != "" ? Look.Tick("Leave out my notes", hideNotes, on => { hideNotes = on; preview.Text = report(); }) : null,
+                benches.Count > 0 ? Look.Tick("Leave out my benchmark", hideBench, on => { hideBench = on; preview.Text = report(); }) : null, place != null ? also : null);
             Grid.SetRow(options, 1);
             middle.Children.Add(options);
             preview.Margin = new Thickness(0, 10, 0, 0);

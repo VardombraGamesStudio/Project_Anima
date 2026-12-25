@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace AnimaTools
+{
+    /// <summary>
+    /// One result of the game's own benchmark. The game writes a Summary.txt when it's done, in a folder with the time in its name.
+    /// Only the lines named here are used. The rest of that file, and every other folder next to it, is left alone.
+    /// </summary>
+    class Bench
+    {
+        const string Parent = "Project Anima Performance", FileName = "Summary.txt";
+        /// <summary>The names the game uses, in the order they go in the report.</summary>
+        static readonly string[] Lines =
+        {
+            "Average FPS", "1% low FPS", "Base FPS (before frame generation)", "Frame generation", "Graphics preset", "Window size", "Render scale in percent", "Upscaler", "Limited by",
+            "Hitches (frames over 50 ms)", "Slowest frame in ms", "Frames measured", "Frame rate limit (0 = none)", "V-Sync", "Hardware ray tracing", "Monitor resolution",
+            "View distance", "Shadows", "Lighting", "Reflections", "Post processing", "Textures", "Effects", "Foliage", "Shading", "Stutter spots (time, length, where in metres)",
+            "Game version", "Build type", "Unreal version"
+        };
+
+        readonly Dictionary<string, string> said = new Dictionary<string, string>();
+        /// <summary>When it ended, by the clock of this PC.</summary>
+        public DateTime When;
+        /// <summary>When the file was written. Two runs in the same minute share a folder, and this tells them apart.</summary>
+        public DateTime Written;
+
+        public string Value(string name) { string value; return said.TryGetValue(name, out value) && value != "" ? value : "unknown"; }
+        public string Mode { get { return Value("Hardware ray tracing") == "On" ? "Hardware" : Value("Hardware ray tracing") == "Off" ? "Software" : "Unknown"; } }
+        /// <summary>The settings that change the speed most. Two PCs can only be compared with these next to the FPS.</summary>
+        public string Settings { get { return Value("Graphics preset") + " settings, " + Value("Window size").Replace("x", " x ") + ", render scale " + Value("Render scale in percent") + "%"; } }
+
+        /// <summary>Everything in the file the game wrote, or null if it isn't a benchmark.</summary>
+        public static Bench Read(string path)
+        {
+            try
+            {
+                var file = new FileInfo(path);
+                if (!file.Exists || file.Length < 20 || file.Length > 20000) return null;
+                var text = File.ReadAllText(file.FullName, Encoding.UTF8).Trim();
+                // A file the game is still writing has no end yet.
+                if (!text.StartsWith("{", StringComparison.Ordinal) || !text.EndsWith("}", StringComparison.Ordinal)) return null;
+                var all = new Dictionary<string, string>();
+                foreach (Match m in Regex.Matches(text, @"""((?:[^""\\]|\\.)*)""\s*:\s*""((?:[^""\\]|\\.)*)""")) all[Plain(m.Groups[1].Value)] = Plain(m.Groups[2].Value);
+                string player, map, date;
+                // The game's other recordings look the same, but hold a name someone typed. Those are never used.
+                if (!all.TryGetValue("Player", out player) || player != "Benchmark" || !all.TryGetValue("Map", out map) || map != "BENCH" || !all.TryGetValue("Date", out date)) return null;
+                var bench = new Bench { Written = file.LastWriteTimeUtc };
+                if (!DateTime.TryParseExact(date, "yyyy-MM-dd HH-mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out bench.When)) return null;
+                foreach (var name in Lines.Where(all.ContainsKey)) bench.said[name] = Text.Clean(all[name], 300).Trim();
+                return Regex.IsMatch(bench.Value("Average FPS"), @"^\d{1,5}(\.\d{1,3})?$") ? bench : null;
+            }
+            catch { return null; }
+        }
+
+        static string Plain(string text) { return Regex.Replace(text, @"\\(.)", m => m.Groups[1].Value == "n" || m.Groups[1].Value == "r" || m.Groups[1].Value == "t" ? " " : m.Groups[1].Value); }
+
+        /// <summary>Where the game can put them: on the desktop, in the documents, or with its own saved files.</summary>
+        public static List<string> Places(string game)
+        {
+            var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            var places = new List<string> { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), documents };
+            if (documents != "") places.Add(Path.Combine(Path.GetDirectoryName(documents) ?? documents, "Desktop"));
+            if (game != null) places.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetFileNameWithoutExtension(game), "Saved", "Bench"));
+            return places.Where(p => p != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>The newest result of each way to run it, newest first, and nothing older than the crash history goes back.</summary>
+        public static List<Bench> Find(IEnumerable<string> places, DateTime now)
+        {
+            var found = new List<Bench>();
+            foreach (var place in places)
+                try
+                {
+                    var parent = new DirectoryInfo(Path.Combine(place, Parent));
+                    if (!parent.Exists) continue;
+                    foreach (var folder in parent.GetDirectories("Benchmark *").Where(d => Regex.IsMatch(d.Name, @"^Benchmark \d{4}-\d\d-\d\d \d\d-\d\d$")).OrderByDescending(d => d.Name, StringComparer.Ordinal).Take(20))
+                    {
+                        var one = Read(Path.Combine(folder.FullName, FileName));
+                        if (one != null && (now - one.When).TotalDays <= AnimaTools.Settings.Days) found.Add(one);
+                    }
+                }
+                catch { }
+            return Newest(found);
+        }
+
+        public static List<Bench> Newest(IEnumerable<Bench> all) { return all.GroupBy(b => b.Mode).Select(g => g.OrderByDescending(b => b.Written).First()).OrderByDescending(b => b.Written).ToList(); }
+
+        public IEnumerable<string> ReportLines()
+        {
+            yield return "  " + Mode + " ray tracing run, ended " + When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];
+        }
+    }
+}

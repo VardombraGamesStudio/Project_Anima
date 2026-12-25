@@ -31,6 +31,7 @@ Windows or your antivirus may still say it doesn't know the app, because it's ne
 - **Is honest about what it can't know.** The heat, slot and Resizable BAR checks for graphics cards only work on NVIDIA cards for now. Passing a test means it didn't find a problem, not that the part is perfect.
 - **Compares with last time.** The last test results stay in a small file on your PC, so you can see if cleaning it really helped.
 - **Keeps your notes.** Write down what you notice, also while a test runs. They save with every key, survive a crash, and go in your report. You see them there first, and you can leave them out.
+- **Collects the game's benchmark.** When a test build has one, the app waits for its result, shows it, and puts it in your report if you want.
 - **Gives you a tune-up path.** That's a list of what to fix, update and turn on, in order.
 - **Checks a SHA for you,** and tells you when there's a newer version. It never downloads or installs one by itself.
 

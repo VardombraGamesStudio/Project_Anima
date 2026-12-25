@@ -6,6 +6,7 @@ This is an early version. Each build also has its own date, which the app shows 
 
 - The tests run inside the app now, in a panel in the bottom left corner. "Details" shows which program runs and every step, and "Full screen" makes it big. The time left and the Stop button are always in view.
 - There's a notes box, also while a test runs. It saves with every key, survives a crash, and goes in the report. You see it there first, and you can leave it out.
+- Start the game's benchmark from the app, and it picks up the result by itself: average FPS, the slowest moments and the settings it ran with. It goes in the report after you've seen it, and you can leave it out or pick the file by hand.
 - Right before the processor test it reminds you to save your work. It goes on by itself after 20 seconds, or waits if you ask it to.
 - The setup has a new look: dark and bigger, with the game's own picture and letters. It still installs the same things in the same places.
 - The processor test no longer shows "wmic is not recognized". Its program asks an old Windows tool for the processor's name, and newer Windows doesn't have that tool. It never changed the test, so now it just says so.
