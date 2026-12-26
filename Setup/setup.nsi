@@ -23,14 +23,15 @@ AllowRootDirInstall true   ; E:\ is fine to pick, it makes its own folder there
 ; ---- SETTINGS ----
 !define NAME "Project Anima"
 !define MAKER "Vardombra Games"
-!define VERSION "1.0.0-alpha.14"
-!define NUMBER "1.0.0.14"
+!define VERSION "1.0.0-alpha.15"
+!define SHOWN "Alpha 1"
+!define NUMBER "1.0.0.15"
 !define EMAIL "vardombragames@proton.me"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VardombraGames.ProjectAnima"
 
 Name "${NAME}"
 OutFile "${OUT}"
-BrandingText "${VERSION}, made ${MADE}"
+BrandingText "${SHOWN}, made ${MADE}"
 ShowInstDetails show
 ShowUninstDetails show
 VIProductVersion "${NUMBER}"
@@ -39,7 +40,7 @@ VIAddVersionKey "CompanyName" "${MAKER}"
 VIAddVersionKey "LegalCopyright" "(c) 2026 ${MAKER}"
 VIAddVersionKey "FileDescription" "${NAME} setup"
 VIAddVersionKey "FileVersion" "${NUMBER}"
-VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${SHOWN} (${VERSION})"
 
 Var Everyone    ; 1 = everyone on this PC (admin), 0 = just this person
 Var Restarted   ; 1 = this is the second start, after Windows asked for admin
@@ -444,7 +445,7 @@ Section "-finish"
   !macro Entry ROOT
     WriteRegStr ${ROOT} "${KEY}" "DisplayName" "${NAME}"
     WriteRegStr ${ROOT} "${KEY}" "Publisher" "${MAKER}"
-    WriteRegStr ${ROOT} "${KEY}" "DisplayVersion" "${VERSION}"
+    WriteRegStr ${ROOT} "${KEY}" "DisplayVersion" "${SHOWN} (${VERSION})"
     WriteRegStr ${ROOT} "${KEY}" "DisplayIcon" "$INSTDIR\Uninstall.exe"
     WriteRegStr ${ROOT} "${KEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr ${ROOT} "${KEY}" "GameLocation" "$GameDir"

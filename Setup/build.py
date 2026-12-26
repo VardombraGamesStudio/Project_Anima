@@ -35,10 +35,13 @@ def find(path, pattern):
 
 
 versions = {"the app": find("App/Core/Settings.cs", r'string Version = "(.+?)"'), "the programs": find("Shared/Common.props", r"<Version>(.+?)<"),
-            "the setup": find("Setup/setup.nsi", r'!define VERSION "(.+?)"'), "the changelog": find("CHANGELOG.md", r"^## (\S+)")}
+            "the setup": find("Setup/setup.nsi", r'!define VERSION "(.+?)"'), "the changelog": find("CHANGELOG.md", r"^## .+?\((.+?)\)$")}
 if len(set(versions.values())) != 1 or find("Shared/Common.props", r"<FileVersion>(.+?)<") != find("Setup/setup.nsi", r'!define NUMBER "(.+?)"'):
     sys.exit(f"The versions aren't the same: {versions}")
 version = versions["the app"]
+names = {"the app": find("App/Core/Settings.cs", r'string Name = "(.+?)"'), "the setup": find("Setup/setup.nsi", r'!define SHOWN "(.+?)"'), "the changelog": find("CHANGELOG.md", r"^## (.+?) \(")}
+if len(set(names.values())) != 1:
+    sys.exit(f"The names aren't the same: {names}")
 
 # 1. The app, from clean folders.
 for folder in [ROOT / "build", SETUP / "files", *(ROOT / part / made_by for part in ("App", "DeepCheck") for made_by in ("bin", "obj"))]:
@@ -102,6 +105,6 @@ look.make(nsis)
 setup = SETUP / "Project-Anima-Setup.exe"
 run("makensis", "-V2", "-WX", f"-DMADE={made}", f"-DOUT={setup.name}", "setup.nsi", folder=SETUP)
 (SETUP / "files" / "SHA256SUMS.txt").write_text("".join(f"{sha(TOOLS / f)}  {f}\n" for f in files) + f"{sha(setup)}  {setup.name}\n", "utf-8")
-latest = f"made: {made}\nversion: {version}\nsha256: {sha(setup)}\n"
+latest = f"made: {made}\nversion: {version}\nname: {names['the app']}\nsha256: {sha(setup)}\n"
 (SETUP / "files" / "latest.txt").write_text(latest, "utf-8")   # goes on GitHub once testers can get this one
 print(latest + f"{len(files)} files inside, none of them private")

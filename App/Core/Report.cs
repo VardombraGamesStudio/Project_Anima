@@ -90,7 +90,7 @@ namespace AnimaTools
             return new List<string>
             {
                 FirstLine, "Kind: " + kind, "Nickname: " + nickname, "Created: " + now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture),
-                "Tool: PC tester " + Settings.Version + ", made " + toolDate, "Report format: " + Settings.ReportFormat, "Tool SHA-256: " + toolSha, "Permission: " + permission
+                "Tool: PC tester " + Settings.FullName + ", made " + toolDate, "Report format: " + Settings.ReportFormat, "Tool SHA-256: " + toolSha, "Permission: " + permission
             };
         }
 

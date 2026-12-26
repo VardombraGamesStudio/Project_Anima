@@ -2,6 +2,11 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## Alpha 1 (1.0.0-alpha.15)
+
+- The first version with a name instead of a long number. The next one will be Alpha 1.1. Inside, it still counts on from alpha.14, so the report and the update page can tell every build apart.
+- Nothing else changed since alpha.14.
+
 ## 1.0.0-alpha.14
 
 - Goes with version 0.4 of the test game, which has a map to play on and the benchmark.

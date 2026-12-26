@@ -121,7 +121,7 @@ namespace AnimaTools
         void CheckUpdates()
         {
             const string title = "Updates";
-            var mine = "**You have " + Settings.Version + ", made on " + Built.Date + ".**";
+            var mine = "**You have " + Settings.Name + ", made on " + Built.Date + ".**";
             if (Updates.Place == "") { Show(title, "", "", Look.Say(mine + " There's no update page yet. The dev will send new versions by message.", null, 16)); return; }
             Show(title, "This only looks at one small text file on the dev's GitHub page.", "GitHub sees your internet address, like any website you open.", Look.Say(mine + " Looking for a newer one...", null, 16));
             var here = shown;
@@ -134,7 +134,7 @@ namespace AnimaTools
                 else if (!Updates.IsNewer(got.Item2.Made)) view = Look.Stack(Look.Heading("Nothing newer is posted", 28, 0, Look.Moss), Look.Say(mine + " Test versions can go out before they're posted here. If the dev sent you a newer one, use that.", null, 15, 6));
                 else
                 {
-                    view = Look.Stack(Look.Heading("There's a newer one", 28, 0, Look.Ember), Look.Say(mine + " The new one" + (got.Item2.Version != "" ? " is **" + got.Item2.Version + "** and" : "") + " was made on **" + got.Item2.Made + "**.", null, 15, 6),
+                    view = Look.Stack(Look.Heading("There's a newer one", 28, 0, Look.Ember), Look.Say(mine + " The new one" + (got.Item2.Shown != "" ? " is **" + got.Item2.Shown + "** and" : "") + " was made on **" + got.Item2.Made + "**.", null, 15, 6),
                         Promise(1, "Get the new setup **the same way you got this one**. It's not on this page, only its date and SHA are."), Promise(2, "Come back here and press **I have it**."), Promise(3, "Pick the file. The app checks it's the real one, and then you can install it."));
                     buttons = Look.Row(0, Look.Press("I have it", () => Sha(got.Item2), true));
                 }
@@ -159,7 +159,7 @@ namespace AnimaTools
                 Fact("Something else?", "Ask the dev in chat, or email **" + Settings.Email + "**."));
             Button copy = null;
             copy = Look.Press("Copy the email address", () => { try { Clipboard.SetDataObject(Settings.Email, true); copy.Content = "Copied"; } catch { } });
-            Show("Get help", "No question is too small. If it confused you, it'll confuse someone else too.", "Version " + Settings.Version + ", made " + Built.Date + ".", view, Look.Row(0, copy, Look.Press("Known issues", KnownIssues)));
+            Show("Get help", "No question is too small. If it confused you, it'll confuse someone else too.", Settings.FullName + ", made " + Built.Date + ".", view, Look.Row(0, copy, Look.Press("Known issues", KnownIssues)));
         }
 
         void KnownIssues()

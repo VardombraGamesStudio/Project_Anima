@@ -54,7 +54,7 @@ namespace AnimaTools
             steps.Children.Add(Step("3", Look.Dust, "Play the test build", extras,
                 game == null ? "The game isn't on this PC yet. The dev will send it when it's ready." : "Play like you normally would. Found something weird? Tell the dev.", null, plays));
             Show(null, "Thanks for testing. Don't mind the reaper.",
-                "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".\nVersion " + Settings.Version, steps);
+                "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".\n" + Settings.Name, steps);
         }
 
         /// <summary>If the app or the PC stopped halfway last time, that comes first. False if nothing went wrong.</summary>

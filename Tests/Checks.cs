@@ -305,7 +305,7 @@ namespace AnimaTools
             Is("the drop box takes a report", DropBoxTakes(report));
             Is("the report has the tests and the deeper look", report.Contains("Hardware tests\r\n") && report.Contains(DeepCheck.Title));
             Is("virus protection stays out of the report", report.IndexOf("virus", StringComparison.OrdinalIgnoreCase) < 0);
-            Is("the version and the report's own number are in it", report.Contains("Tool: PC tester " + Settings.Version + ", made ") && report.Contains("\r\nReport format: " + Settings.ReportFormat + "\r\n"));
+            Is("the version and the report's own number are in it", report.Contains("Tool: PC tester Alpha 1 (1.0.0-alpha.15), made ") && Settings.FullName == "Alpha 1 (1.0.0-alpha.15)" && report.Contains("\r\nReport format: " + Settings.ReportFormat + "\r\n"));
             Is("line breaks from other alphabets are dropped", Text.Clean("a\u2028b\u2029c") == "abc");
             var six = new DateTime(2026, 12, 24, 17, 12, 4); var times = Report.Times(six, six.AddSeconds(36), six.AddMinutes(13), true);
             Is("the report says when it ran", times == "PC check at 17:12:04, tests from 17:12:40 to 17:25:04, started by themselves" && Report.Check("Kronk", Now, Built.Date, Sha64, parts, tests, false, times).Contains("\r\nTimes: " + times + "\r\n") && Report.Times(six, default(DateTime), default(DateTime), false) == "PC check at 17:12:04");
@@ -388,6 +388,7 @@ namespace AnimaTools
             var got = Updates.Parse(good);
             Is("an update is read", got != null && got.Made == "2026-12-25 10:00 UTC" && got.Sha == Sha64 && got.Version == "");
             Is("the version is read too", Updates.Parse(good + "version: 1.0.0-alpha.3\n").Version == "1.0.0-alpha.3" && Updates.Parse(good + "version: <b>\n").Version == "");
+            Is("the name goes before the number", Updates.Parse(good + "version: 1.0.0-alpha.16\nname: Alpha 1.1\n").Shown == "Alpha 1.1" && Updates.Parse(good + "version: 1.0.0-alpha.16\nname: <b>x</b>\n").Shown == "1.0.0-alpha.16" && Updates.Parse(good).Shown == "");
             Is("it also reads Windows line ends", Updates.Parse(good.Replace("\n", "\r\n")) != null);
             foreach (var wrong in new[] { "", "<html>404</html>", "made: tomorrow\nsha256: " + Sha64, "made: 2026-12-25 10:00 UTC", good.Replace("aaaa", "zzzz") }) Is("not an update: " + wrong, Updates.Parse(wrong) == null);
             Is("later is newer", Updates.IsNewer("2026-12-24 04:01 UTC") && Updates.IsNewer("2027-01-01 00:00 UTC"));

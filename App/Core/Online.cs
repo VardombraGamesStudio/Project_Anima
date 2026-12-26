@@ -8,7 +8,12 @@ using System.Text.RegularExpressions;
 namespace AnimaTools
 {
     /// <summary>What the dev's update page says. Made is empty if nothing is posted yet.</summary>
-    class NewVersion { public string Made, Sha, Version = ""; }
+    class NewVersion
+    {
+        public string Made, Sha, Version = "", Name = "";
+        /// <summary>The name people know, or the number if there's no name.</summary>
+        public string Shown { get { return Name != "" ? Name : Version; } }
+    }
 
     /// <summary>
     /// "Check for updates": reads one small text file from the dev's GitHub page. It only does that after a press, and
@@ -44,13 +49,14 @@ namespace AnimaTools
             }
         }
 
-        /// <summary>The lines "made: 2026-12-24 04:00 UTC" and "sha256: ...", and maybe "version: 1.0.0-alpha.2". Null if it's anything else.</summary>
+        /// <summary>The lines "made: 2026-12-24 04:00 UTC" and "sha256: ...", and maybe "version: 1.0.0-alpha.2" and "name: Alpha 1". Null if it's anything else.</summary>
         public static NewVersion Parse(string text)
         {
             var made = Regex.Match(text, @"^made: (\d{4}-\d\d-\d\d \d\d:\d\d UTC)\r?$", RegexOptions.Multiline);
             var sha = Regex.Match(text, @"^sha256: ([0-9a-f]{64})\r?$", RegexOptions.Multiline);
             var version = Regex.Match(text, @"^version: (\d{1,3}\.\d{1,3}\.\d{1,3}(?:-[a-z]{1,10}\.\d{1,3})?)\r?$", RegexOptions.Multiline);
-            return made.Success && sha.Success ? new NewVersion { Made = made.Groups[1].Value, Sha = sha.Groups[1].Value, Version = version.Groups[1].Value } : null;
+            var name = Regex.Match(text, @"^name: ([A-Z][a-z]{1,9} \d{1,3}(?:\.\d{1,3})?)\r?$", RegexOptions.Multiline);
+            return made.Success && sha.Success ? new NewVersion { Name = name.Groups[1].Value, Made = made.Groups[1].Value, Sha = sha.Groups[1].Value, Version = version.Groups[1].Value } : null;
         }
 
         /// <summary>The dates are written so that the later one is also the bigger text.</summary>
