@@ -12,9 +12,9 @@ SetCompressor /SOLID lzma
 !define ID "VardombraGames.ProjectAnima"
 !define FOLDER "Project Anima"
 !define AGREE "agree"
-!define VERSION_NUMBER "1.0.0-alpha.15"
-!define SHOWN "Alpha 1"
-!define NUMBER "1.0.0.15"
+!define VERSION_NUMBER "1.0.0-alpha.16"
+!define SHOWN "Alpha 1.1"
+!define NUMBER "1.0.0.16"
 !define VERSION "${SHOWN} (${VERSION_NUMBER})"
 !ifdef PACK_SHA
   !define WHATS_IN "This puts the tester on your PC. It checks your PC, finds weak parts and shows how fast the game runs on it.$\r$\n$\r$\nThe benchmark is in here too, so it's a big file."

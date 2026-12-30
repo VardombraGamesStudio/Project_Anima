@@ -2,7 +2,7 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
-## Next version
+## Alpha 1.1 (1.0.0-alpha.16)
 
 - Reports go to the dev's own private website now, and not to Google Drive any more. You make your own code there and paste it in the app once. Codes for the older versions don't work in this one.
 - If the website doesn't answer, the app keeps your report. You can send it later from the first page, or remove it.
