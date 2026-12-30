@@ -2,7 +2,7 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
-## Alpha 1.1 (1.0.0-alpha.19)
+## Alpha 1.1.2 (1.0.0-alpha.19)
 
 - One short "Are you sure?" before the check, the tests and the benchmark, instead of a long page. The details are still there, folded away.
 - A calmer look: a stone frame with a little knotwork instead of the iron and thorns, in the app and both setups.

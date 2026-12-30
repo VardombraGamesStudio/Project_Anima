@@ -305,7 +305,7 @@ namespace AnimaTools
             Is("the website takes a report", SiteTakes(report));
             Is("the report has the tests and the deeper look", report.Contains("Hardware tests\r\n") && report.Contains(DeepCheck.Title));
             Is("virus protection stays out of the report", report.IndexOf("virus", StringComparison.OrdinalIgnoreCase) < 0);
-            Is("the version and the report's own number are in it", report.Contains("Tool: PC tester Alpha 1.1 (1.0.0-alpha.19), made ") && Settings.FullName == "Alpha 1.1 (1.0.0-alpha.19)" && report.Contains("\r\nReport format: " + Settings.ReportFormat + "\r\n"));
+            Is("the version and the report's own number are in it", report.Contains("Tool: PC tester Alpha 1.1.2 (1.0.0-alpha.19), made ") && Settings.FullName == "Alpha 1.1.2 (1.0.0-alpha.19)" && report.Contains("\r\nReport format: " + Settings.ReportFormat + "\r\n"));
             Is("line breaks from other alphabets are dropped", Text.Clean("a\u2028b\u2029c") == "abc");
             var six = new DateTime(2026, 12, 24, 17, 12, 4); var times = Report.Times(six, six.AddSeconds(36), six.AddMinutes(13), true);
             Is("every time in it is world time, so it doesn't say where someone lives", Report.Problem("Kronk", new DateTimeOffset(2026, 12, 24, 23, 30, 5, TimeSpan.FromHours(-7)), "x", Sha64, "x").Contains("\r\nCreated: 2026-12-25 06:30:05 +00:00\r\n") && Report.World(new DateTime(2026, 12, 24, 23, 30, 0, DateTimeKind.Local)) == new DateTime(2026, 12, 24, 23, 30, 0).ToUniversalTime().ToString("yyyy-MM-dd HH:mm") + " UTC" && CutTest.World("2026-12-24 21:59") == Report.World(new DateTime(2026, 12, 24, 21, 59, 0)) && CutTest.World("x") == "");
@@ -389,7 +389,7 @@ namespace AnimaTools
             var got = Updates.Parse(good);
             Is("an update is read", got != null && got.Made == "2026-12-25 10:00 UTC" && got.Sha == Sha64 && got.Version == "");
             Is("the version is read too", Updates.Parse(good + "version: 1.0.0-alpha.3\n").Version == "1.0.0-alpha.3" && Updates.Parse(good + "version: <b>\n").Version == "");
-            Is("the name goes before the number", Updates.Parse(good + "version: 1.0.0-alpha.16\nname: Alpha 1.1\n").Shown == "Alpha 1.1" && Updates.Parse(good + "version: 1.0.0-alpha.16\nname: <b>x</b>\n").Shown == "1.0.0-alpha.16" && Updates.Parse(good).Shown == "");
+            Is("the name goes before the number", Updates.Parse(good + "version: 1.0.0-alpha.16\nname: Alpha 1.1.2\n").Shown == "Alpha 1.1.2" && Updates.Parse(good + "version: 1.0.0-alpha.16\nname: <b>x</b>\n").Shown == "1.0.0-alpha.16" && Updates.Parse(good).Shown == "");
             Is("the setup with the benchmark has its own SHA", Updates.Parse(good + "sha256-full: " + new string('b', 64) + "\n").FullSha == new string('b', 64) && Updates.Parse(good + "sha256-full: " + new string('b', 64) + "\n").Sha == Sha64 && Updates.Parse(good).FullSha == "" && Updates.Parse("made: 2026-12-25 10:00 UTC\nsha256-full: " + Sha64) == null);
             Is("it also reads Windows line ends", Updates.Parse(good.Replace("\n", "\r\n")) != null);
             foreach (var wrong in new[] { "", "<html>404</html>", "made: tomorrow\nsha256: " + Sha64, "made: 2026-12-25 10:00 UTC", good.Replace("aaaa", "zzzz") }) Is("not an update: " + wrong, Updates.Parse(wrong) == null);

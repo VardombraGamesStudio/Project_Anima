@@ -57,7 +57,7 @@ namespace AnimaTools
             var sha = Regex.Match(text, @"^sha256: ([0-9a-f]{64})\r?$", RegexOptions.Multiline);
             var full = Regex.Match(text, @"^sha256-full: ([0-9a-f]{64})\r?$", RegexOptions.Multiline);
             var version = Regex.Match(text, @"^version: (\d{1,3}\.\d{1,3}\.\d{1,3}(?:-[a-z]{1,10}\.\d{1,3})?)\r?$", RegexOptions.Multiline);
-            var name = Regex.Match(text, @"^name: ([A-Z][a-z]{1,9} \d{1,3}(?:\.\d{1,3})?)\r?$", RegexOptions.Multiline);
+            var name = Regex.Match(text, @"^name: ([A-Z][a-z]{1,9} \d{1,3}(?:\.\d{1,3}){0,2})\r?$", RegexOptions.Multiline);
             return made.Success && sha.Success ? new NewVersion { Name = name.Groups[1].Value, Made = made.Groups[1].Value, Sha = sha.Groups[1].Value, FullSha = full.Groups[1].Value, Version = version.Groups[1].Value } : null;
         }
 

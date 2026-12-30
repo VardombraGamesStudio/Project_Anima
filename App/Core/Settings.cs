@@ -8,7 +8,7 @@ namespace AnimaTools
         /// <summary>The tester's own version. It has nothing to do with the game's. Common.props has the same one, and Setup/build.py checks that.</summary>
         public const string Version = "1.0.0-alpha.19";
         /// <summary>What people call this version. The number above only ever goes up, so two builds are never mixed up.</summary>
-        public const string Name = "Alpha 1.1";
+        public const string Name = "Alpha 1.1.2";
         public const string FullName = Name + " (" + Version + ")";
         /// <summary>Goes up when the lines of the report change in a way that someone who reads them has to know about.</summary>
         public const int ReportFormat = 3;
