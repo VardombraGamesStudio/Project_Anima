@@ -28,7 +28,7 @@ namespace AnimaTools
             "Average FPS", "1% low FPS", "Base FPS (before frame generation)", "Frame generation", "Graphics preset", "Window size", "Render scale in percent", "Upscaler", "Limited by",
             "Hitches (frames over 50 ms)", "Slowest frame in ms", "Frames measured", "Frame rate limit (0 = none)", "V-Sync", "Hardware ray tracing", "Monitor resolution",
             "View distance", "Shadows", "Lighting", "Reflections", "Post processing", "Textures", "Effects", "Foliage", "Shading", Stutters,
-            "Game version", "Build type", "Unreal version"
+            "Loading screen", "Game version", "Build type", "Unreal version"
         };
 
         /// <summary>Since version 2 there's a dark street after the main part, flown with its lights off and then on. These say what the lights cost.</summary>
@@ -51,6 +51,8 @@ namespace AnimaTools
         public string Mode { get { return Value("Hardware ray tracing") == "On" ? "Hardware" : Value("Hardware ray tracing") == "Off" ? "Software" : "Unknown"; } }
         /// <summary>Which benchmark made it. The first one didn't write that down yet.</summary>
         public int Version { get { return Regex.IsMatch(Value("Benchmark version"), @"^[1-9]\d{0,2}$") ? int.Parse(Value("Benchmark version"), CultureInfo.InvariantCulture) : 1; } }
+        /// <summary>The loading screen waits until everything is ready, but not forever. After that limit the start can stutter.</summary>
+        public bool Rushed { get { return Value("Loading screen").Contains("time limit"); } }
         public bool Older { get { return Version < Current; } }
         /// <summary>The size it really ran at, if that isn't the one everybody should have. Otherwise empty.</summary>
         public string OtherSize { get { return Regex.IsMatch(Value("Window size"), @"^\d{3,5}x\d{3,5}$") && Value("Window size") != Size ? Value("Window size").Replace("x", " x ") : ""; } }
