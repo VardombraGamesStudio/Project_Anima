@@ -47,6 +47,19 @@ namespace AnimaTools
             return Finish(lines);
         }
 
+        /// <summary>Only the benchmark, and what it ran on. For someone who doesn't want the PC check or the tests.</summary>
+        public static string OnlyBench(string nickname, DateTimeOffset now, string toolDate, string toolSha, IEnumerable<string> ranOn, IEnumerable<Bench> benches, IEnumerable<string> benchNotes)
+        {
+            var lines = Head("benchmark", nickname, now, toolDate, toolSha, "the person at this PC saw this report and agreed to share it");
+            lines.Add("Only the benchmark, without the PC check and the hardware tests");
+            lines.AddRange(new[] { "", "What it ran on" });
+            lines.AddRange(ranOn.Select(l => "  " + Text.Clean(l)));
+            lines.AddRange(new[] { "", "Game benchmark" });
+            lines.AddRange(benches.SelectMany(b => b.ReportLines()));
+            lines.AddRange(benchNotes.Select(l => "  " + l));
+            return Finish(lines);
+        }
+
         /// <summary>Like "PC check at 17:12:04 UTC, tests from 17:12:40 to 17:25:31 UTC, started by themselves".</summary>
         public static string Times(DateTime check, DateTime from, DateTime to, bool byItself)
         {

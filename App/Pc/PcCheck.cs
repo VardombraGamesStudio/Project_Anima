@@ -48,6 +48,26 @@ namespace AnimaTools
             return worked;
         }
 
+        /// <summary>For someone who only sends the benchmark: what it ran on, in four or five lines. It reads nothing else.</summary>
+        public static List<string> Basics(IWindows win)
+        {
+            var pc = new Pc();
+            var check = new PcCheck(win, pc);
+            var lines = new List<string>();
+            Action<string, Func<IEnumerable<string>>> add = (name, read) =>
+            {
+                var found = new List<string>();
+                try { found.AddRange(read().Where(f => f != "")); } catch { }
+                lines.AddRange((found.Count == 0 ? new List<string> { "could not be read" } : found).Select(f => Text.Clean(name + ": " + f)));
+            };
+            add("Graphics card", () => { check.FindCards(); return pc.Cards.Select(CardLine); });
+            add("Processor", () => win.Ask("Win32_Processor", "Name, NumberOfCores").Select(c => c.Text("Name").Trim() + (c.Has("NumberOfCores") ? " - " + c.Text("NumberOfCores") + " cores" : "")));
+            // The total and the kinds of sticks. The lines about their model numbers stay out.
+            add("RAM", () => { var sticks = win.Ask("Win32_PhysicalMemory", "Capacity, SMBIOSMemoryType, ConfiguredClockSpeed"); return sticks.Count == 0 ? new string[0] : new[] { string.Join(", ", check.ReadSticks(sticks).TakeWhile(l => !l.StartsWith("Sold as", StringComparison.Ordinal))) }; });
+            add("Main screen", () => win.Screens().Where(s => s != null && s.Main).Select(s => s.Wide + " x " + s.Tall + " at " + s.Hz + " Hz"));
+            return lines;
+        }
+
         class NoReading : Exception { }
 
         static string Line(string name, Func<string> read)
@@ -146,17 +166,27 @@ namespace AnimaTools
         // ---- GRAPHICS CARD ----
         const string DisplayDrivers = @"HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
 
-        IEnumerable<string> ReadGraphics()
+        void FindCards()
         {
             var cards = win.Ask("Win32_VideoController", "Name, DriverVersion, DriverDate, PNPDeviceID");
             // Remote desktop and VR apps add pretend cards. Real ones are plugged into the PCI bus.
             var real = cards.Where(c => Is(c.Text("PNPDeviceID"), @"^(PCI|ACPI)\\")).ToList();
             if (real.Count > 0) cards = real;
             pc.Cards = cards.Select(ReadCard).OrderBy(c => c.BuiltIn).ThenByDescending(c => c.Bytes).ToList();
+        }
+
+        static string CardLine(Card card)
+        {
+            var memory = card.BuiltIn ? "built in, shares your RAM" : card.Bytes > 0 ? Text.Size(card.Bytes) + " video memory" : "video memory unknown";
+            return card.Name + " - " + memory + ", driver " + card.Driver + (card.Date.HasValue ? " from " + Text.Day(card.Date.Value) : "");
+        }
+
+        IEnumerable<string> ReadGraphics()
+        {
+            FindCards();
             foreach (var card in pc.Cards)
             {
-                var memory = card.BuiltIn ? "built in, shares your RAM" : card.Bytes > 0 ? Text.Size(card.Bytes) + " video memory" : "video memory unknown";
-                yield return card.Name + " - " + memory + ", driver " + card.Driver + (card.Date.HasValue ? " from " + Text.Day(card.Date.Value) : "");
+                yield return CardLine(card);
                 if (Support.OldCard(card.Name)) yield return Support.OldCardLine;
             }
             if (pc.HasNvidia) try { pc.NvidiaCards = Nvidia.Cards(win); } catch { }

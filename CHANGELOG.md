@@ -2,8 +2,10 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
-## Alpha 1.1 (1.0.0-alpha.17)
+## Alpha 1.1 (1.0.0-alpha.18)
 
+- A calmer look: a stone frame with a little knotwork instead of the iron and thorns, in the app and both setups.
+- After you leave full screen, there's a link at the top to go back. The maximize button of the window does the same.
 - Reports go to the dev's own private website now, and not to Google Drive any more. You make your own code there and paste it in the app once. Codes for the older versions don't work in this one.
 - If the website doesn't answer, the app keeps your report. You can send it later from the first page, or remove it.
 - Every time in the report is world time (UTC) now, so it doesn't show your time zone.
@@ -14,9 +16,14 @@ This is an early version. Each build also has its own date, which the app shows 
 - The game has its own setup now. The tester finds it by itself. If it isn't there, "Get the game" opens the page on the dev's website.
 - The benchmark keeps its own settings, saves and logs, so it doesn't mix with the game.
 - Both setups check their whole file before they change anything, so a broken download can't leave you with half of it.
-- Reads the new benchmark (version 2), which also shows what lights with shadows cost. Older results can't be compared with it, so they're marked.
-- A result that's right at your screen's refresh rate says that it may be capped, because your PC could be faster than that.
+- Reads the new benchmark (version 3), which also shows what lights with shadows cost and runs in full screen. Older results can't be compared with it, so they're marked.
+- A result that an FPS limit held back is marked, because your PC could be faster than that. Before each run, the app reminds you to turn such a limit off.
+- A result from a screen that isn't 16:9 is marked, because the game then draws more or less of the map.
+- Says that your antivirus may hold the benchmark back while it checks it, and that you can run it again after that.
 - Says that the benchmark's first start can take a few minutes to load.
+- After the hardware tests, the app asks if you want to run the benchmark too. You can skip it. It also tells you when a report has no benchmark in it.
+- You can send only the benchmark, without the PC check or the tests. The app then reads just your graphics card, processor, RAM and main screen.
+- If the benchmark closes without a result, the app says so and what to do. The report now says why a result didn't count, or that the benchmark was never started.
 - The first page goes from checking your PC to the benchmark. "Report a problem" is at the bottom now.
 
 ## Alpha 1 (1.0.0-alpha.15)

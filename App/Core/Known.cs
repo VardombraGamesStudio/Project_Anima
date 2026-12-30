@@ -18,6 +18,7 @@ namespace AnimaTools
             Of("The two benchmarks can come out about the same", "Hardware and software ray tracing cost about the same on the benchmark map. The report says which one really ran."),
             Of("The test map is rough on purpose", "It's an early version, so things can look odd, float or be missing. You don't have to report every little thing. Please do tell the dev if you get stuck, or if the game closes by itself."),
             Of("The deeper look may need a second try", "Antivirus programs can hold a new program back while they check it. Give it a minute, then press \"Try the deeper look again\"."),
+            Of("The benchmark may need a second try", "Antivirus programs can hold a new program back while they check it. Let yours finish, then run the benchmark again. Never turn it off for this."),
             Of("The Updates page can be behind", "Test versions can be on the dev's website first. If you got a newer one there, use that one."),
             Of("Your saves are there twice after you move the game", "The setup copies them to the new place and never deletes the old ones. You can delete the old folder yourself once the game runs fine.")
         };

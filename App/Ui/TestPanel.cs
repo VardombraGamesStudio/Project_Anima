@@ -166,7 +166,7 @@ namespace AnimaTools
             timer.Stop();
             More();
             // Nothing more is coming, so the dots would only look like it's stuck.
-            foreach (var number in numbers.Where(n => n.Text == "...")) number.Text = "Not known";
+            foreach (var number in numbers.Where(n => n.Text == "...")) number.Text = "Unknown";
             verdict.Text = word;
             verdict.Foreground = color;
             verdict.Visibility = Visibility.Visible;

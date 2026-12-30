@@ -6,15 +6,15 @@ using System.Windows.Media.Imaging;
 namespace AnimaTools
 {
     /// <summary>
-    /// The iron and thorns around the window, in one piece. The picture has four corners and one repeat of each side.
+    /// The carved stone around the window, in one piece, with knotwork in the corners. The picture has four corners and one repeat of each side.
     /// Those repeats fit onto each other, so the sides grow with the window and nobody sees where one ends.
     /// </summary>
-    class IronFrame : FrameworkElement
+    class StoneFrame : FrameworkElement
     {
         // How big a corner and a repeat are in the picture, in its own pixels, and how many of those make one of the window's.
         const int Corner = 506, Repeat = 810;
         const double Dots = 2.5;
-        /// <summary>How far the thorns come into the page.</summary>
+        /// <summary>How far the frame comes into the page.</summary>
         public const double Thick = 52;
 
         readonly BitmapSource[,] parts;
@@ -22,7 +22,7 @@ namespace AnimaTools
         public double Scale { get { return scale; } set { if (scale != value) { scale = value; InvalidateVisual(); } } }
         double scale = 1;
 
-        public IronFrame()
+        public StoneFrame()
         {
             IsHitTestVisible = false;
             var all = Look.Picture("frame.png");
@@ -59,7 +59,7 @@ namespace AnimaTools
         }
     }
 
-    /// <summary>The moon in a ring of thorns. It fills up with blood while a test runs.</summary>
+    /// <summary>The moon in a ring of carved stone. It fills up with blood while a test runs.</summary>
     class BloodMoon : FrameworkElement
     {
         static Brush Down(string top, string middle, string bottom)
@@ -81,7 +81,8 @@ namespace AnimaTools
         protected override void OnRender(DrawingContext to)
         {
             // The ring's picture is 640 wide, and the moon in it goes 236 to each side of the middle.
-            var unit = Math.Min(ActualWidth, ActualHeight) / 640;
+            // The stone ends 260 from the middle, so the picture may stick out a little.
+            var unit = Math.Min(ActualWidth, ActualHeight) / 560;
             if (unit <= 0) return;
             to.PushTransform(new MatrixTransform(unit, 0, 0, unit, ActualWidth / 2, ActualHeight / 2));
             var round = new EllipseGeometry(new Point(), 236, 236);

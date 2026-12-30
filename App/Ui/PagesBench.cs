@@ -15,6 +15,8 @@ namespace AnimaTools
         readonly PickedFile picked = new PickedFile(Own.Folder);
         readonly BenchStarts benchStarts = new BenchStarts(Own.Folder);
         bool hideBench;
+        /// <summary>The benchmark or game that was started last, only to see that it closed. Null if Windows didn't say which program that is.</summary>
+        System.Diagnostics.Process playing;
 
         List<string> BenchPlaces() { return Bench.Places(new[] { BenchGame(), PlayGame() }.Where(g => g != null).Select(Path.GetDirectoryName), picked.Read()); }
         List<Bench> Benches() { return Bench.Newest(AllBenches()); }
@@ -27,6 +29,44 @@ namespace AnimaTools
             if (one != null && (DateTime.Now - one.When).TotalDays <= Settings.Days && !found.Any(f => f.Written == one.Written)) found.Add(one);
             foreach (var each in found) each.ScreenHz = MainHz();
             return found;
+        }
+
+        string NoBench() { return Bench.Missing(BenchPlaces(), DateTime.Now, benchStarts.Read()); }
+
+        bool PlayedOut() { try { return playing != null && playing.HasExited; } catch { return false; } }
+
+        const string Holds = "**Your antivirus may hold the benchmark back** while it checks it. Let it finish, then run the benchmark again. Never turn your antivirus off for this.";
+
+        /// <summary>Before every benchmark. It never starts by itself, because it takes over the screen for minutes. After means it's the step after the hardware tests.</summary>
+        void BenchNext(Action skip, bool after = false, int pick = 0)
+        {
+            var runs = Benchmarks();
+            if (runs.Count == 0) { skip(); return; }
+            var which = runs.Count == 1 ? null : Look.Choose("Which benchmark", runs.Select(c => c.Name), 186, i => pick = i);
+            if (which != null) which.SelectedIndex = pick;
+            var view = Look.Stack(
+                Look.Say((after ? "The tests looked at your parts. " : "") + "**This one shows how the game itself runs**, and that helps the dev the most.", null, 16),
+                Fact("What happens?", "The game opens and loads. **The first time, that can take a few minutes.** Then it flies through a test map by itself for **about 5 minutes**, and closes. This app finds the result, and you see it first.", null, 12),
+                Fact("What do you do?", "**Nothing, just leave the PC alone until it closes.** Close other games, videos and big programs first, and don't click away. Want to stop it? **Hold Esc for a second.** It moves fast, so look away if that makes you queasy.", null, 12),
+                Fact("Do you limit your FPS?", "Maybe in NVIDIA's or AMD's app, or in RivaTuner? **Turn that off for this run, and put it back after.** Otherwise it measures your limit and not your PC. Never set one? Then there's nothing to do.", null, 12),
+                Look.Say(Holds, Look.Gold, 14.5, 12),
+                which == null ? null : Look.Stack(Look.Heading("Which one?", 20, 12), Look.Say("Leave it like this, unless the dev asked for another one.", null, 14.5, 3), Look.Row(8, which)));
+            Show(after ? "Now the benchmark" : "The benchmark", after ? "One more thing, and then your report is complete." : "Same map, same route for everyone.", after ? "It's your call. Without it, you can still see your results and send them." : "It's your call. \"No thanks\" is a fine answer.", view,
+                Look.Row(0, Look.Press("Yes, run the benchmark", () => Play(runs[Math.Max(0, Math.Min(pick, runs.Count - 1))]), true), Look.Press(after ? "Skip it" : "No thanks", skip)));
+        }
+
+        /// <summary>For someone who only wants to send the benchmark. It says what it reads first, and that's less than the PC check.</summary>
+        void OnlyBench()
+        {
+            Show("Only the benchmark", "No PC check and no tests, just your result.", "**" + DontAgree + "** Nothing is sent yet. You see the whole report first.", Look.Stack(
+                Fact("What does it read?", "The dev needs to know which parts got that FPS. So it reads **your graphics card and its driver, your processor, your RAM and your main screen**. Nothing else.", null, 0),
+                Fact("What goes in the report?", "Those four things, your benchmark results and your nickname. Your notes stay here."),
+                Fact("Want to help more?", "**The PC check** also finds settings and problems that cost you FPS. It takes under a minute, and you can do it any time.")),
+                Look.Row(0, Look.Press("Yes, read those four", () =>
+                {
+                    Show("One moment", "", "", Look.Say("Reading four things...", Look.Cold, 16), null, true, false);
+                    Later(() => PcCheck.Basics(win), ranOn => Share(null, ranOn));
+                }, true), Look.Press("No thanks", () => ShowBench())));
         }
 
         int mainHz = -1;
@@ -44,9 +84,11 @@ namespace AnimaTools
             var newest = runs.Count == 0 ? DateTime.MinValue : runs[0].Written;
             var view = new StackPanel();
             var state = Look.Say("", Look.Cold, 15, 6);
+            var top = Look.Heading((what == "" ? "It" : what) + (what == "" ? "'s" : " is") + " running now", 24, 0, Look.Ember);
+            TextBlock about = null;
             if (trouble != "") view.Children.Add(Look.Stack(Look.Say(trouble, Look.Gold, 15), Look.Divider(12, 12)));
             if (started != null)
-                view.Children.Add(Look.Stack(Look.Heading((what == "" ? "It" : what) + (what == "" ? "'s" : " is") + " running now", 24, 0, Look.Ember), Look.Say("First it loads. **The first time, that can take a few minutes**, and after that it's quicker. Then the game flies through a test map by itself for **a few minutes**, and then closes. **Don't touch anything until then**, because that changes the result. Near the end it flies a dark street, and the lights come on the second time. It moves fast, so look away if that makes you queasy.", null, 15, 5), state, Look.Divider(18, 14)));
+                view.Children.Add(Look.Stack(top, about = Look.Say("First it loads. **The first time, that can take a few minutes**, and after that it's quicker. Then the game flies through a test map by itself for **about 5 minutes**, and then closes. **Don't touch anything until then**, because that changes the result. Near the end it flies a dark street, and the lights come on the second time. It moves fast, so look away if that makes you queasy.", null, 15, 5), state, Look.Divider(18, 14)));
             // Results from before this run look the same as a new one, so they get a title of their own.
             if (started != null && runs.Count > 0) view.Children.Add(Look.Stack(Look.Heading("From earlier runs", 22), Look.Say("Not from the one that's running now.", Look.Dust, 14, 0), Look.Divider(12, 12)));
             foreach (var run in runs)
@@ -57,13 +99,18 @@ namespace AnimaTools
                     Look.Say(Warning(run), Look.Gold, 14.5, 6), Look.Divider(16, 14)));
             if (runs.Count == 0 && started == null) view.Children.Add(Look.Say("There's no benchmark result yet. Go to \"Run the benchmark\" on the first page and press Play. This finds the result by itself.", null, 15));
             if (runs.Count > 0)
-                view.Children.Add(Look.Say(found != null ? "This goes in the same report as your PC check. You see all of it before it's sent, and you can leave it out." : "**One more thing before you send it:** the dev needs to know which PC did this. The check only reads, and takes under a minute.", null, 15));
-            var send = runs.Count == 0 ? null : found != null ? Look.Press("Send to the dev", () => Share(null), started == null) : Look.Press("Check my PC first", AskCheck, started == null);
+                view.Children.Add(Look.Say(found != null ? "**Nothing has been sent yet.** This goes in the same report as your PC check. You see all of it before it's sent, and you can leave it out. Or send only the benchmark." : "**Nothing has been sent yet.** You can send only this, without the PC check or the tests. The dev just needs to know which parts got that FPS.", null, 15));
+            var send = runs.Count == 0 ? null : found != null ? Look.Press("Send to the dev", () => Share(null), started == null) : Look.Press("Check my PC too", AskCheck);
+            var only = runs.Count == 0 ? null : Look.Press("Send only the benchmark", OnlyBench, found == null && started == null);
+            // Only there when the benchmark closed without a result.
+            var again = Look.Press("Run it again", () => BenchNext(() => ShowBench()));
+            again.Visibility = Visibility.Collapsed;
             Show(started != null && runs.Count == 0 ? "Benchmark" : "Your benchmark", "How fast the game runs on your PC.", "Same map, same route for everyone. The game picks settings that fit each PC, so those are listed too.", view,
-                Look.Row(0, send, Look.Press("Pick the file myself", () => PickBench(started, what))));
+                Look.Row(0, again, found == null ? only : send, found == null ? send : only, started == null && found != null ? Look.Press("See all my results", () => Results(0)) : null, Look.Press("Pick the file myself", () => PickBench(started, what))));
 
             // Looks again now and then while this page is open, and only at the names of the benchmark's own folders.
             var mine = shown;
+            var closed = 0;
             var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             clock.Tick += (s, e) =>
             {
@@ -71,6 +118,16 @@ namespace AnimaTools
                 var now = Benches();
                 if (now.Count > 0 && now[0].Written != newest) { clock.Stop(); ShowBench(null, "", "", true); Activate(); return; }
                 if (started == null) return;
+                // The game writes its result before it closes. A few more looks, and then it isn't coming.
+                if (PlayedOut() && ++closed > 5)
+                {
+                    top.Text = "It closed without a result";
+                    about.Visibility = Visibility.Collapsed;
+                    if (Benchmarks().Count > 0) again.Visibility = Visibility.Visible;
+                    state.Foreground = Look.Gold;
+                    state.Text = "Did you stop it, or did it stop halfway? Then run it again, because only a whole run counts. Your antivirus can also hold it back while it checks it. Let it finish, then run it again.\n\nPlayed to the end and still nothing? Then Windows or your antivirus may have kept it from saving on your desktop. Never turn anything off for that. Tell the dev with \"Report a problem\" on the first page.";
+                    return;
+                }
                 var minutes = (DateTime.Now - started.Value).TotalMinutes;
                 state.Text = minutes < 20 ? "The result shows up here by itself. " + (minutes < 1 ? "Just started." : Text.Many((int)minutes, "minute") + " so far.") : "Still nothing, and that's longer than it should take. If the game already closed, press \"Pick the file myself\". It's a Summary.txt in a folder called Project Anima Performance, probably on your desktop.";
                 state.Foreground = minutes < 20 ? Look.Cold : Look.Gold;
@@ -82,8 +139,8 @@ namespace AnimaTools
         static string Warning(Bench run)
         {
             return string.Join("\n", new[] { run.Older ? "**This is from an older benchmark**, so it can't be compared with new results. The new one comes with the full setup of the tester. Run it once when you have time." : "",
-                run.OtherSize != "" ? "**It ran at " + run.OtherSize + " and not at 1920 x 1080**, so it's a bit off from everyone else's. It's marked in the report." : "", run.Rushed ? "**The game wasn't fully loaded when it started measuring**, so this can be a bit low. Another run can fix that." : "",
-                run.Capped ? "**Your PC may be faster than this.** Your screen shows " + run.ScreenHz + " pictures a second, and this is right around that, so something may have held the game there. It's marked in the report." : "", run.Mixed ? MixedWords(run) : "" }.Where(w => w != ""));
+                run.OtherSize != "" ? "**It ran at " + run.OtherSize + " and not at 1920 x 1080**, so it can't be compared with everyone else's. It's marked in the report." : "", run.OtherShape != "" ? "**Your screen is " + run.OtherShape + "**, and most are 16:9. Then the game draws more or less of the map, so this can't be compared with everyone else's. It's marked in the report." : "", run.Rushed ? "**The game wasn't fully loaded when it started measuring**, so this can be a bit low. Another run can fix that." : "",
+                run.Capped ? "**Your PC may be faster than this**, because " + run.CappedBy + ". Do you limit your FPS? Turn that off, run this again, and put it back after. It's marked in the report." : "", run.Mixed ? MixedWords(run) : "" }.Where(w => w != ""));
         }
 
         static string MixedWords(Bench run) { return "**You started the " + run.Asked.ToLowerInvariant() + " one, but the game wrote down " + run.Mode.ToLowerInvariant() + " ray tracing.** That's a mix-up in the game, not your PC. It's marked in the report."; }

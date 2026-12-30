@@ -53,11 +53,11 @@ namespace AnimaTools
             all.ClipToBounds = true;
             page.LayoutTransform = zoom;
             all.Children.Add(page);
-            // Full screen has no title bar, so its buttons are here, on top of every page.
-            foreach (var link in new[] { Look.Link("Leave full screen (Esc)", () => FullScreen(false), 12.5), Look.Link("Minimize", () => WindowState = WindowState.Minimized, 12.5), Look.Link("Close", Close, 12.5) }) { link.Margin = new Thickness(18, 0, 0, 0); corner.Children.Add(link); }
+            // Full screen has no title bar, so its buttons are here, on top of every page. A window has its own, and only needs the way back.
+            foreach (var link in new[] { size = Look.Link("Leave full screen (Esc)", () => FullScreen(WindowStyle != WindowStyle.None), 12.5), Look.Link("Minimize", () => WindowState = WindowState.Minimized, 12.5), Look.Link("Close", Close, 12.5) }) { link.Margin = new Thickness(18, 0, 0, 0); corner.Children.Add(link); }
             corner.LayoutTransform = zoom;
             all.Children.Add(corner);
-            var frame = new IronFrame();
+            var frame = new StoneFrame();
             all.Children.Add(frame);
             Content = all;
             all.SizeChanged += (s, e) =>
@@ -81,6 +81,8 @@ namespace AnimaTools
             SourceInitialized += (s, e) => DarkTitle(this);
             Closing += (s, e) => { notes.Finish(); if (running != null) { running.Live.Stop = true; note.Remove(); } Music.Held = true; };
             PreviewKeyDown += (s, e) => { if (e.Key == Key.F11) FullScreen(WindowStyle != WindowStyle.None); else if (e.Key == Key.Escape && WindowStyle == WindowStyle.None) FullScreen(false); else return; e.Handled = true; };
+            // The maximize button of the window does the same as the link. A moment later, because Windows is still busy making it bigger right now.
+            StateChanged += (s, e) => { if (WindowState == WindowState.Maximized && WindowStyle != WindowStyle.None) Dispatcher.BeginInvoke(new Action(() => FullScreen(true))); };
             FullScreen(true);
             tests = NewTests(new Pc());
             if (!CutOff()) Home();
@@ -90,18 +92,18 @@ namespace AnimaTools
         readonly Border dim = new Border { IsHitTestVisible = false, Background = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, 7, 3, 4), .30), new GradientStop(Color.FromArgb(225, 7, 3, 4), .62), new GradientStop(Color.FromArgb(255, 7, 3, 4), 1) }, 90) };
         readonly Border shade = new Border { IsHitTestVisible = false, Background = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, 7, 3, 4), 0), new GradientStop(Color.FromArgb(225, 7, 3, 4), .16), new GradientStop(Color.FromArgb(240, 7, 3, 4), 1) }, 0) };
         readonly StackPanel corner = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
-        WindowState before;
+        Button size;
         /// <summary>Over the whole screen without a title bar, or back to how it was.</summary>
         void FullScreen(bool on)
         {
             if (on == (WindowStyle == WindowStyle.None)) return;
-            if (on) before = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
             // Windows only covers the taskbar if the window wasn't already maximized.
             WindowState = WindowState.Normal;
             WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
             ResizeMode = on ? ResizeMode.NoResize : ResizeMode.CanResize;
-            WindowState = on ? WindowState.Maximized : before;
-            corner.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            WindowState = on ? WindowState.Maximized : WindowState.Normal;
+            size.Content = on ? "Leave full screen (Esc)" : "Full screen (F11)";
+            foreach (UIElement link in corner.Children) if (link != size) link.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>Asks Windows for a dark title bar. Older versions just keep theirs.</summary>
@@ -145,7 +147,7 @@ namespace AnimaTools
             page.Children.Add(left);
             if (home) page.Children.Add(Carl());
 
-            var right = new Grid { FocusVisualStyle = null, Margin = new Thickness(0, corner.Visibility == Visibility.Visible && !home ? 84 : 60, 66, 68) };
+            var right = new Grid { FocusVisualStyle = null, Margin = new Thickness(0, home ? 60 : 84, 66, 68) };
             right.RowDefinitions.Add(new RowDefinition());
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

@@ -34,6 +34,10 @@ It's an early version, so things can look odd, float or be missing. You don't ha
 
 Antivirus programs can hold a new program back while they check it. Give it a minute, then press "Try the deeper look again".
 
+## The benchmark may need a second try
+
+Antivirus programs can hold a new program back while they check it. Let yours finish, then run the benchmark again. Never turn it off for this.
+
 ## The Updates page can be behind
 
 Test versions can be on the dev's website first. If you got a newer one there, use that one.

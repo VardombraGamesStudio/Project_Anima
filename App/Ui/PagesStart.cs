@@ -48,8 +48,8 @@ namespace AnimaTools
             links.Children.Add(Look.Link("My notes", MyNotes, 13.5));
             // The benchmark is part of the tester. The game has its own setup, and not everyone has it.
             steps.Children.Add(Step("3", Benches().Count > 0 ? Look.Moss : Look.Dust, "Run the benchmark", links,
-                runs.Count == 0 ? "It isn't on this PC yet. It comes with the full setup of the tester." : "The game flies through a test map by itself. Takes a few minutes.", null,
-                Look.Row(13, runs.Count > 1 ? Look.Choose("Which benchmark", runs.Select(c => c.Name), 186, i => bench = i) : null, runs.Count > 0 ? Look.Press("Play", () => Play(runs[bench])) : Look.Press("Get the benchmark", () => FromSite("tester")),
+                runs.Count == 0 ? "It isn't on this PC yet. It comes with the full setup of the tester." : "The game flies through a test map by itself. About 5 minutes, plus loading.", null,
+                Look.Row(13, runs.Count > 1 ? Look.Choose("Which benchmark", runs.Select(c => c.Name), 186, i => bench = i) : null, runs.Count > 0 ? Look.Press("Play", () => BenchNext(Home, false, bench)) : Look.Press("Get the benchmark", () => FromSite("tester")),
                     Games().Count > 0 ? Look.Press("Play the game", PlayGames) : Look.Press("Get the game", () => FromSite("game")))));
             Show(null, "Thanks for testing. Don't mind the reaper.",
                 "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".\n" + Settings.Name, steps);
@@ -256,7 +256,7 @@ namespace AnimaTools
 
         void Play(PlayChoice choice)
         {
-            try { Process.Start(new ProcessStartInfo { FileName = choice.Game, Arguments = choice.Tells, WorkingDirectory = Path.GetDirectoryName(choice.Game), UseShellExecute = true }); Music.On = false; if (choice.Bench) { benchStarts.Add(DateTime.UtcNow, choice.Mode); ShowBench(DateTime.Now, "", choice.Name); } else Home(); }
+            try { playing = Process.Start(new ProcessStartInfo { FileName = choice.Game, Arguments = choice.Tells, WorkingDirectory = Path.GetDirectoryName(choice.Game), UseShellExecute = true }); Music.On = false; if (choice.Bench) { benchStarts.Add(DateTime.UtcNow, choice.Mode); ShowBench(DateTime.Now, "", choice.Name); } else Home(); }
             catch { Notice("The game didn't start", "Windows couldn't open it. Try installing it again, or tell the dev: " + Settings.Email); }
         }
 

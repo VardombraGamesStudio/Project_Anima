@@ -18,8 +18,8 @@ namespace AnimaTools
         const int Most = 200;
         const string Parent = "Project Anima Performance", FileName = "Summary.txt";
         /// <summary>The benchmark this version of the app belongs with. A result of an older one can't be compared with it.</summary>
-        public static int Current = 2;
-        /// <summary>The size every benchmark should run at since version 2.</summary>
+        public static int Current = 3;
+        /// <summary>The size every benchmark should draw at since version 2. Since version 3 it's then made as big as the screen.</summary>
         const string Size = "1920x1080";
         const string Stutters = "Stutter spots (time, length, where in metres)";
         /// <summary>The names the game uses, in the order they go in the report.</summary>
@@ -28,7 +28,7 @@ namespace AnimaTools
             "Average FPS", "1% low FPS", "Base FPS (before frame generation)", "Frame generation", "Graphics preset", "Window size", "Render scale in percent", "Upscaler", "Limited by",
             "Hitches (frames over 50 ms)", "Slowest frame in ms", "Frames measured", "Frame rate limit (0 = none)", "V-Sync", "Hardware ray tracing", "Monitor resolution",
             "View distance", "Shadows", "Lighting", "Reflections", "Post processing", "Textures", "Effects", "Foliage", "Shading", Stutters,
-            "Loading screen", "Game version", "Build type", "Unreal version"
+            "Screen size", "Loading screen", "Game version", "Build type", "Unreal version"
         };
 
         /// <summary>Since version 2 there's a dark street after the main part, flown with its lights off and then on. These say what the lights cost.</summary>
@@ -56,26 +56,54 @@ namespace AnimaTools
         /// <summary>How many pictures a second the main screen shows, set by whoever knows it. 0 if nobody does.</summary>
         public int ScreenHz;
         /// <summary>
-        /// Something can hold the game at the screen's own speed, even with V-Sync off in the game. An average that's right at or just under
-        /// it doesn't prove that, but the PC may be faster than this says.
+        /// Something can hold the game at one speed, even with V-Sync off and no limit in the game: the screen, or a limit someone set for all
+        /// games. An average right at the screen's speed, or the same speed in every part with the lights, doesn't prove that. But the PC may be
+        /// faster than this says.
         /// </summary>
-        public bool Capped { get { double fps; return ScreenHz > 0 && double.TryParse(Value("Average FPS"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out fps) && fps >= ScreenHz * 0.93 && fps <= ScreenHz * 1.02; } }
+        public bool Capped { get { return AtScreen || LightsSame; } }
+        bool AtScreen { get { double fps; return ScreenHz > 0 && double.TryParse(Value("Average FPS"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out fps) && fps >= ScreenHz * 0.93 && fps <= ScreenHz * 1.02; } }
+        /// <summary>Why it may be capped, for the report and the pages.</summary>
+        public string CappedBy { get { return LightsSame ? "every part with the lights ran at " + LightsAt : "the average is right at the main screen's " + ScreenHz + " Hz"; } }
+
+        /// <summary>The FPS of each part of the dark street, or nothing if a line doesn't have one.</summary>
+        List<double> LightFps { get { var all = lights.Select(l => Regex.Match(l.Value, @"^(\d{1,4}(?:\.\d{1,3})?) fps\b")).ToList(); return all.All(m => m.Success) ? all.Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList() : new List<double>(); } }
+        /// <summary>
+        /// Two different spots, with the lights off and on, and all of it came out the same. Then something else set the speed, like a frame
+        /// limit or the processor, and the lines don't say what the lights cost.
+        /// </summary>
+        public bool LightsSame { get { var fps = LightFps; return fps.Count >= 4 && fps.Max() - fps.Min() <= Math.Min(1, fps.Max() * 0.02); } }
+        string LightsAt { get { Func<double, string> one = f => f.ToString("0.###", CultureInfo.InvariantCulture); return (LightFps.Min() == LightFps.Max() ? "" : one(LightFps.Min()) + " to ") + one(LightFps.Max()) + " fps"; } }
         public bool Older { get { return Version < Current; } }
         /// <summary>The size it really ran at, if that isn't the one everybody should have. Otherwise empty.</summary>
         public string OtherSize { get { return Regex.IsMatch(Value("Window size"), @"^\d{3,5}x\d{3,5}$") && Value("Window size") != Size ? Value("Window size").Replace("x", " x ") : ""; } }
+        /// <summary>A screen with another shape, like an ultrawide or a 16:10 one, shows more or less of the map. That's other work for the PC. Otherwise empty.</summary>
+        public string OtherShape
+        {
+            get
+            {
+                var size = Regex.Match(Value("Screen size"), @"^\D{0,3}(\d{3,5})\D{1,4}(\d{3,5})\D*$");
+                return size.Success && Math.Abs(double.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture) / double.Parse(size.Groups[2].Value, CultureInfo.InvariantCulture) - 16 / 9.0) > .02 ? size.Groups[1].Value + " x " + size.Groups[2].Value : "";
+            }
+        }
         /// <summary>The settings that change the speed most. Two PCs can only be compared with these next to the FPS.</summary>
         public string Settings { get { return Value("Graphics preset") + " settings, " + Value("Window size").Replace("x", " x ") + ", render scale " + Value("Render scale in percent") + "%"; } }
 
         /// <summary>Everything in the file the game wrote, or null if it isn't a benchmark.</summary>
-        public static Bench Read(string path)
+        public static Bench Read(string path) { string why; return Read(path, out why); }
+
+        const string Unreadable = "with a file it couldn't read", CutOff = "with a file that isn't finished", FromEditor = "made in the Unreal editor, which never counts";
+
+        /// <summary>The same, and why not if it's null, in words that go after a number.</summary>
+        static Bench Read(string path, out string why)
         {
+            why = Unreadable;
             try
             {
                 var file = new FileInfo(path);
                 if (!file.Exists || file.Length < 20 || file.Length > 200000) return null;   // a run with lots of stutters has a long list of them
                 var text = File.ReadAllText(file.FullName, Encoding.UTF8).Trim();
                 // A file the game is still writing has no end yet.
-                if (!text.StartsWith("{", StringComparison.Ordinal) || !text.EndsWith("}", StringComparison.Ordinal)) return null;
+                if (!text.StartsWith("{", StringComparison.Ordinal) || !text.EndsWith("}", StringComparison.Ordinal)) { why = CutOff; return null; }
                 var all = new Dictionary<string, string>();
                 foreach (Match m in Regex.Matches(text, @"""((?:[^""\\]|\\.)*)""\s*:\s*""((?:[^""\\]|\\.)*)""")) all[Plain(m.Groups[1].Value)] = Plain(m.Groups[2].Value);
                 string player, map, date;
@@ -83,7 +111,7 @@ namespace AnimaTools
                 if (!all.TryGetValue("Player", out player) || player != "Benchmark" || !all.TryGetValue("Map", out map) || map != "BENCH" || !all.TryGetValue("Date", out date)) return null;
                 // Only the packaged game counts, and that one says Shipping. The rest is the dev trying things out in Unreal, which is much slower.
                 string build;
-                if (all.TryGetValue("Build type", out build) && build != "Shipping") return null;
+                if (all.TryGetValue("Build type", out build) && build != "Shipping") { why = FromEditor; return null; }
                 var bench = new Bench { Written = file.LastWriteTimeUtc };
                 if (!DateTime.TryParseExact(date, "yyyy-MM-dd HH-mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out bench.When)) return null;
                 string asked;
@@ -98,8 +126,8 @@ namespace AnimaTools
         static string Plain(string text) { return Regex.Replace(text, @"\\(.)", m => m.Groups[1].Value == "n" || m.Groups[1].Value == "r" || m.Groups[1].Value == "t" ? " " : m.Groups[1].Value); }
 
         /// <summary>
-        /// Where the game can put them: on the desktop, in the documents, or with its own saved files if Windows or virus protection didn't
-        /// let it write there. Homes are the folders of the benchmark and the game. Picked is a file
+        /// Where the game can put them: on the desktop, in the documents if there's no desktop next to those, or with its own saved files if it's
+        /// started that way. If Windows or virus protection doesn't let it write there, there's no result at all. Homes are the folders of the benchmark and the game. Picked is a file
         /// someone picked by hand before, or null.
         /// </summary>
         public static List<string> Places(IEnumerable<string> homes, string picked = null)
@@ -168,9 +196,11 @@ namespace AnimaTools
         }
 
         /// <summary>For the report when there's no result: what was there instead. Only counts, never a folder's name or place.</summary>
-        public static string Missing(IEnumerable<string> places, DateTime now)
+        public static string Missing(IEnumerable<string> places, DateTime now, IEnumerable<KeyValuePair<DateTime, string>> starts = null)
         {
-            return "None found. It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw " + Folders(places, now);
+            // Starts are in world time. Without this, a benchmark that was never played looks the same as a result that got lost.
+            var began = (starts ?? new KeyValuePair<DateTime, string>[0]).Select(s => s.Key).Where(s => (now.ToUniversalTime() - s).TotalDays <= AnimaTools.Settings.Days).OrderBy(s => s).ToList();
+            return "None found. " + (starts == null ? "" : began.Count == 0 ? "This app hasn't started it here. " : "This app started it " + Text.Many(began.Count, "time") + ", last at " + began.Last().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC. ") + "It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw " + Folders(places, now);
         }
 
         /// <summary>For the report under the results: every other run it found, and a kind that's missing. Without this, a lost result looks like one that never ran.</summary>
@@ -187,7 +217,8 @@ namespace AnimaTools
         /// <summary>How many benchmark folders there are, and why some of them don't count.</summary>
         static string Folders(IEnumerable<string> places, DateTime now)
         {
-            int all = 0, noFile = 0, unread = 0, old = 0, closed = 0;
+            int all = 0, noFile = 0, old = 0, closed = 0;
+            var unread = new List<string>();
             foreach (var place in places)
                 try
                 {
@@ -195,14 +226,15 @@ namespace AnimaTools
                     {
                         all++;
                         var file = Path.Combine(folder.FullName, FileName);
-                        var one = Read(file);
+                        string not;
+                        var one = Read(file, out not);
                         if (!File.Exists(file)) noFile++;
-                        else if (one == null) unread++;
+                        else if (one == null) unread.Add(not);
                         else if ((now - one.When).TotalDays > AnimaTools.Settings.Days) old++;
                     }
                 }
                 catch { closed++; }
-            var why = new[] { noFile > 0 ? noFile + " without a result file" : "", unread > 0 ? unread + " with a file it couldn't read" : "", old > 0 ? old + " older than " + AnimaTools.Settings.Days + " days" : "", closed > 0 ? Text.Many(closed, "place") + " it couldn't look in" : "" }.Where(w => w != "").ToList();
+            var why = new[] { noFile > 0 ? noFile + " without a result file" : "" }.Concat(new[] { FromEditor, CutOff, Unreadable }.Select(w => unread.Contains(w) ? unread.Count(u => u == w) + " " + w : "")).Concat(new[] { old > 0 ? old + " older than " + AnimaTools.Settings.Days + " days" : "", closed > 0 ? Text.Many(closed, "place") + " it couldn't look in" : "" }).Where(w => w != "").ToList();
             return Text.Many(all, "benchmark folder") + (why.Count > 0 ? ": " + string.Join(", ", why) : "");
         }
 
@@ -218,10 +250,12 @@ namespace AnimaTools
             yield return "  " + Mode + " ray tracing run, ended " + Report.World(When);
             if (Mixed) yield return "    DOESN'T MATCH: started as " + Asked.ToLowerInvariant() + ", but the game wrote down " + Mode.ToLowerInvariant();
             yield return "    Benchmark version: " + Version + (Older ? " (an older one, so don't compare it with version " + Current + ")" : "");
-            if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size;
-            if (Capped) yield return "    MAY BE CAPPED: the average is right at the main screen's " + ScreenHz + " Hz, so the PC could be faster than this. Don't compare it as its real speed";
+            if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size + ", so don't compare it with the others";
+            if (OtherShape != "") yield return "    OTHER SCREEN SHAPE: the screen is " + OtherShape.Replace(" ", "") + " and not 16:9, so don't compare it with the others";
+            if (Capped) yield return "    MAY BE CAPPED: " + CappedBy + ", so the PC could be faster than this. Don't compare it as its real speed";
             foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];
             foreach (var line in Lights) yield return "    " + line;
+            if (LightsSame) yield return "    DON'T COMPARE THE LIGHTS: off and on came out the same, so something else set the speed, like an FPS limit or the processor. This doesn't say what the lights cost";
             if (lights.Count > 0 && said.ContainsKey(Stutters)) yield return "    The FPS lines are about the first 234 s. Stutter spots after that are from the street with the lights";
         }
     }

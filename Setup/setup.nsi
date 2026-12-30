@@ -12,17 +12,20 @@ SetCompressor /SOLID lzma
 !define ID "VardombraGames.ProjectAnima"
 !define FOLDER "Project Anima"
 !define AGREE "agree"
-!define VERSION_NUMBER "1.0.0-alpha.17"
+!define VERSION_NUMBER "1.0.0-alpha.18"
 !define SHOWN "Alpha 1.1"
-!define NUMBER "1.0.0.17"
+!define NUMBER "1.0.0.18"
 !define VERSION "${SHOWN} (${VERSION_NUMBER})"
 !ifdef PACK_SHA
-  !define WHATS_IN "This puts the tester on your PC. It checks your PC, finds weak parts and shows how fast the game runs on it.$\r$\n$\r$\nThe benchmark is in here too, so it's a big file."
+  ; In whole GB, and never less than it really is.
+  !define /math PACK_UP ${PACK_KB} + 1048575
+  !define /math PACK_GB ${PACK_UP} / 1048576
+  !define WHATS_IN "This puts the tester and its benchmark on your PC. It needs about ${PACK_GB} GB and a few minutes."
 !else
-  !define WHATS_IN "This puts the tester on your PC. It checks your PC, finds weak parts and sends your report.$\r$\n$\r$\nA benchmark that's already here stays."
+  !define WHATS_IN "This puts the tester on your PC. A benchmark that's already here stays."
 !endif
 !define HELLO "Set up the tester"
-!define WELCOME "${WHATS_IN}$\r$\n$\r$\nNothing starts by itself. It only reads or tests your PC after you open it and say yes.$\r$\n$\r$\nChange your mind later? Uninstall it like any other app.$\r$\n$\r$\nQuestions? ${EMAIL}"
+!define WELCOME "${WHATS_IN}$\r$\n$\r$\nWindows may say 'Unknown publisher'. That's because the app isn't signed yet.$\r$\n$\r$\nNothing starts by itself. It only reads or tests your PC after you open it and say yes. All of it takes about 20 minutes.$\r$\n$\r$\nQuestions? ${EMAIL}"
 !define WHO "Whichever you pick, the tester runs without admin. Only its Look deeper tick box asks for it. Everyone can also get Microsoft's own files that the benchmark needs."
 !define WHERE "Where should the tester go?"
 !define WHERE_SMALL "Not sure? Leave it as it is."

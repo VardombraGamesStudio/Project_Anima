@@ -1,4 +1,4 @@
-; How the setup looks: the same thorn frame, reaper and letters as the tester tools. look.py makes the pictures and the bigger windows.
+; How the setup looks: the same stone frame, reaper and letters as the tester tools. look.py makes the pictures and the bigger windows.
 ; This only gives colors to the setup's own window. It changes nothing in Windows, and the letters are gone when it closes.
 !define BONE "EFE6D8"
 !define DUST "B3A99E"

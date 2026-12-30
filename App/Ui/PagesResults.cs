@@ -91,8 +91,8 @@ namespace AnimaTools
         UIElement BenchBody(List<Bench> runs)
         {
             var view = new StackPanel();
-            if (runs.Count == 0) view.Children.Add(Look.Say("Go to \"Run the benchmark\" on the first page and press Play. It takes a few minutes and plays by itself.", null, 14.5));
-            if (runs.Count == 0) view.Children.Add(Look.Say(Bench.Missing(BenchPlaces(), DateTime.Now) + ".", Look.Dust, 14));
+            if (runs.Count == 0) view.Children.Add(Look.Say("Go to \"Run the benchmark\" on the first page and press Play. It takes about 5 minutes and plays by itself.", null, 14.5));
+            if (runs.Count == 0) view.Children.Add(Look.Say(NoBench() + ".", Look.Dust, 14));
             if (runs.Count == 0) view.Children.Add(Look.Link("I ran it, but it's not here", () => ShowBench(), 14));
             foreach (var run in runs)
                 view.Children.Add(Look.Stack(Look.Ends(Look.Say(run.Mode + " ray tracing", Look.Bone, 15), Look.Say(run.Value("Average FPS") + " FPS", Look.Moss, 15)),
@@ -229,18 +229,19 @@ namespace AnimaTools
         }
 
         // ---- SHARING ----
-        /// <summary>The page that shows the exact report. With words, it's a problem report instead of the PC check.</summary>
-        void Share(string words)
+        /// <summary>The page that shows the exact report. With words, it's a problem report instead of the PC check. With ranOn, it's only the benchmark and those lines.</summary>
+        void Share(string words, List<string> ranOn = null)
         {
+            var check = words == null && ranOn == null;
             // One place only, the dev's website, and this page says so.
             var place = SiteCode.Find(Own.Folder);
             var now = DateTimeOffset.Now;
             var benches = words == null ? Benches() : new List<Bench>();
-            var around = words != null ? new List<string>() : benches.Count == 0 ? new List<string> { Bench.Missing(BenchPlaces(), DateTime.Now) } : Bench.Others(benches, AllBenches(), BenchPlaces(), DateTime.Now);
+            var around = words != null ? new List<string>() : benches.Count == 0 ? new List<string> { NoBench() } : Bench.Others(benches, AllBenches(), BenchPlaces(), DateTime.Now);
             Func<string> report = () =>
             {
                 var name = Text.Nickname(nickname) == "" ? "(your nickname)" : Text.Nickname(nickname);
-                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, !showPrograms, found.Times, found.Cut.Words, hideNotes ? "" : notes.Text, benches, hideBench && benches.Count > 0, around);
+                return ranOn != null ? Report.OnlyBench(name, now, Built.Date, mySha, ranOn, benches, around) : words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, !showPrograms, found.Times, found.Cut.Words, hideNotes ? "" : notes.Text, benches, hideBench && benches.Count > 0, around);
             };
             var preview = Look.Type("The report, exactly as it will be saved or sent", report(), true, true);
             preview.FontFamily = Look.Mono;
@@ -262,11 +263,16 @@ namespace AnimaTools
             var top = Look.Stack(Look.Say("What **nickname** should go on it, so the dev knows it's you? Make it a good one.", null, 15), name1, hint);
             name1.Margin = new Thickness(0, 7, 0, 4);
             middle.Children.Add(top);
-            var options = Look.Stack(CodeLine(place, hint, () => Share(words)), words == null ? Look.Tick("Add the names of my open and crashed programs", showPrograms, on => { showPrograms = on; preview.Text = report(); }) : null,
-                words == null && notes.Text.Trim() != "" ? Look.Tick("Leave out my notes", hideNotes, on => { hideNotes = on; preview.Text = report(); }) : null,
-                benches.Count > 0 ? Look.Tick("Leave out my benchmark", hideBench, on => { hideBench = on; preview.Text = report(); }) : null, place != null ? also : null);
+            var options = Look.Stack(CodeLine(place, hint, () => Share(words, ranOn)), check ? Look.Tick("Add the names of my open and crashed programs", showPrograms, on => { showPrograms = on; preview.Text = report(); }) : null,
+                check && notes.Text.Trim() != "" ? Look.Tick("Leave out my notes", hideNotes, on => { hideNotes = on; preview.Text = report(); }) : null,
+                check && benches.Count > 0 ? Look.Tick("Leave out my benchmark", hideBench, on => { hideBench = on; preview.Text = report(); }) : null, place != null ? also : null);
             Grid.SetRow(options, 1);
             middle.Children.Add(options);
+            // The hardware tests don't measure the game, so a report without its benchmark says so before it goes.
+            var lost = Look.Link("I ran it, but it's not here", () => ShowBench(), 14);
+            lost.VerticalAlignment = VerticalAlignment.Center;
+            if (check && benches.Count == 0) options.Children.Add(Look.Stack(Look.Divider(10, 8), Look.Say("**There's no benchmark in this report**, so it doesn't show how the game runs on your PC. You can still send it.", Look.Gold, 14.5),
+                Look.Row(8, Benchmarks().Count > 0 ? Look.Press("Run the benchmark first", () => BenchNext(() => Share(null))) : Look.Press("Get the benchmark", () => FromSite("tester")), lost)));
             preview.Margin = new Thickness(0, 10, 0, 0);
             Grid.SetRow(preview, 2);
             middle.Children.Add(preview);
@@ -274,17 +280,17 @@ namespace AnimaTools
             {
                 if (!ready()) return;
                 var text = report();
-                var saved = also.IsChecked == true ? Save(words, text) : null;
+                var saved = also.IsChecked == true ? Save(words, text, check) : null;
                 Send(place, text, sent =>
                 {
                     // It didn't arrive, so a copy stays on the desktop. That way nothing is lost while the website is off.
-                    if (sent != SendAnswer.Sent && saved == null) saved = Save(words, text);
-                    Finished(words, sent == SendAnswer.Sent, saved, sent == SendAnswer.Sent ? null : Sender.Words(sent));
+                    if (sent != SendAnswer.Sent && saved == null) saved = Save(words, text, check);
+                    Finished(words, sent == SendAnswer.Sent, saved, sent == SendAnswer.Sent ? null : Sender.Words(sent), ranOn);
                 });
             }, true);
-            var save = Look.Press("Just save it", () => { if (ready()) Finished(words, false, Save(words, report()), null); }, place == null);
-            Show(words == null ? "Send it?" : "Send this?", place != null ? Goes("the whole report, exactly as it goes", place) : "This is the whole report. Save it, then drag it into your chat with the dev.",
-                Reader + " If it can't be sent, a copy goes on your desktop. Your tune-up steps and virus protection are not in it.", middle, Look.Row(0, place != null ? send : null, save, Look.Press("Go back", words == null ? (Action)(() => Results(0)) : () => Problem(words))), false);
+            var save = Look.Press("Just save it", () => { if (ready()) Finished(words, false, Save(words, report(), check), null, ranOn); }, place == null);
+            Show(check ? "Send it?" : "Send this?", place != null ? Goes("the whole report, exactly as it goes", place) : "This is the whole report. Save it, then drag it into your chat with the dev.",
+                Reader + " If it can't be sent, a copy goes on your desktop. " + (ranOn != null ? "Only your benchmark and what it ran on are in it." : "Your tune-up steps and virus protection are not in it."), middle, Look.Row(0, place != null ? send : null, save, Look.Press("Go back", ranOn != null ? (Action)(() => ShowBench()) : check ? (Action)(() => Results(0)) : () => Problem(words))), false);
         }
 
         /// <summary>Where a report goes, in one place, so every page says the same.</summary>
@@ -348,22 +354,23 @@ namespace AnimaTools
         }
 
         /// <summary>Saves the report on the desktop, plus the page with the score and the steps. Gives back the report's path, or null.</summary>
-        string Save(string words, string report)
+        string Save(string words, string report, bool check)
         {
             var name = Text.Nickname(nickname);
             var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             try
             {
-                var path = Report.SaveNew(desktop, (words == null ? "AnimaSpecs_" : "AnimaProblem_") + name, ".txt", report);
-                if (words == null)
+                var path = Report.SaveNew(desktop, (check ? "AnimaSpecs_" : words == null ? "AnimaBenchmark_" : "AnimaProblem_") + name, ".txt", report);
+                if (check)
                     Report.SaveNew(desktop, "PCTuneUp_" + name, ".html", TuneUpPage.Make(name, DateTime.Now, found.Score, tests, found.Path, "", hideBench ? null : Benches()));
                 return path;
             }
             catch { return null; }
         }
 
-        void Finished(string words, bool sent, string saved, string trouble)
+        void Finished(string words, bool sent, string saved, string trouble, List<string> ranOn)
         {
+            var check = words == null && ranOn == null;
             var tried = trouble != null;
             var view = new StackPanel();
             if (sent) view.Children.Add(Look.Say("**Sent! The dev has it, so you're finished.** Thanks again, this really helps!", null, 17));
@@ -374,13 +381,13 @@ namespace AnimaTools
                 view.Children.Add(Look.Divider());
                 view.Children.Add(Look.Say("On your desktop:", Look.Dust, 14.5));
                 view.Children.Add(Look.Raw(Path.GetFileName(saved), Look.Bone, 15.5, 3));
-                if (words == null) view.Children.Add(Look.Say("**PCTuneUp** with your nickname: your score and steps as a page you can print. That one is just for you.", null, 14.5, 6));
+                if (check) view.Children.Add(Look.Say("**PCTuneUp** with your nickname: your score and steps as a page you can print. That one is just for you.", null, 14.5, 6));
             }
             var joke = Jokes.For(nickname) ?? "You just did real game testing. Yes, you can tell people that.";
             view.Children.Add(Look.Say(joke, Look.Cold, 15.5, 18));
             Button clear = null;
-            if (words == null && !hideNotes && notes.Text.Trim() != "" && (sent || saved != null)) clear = Look.Press("Start with empty notes", () => { notes.Change(""); clear.IsEnabled = false; clear.Content = "Your notes are empty"; });
-            Show(sent ? "All done" : saved != null ? "Saved" : "Not yet", "Nothing keeps running after you close this.", "If anything, I hope I helped you make your PC run better!", view, Look.Row(0, words == null ? Look.Press("Back to my results", () => Results(0)) : null, tried && !sent ? Look.Press("Try again", () => Share(words), true) : null, clear));
+            if (check && !hideNotes && notes.Text.Trim() != "" && (sent || saved != null)) clear = Look.Press("Start with empty notes", () => { notes.Change(""); clear.IsEnabled = false; clear.Content = "Your notes are empty"; });
+            Show(sent ? "All done" : saved != null ? "Saved" : "Not yet", "Nothing keeps running after you close this.", "If anything, I hope I helped you make your PC run better!", view, Look.Row(0, check ? Look.Press("Back to my results", () => Results(0)) : null, tried && !sent ? Look.Press("Try again", () => Share(words, ranOn), true) : null, clear));
         }
 
         void Problem(string words)

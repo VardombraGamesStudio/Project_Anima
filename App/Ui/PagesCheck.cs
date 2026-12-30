@@ -177,7 +177,8 @@ namespace AnimaTools
                     note.CutKey = null;
                     found.TestsTo = DateTime.Now;
                     Rethink();
-                    Results(0);
+                    // First the PC check, then the tests, then the benchmark. Only if it's on this PC and there's no fresh result yet.
+                    if (Benchmarks().Count > 0 && !Benches().Any(b => !b.Older && DateTime.UtcNow - b.Written < TimeSpan.FromHours(12))) BenchNext(() => Results(0), true); else Results(0);
                     return;
                 }
                 var test = list[at++];

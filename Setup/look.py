@@ -1,6 +1,6 @@
 """Makes what the setups look like, in Setup/look: its pictures, its bigger windows and the agreement with colors.
 
-build.py and game.py run this. The pictures are put together from the app's own art: its thorn frame, the reaper and the logo. The windows
+build.py and game.py run this. The pictures are put together from the app's own art: its stone frame, the reaper and the logo. The windows
 are NSIS' own, with the parts moved and made bigger. Needs Pillow (pip install pillow).
 """
 import os, re, struct
