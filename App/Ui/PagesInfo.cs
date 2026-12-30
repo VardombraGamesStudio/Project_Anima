@@ -62,6 +62,8 @@ namespace AnimaTools
             {
                 answer.Text = more.Text = "";
                 install.Visibility = Visibility.Collapsed;
+                // The setup with the benchmark in it has its own SHA on that page.
+                if (update != null && sha != null && sha == update.FullSha && paste.Text != sha) { paste.Text = sha; return; }
                 if (sha == null || paste.Text.Trim() == "") return;
                 switch (ShaCheck.Compare(sha, paste.Text))
                 {
@@ -131,11 +133,11 @@ namespace AnimaTools
                 UIElement view, buttons = null;
                 if (!got.Item1 || got.Item2 == null) { view = Look.Say("The page couldn't be read. Check your internet, or ask the dev.", null, 16); buttons = Look.Row(0, Look.Press("Try again", CheckUpdates, true)); }
                 else if (got.Item2.Made == "") view = Look.Say("Nothing is posted there yet, so there's nothing to update to. The dev will say so when there is.", null, 16);
-                else if (!Updates.IsNewer(got.Item2.Made)) view = Look.Stack(Look.Heading("Nothing newer is posted", 28, 0, Look.Moss), Look.Say(mine + " Test versions can go out before they're posted here. If the dev sent you a newer one, use that.", null, 15, 6));
+                else if (!Updates.IsNewer(got.Item2.Made)) view = Look.Stack(Look.Heading("Nothing newer is posted", 28, 0, Look.Moss), Look.Say(mine + " Test versions can be on the dev's website before they're posted here. If there's a newer one there, use that.", null, 15, 6));
                 else
                 {
                     view = Look.Stack(Look.Heading("There's a newer one", 28, 0, Look.Ember), Look.Say(mine + " The new one" + (got.Item2.Shown != "" ? " is **" + got.Item2.Shown + "** and" : "") + " was made on **" + got.Item2.Made + "**.", null, 15, 6),
-                        Promise(1, "Get the new setup **the same way you got this one**. It's not on this page, only its date and SHA are."), Promise(2, "Come back here and press **I have it**."), Promise(3, "Pick the file. The app checks it's the real one, and then you can install it."));
+                        Promise(1, "Get the new setup **on the dev's website**, where you got this one. The small update is enough, and it keeps your benchmark."), Promise(2, "Come back here and press **I have it**."), Promise(3, "Pick the file. The app checks it's the real one, and then you can install it."));
                     buttons = Look.Row(0, Look.Press("I have it", () => Sha(got.Item2), true));
                 }
                 Show(title, "This only looks at one small text file on the dev's GitHub page.", "This app never downloads or installs anything by itself.", view, buttons);
@@ -155,7 +157,7 @@ namespace AnimaTools
                 Fact("Why did Windows warn me?", "That's **normal for a small homemade app**. Windows warns about files it hasn't seen before, not just bad ones. But if it said it **found a virus or threat**, that's different. Close this and tell the dev. **Never turn off your virus protection for this app**, and never run it as admin. It doesn't need either one.", null, 0),
                 Fact("Can it break my PC?", "The check can't, because it only reads. The tests make your PC work hard, so one that already has a problem **can freeze or restart**. That's why they're optional."),
                 Fact("A test program is missing", "Your virus protection may have removed it, because it doesn't like programs that push a PC this hard. **Don't turn yours off.** Tell the dev instead."),
-                Fact("How do I get rid of it?", "Uninstall it like any other app: Settings, Apps, Project Anima. The reports on your desktop stay until you delete them. Notes you didn't send are removed with it."),
+                Fact("How do I get rid of it?", "Uninstall it like any other app: Settings, Apps, Project Anima Tester. The reports on your desktop stay until you delete them. Notes you didn't send are removed with it."),
                 Fact("Something else?", "Ask the dev in chat, or email **" + Settings.Email + "**."));
             Button copy = null;
             copy = Look.Press("Copy the email address", () => { try { Clipboard.SetDataObject(Settings.Email, true); copy.Content = "Copied"; } catch { } });

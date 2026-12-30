@@ -16,7 +16,7 @@ namespace AnimaTools
         readonly BenchStarts benchStarts = new BenchStarts(Own.Folder);
         bool hideBench;
 
-        List<string> BenchPlaces() { return Bench.Places(Path.GetDirectoryName(Game()), picked.Read()); }
+        List<string> BenchPlaces() { return Bench.Places(new[] { BenchGame(), PlayGame() }.Where(g => g != null).Select(Path.GetDirectoryName), picked.Read()); }
         List<Bench> Benches() { return Bench.Newest(AllBenches()); }
         List<Bench> AllBenches()
         {
@@ -45,7 +45,7 @@ namespace AnimaTools
                     Look.Raw("On average. In the slowest moments it was " + run.Value("1% low FPS") + " FPS, and the longest single frame took " + run.Value("Slowest frame in ms") + " ms.", null, 14.5, 3),
                     Look.Raw(run.Settings + ". Held back by: " + run.Value("Limited by") + ".", Look.Dust, 14, 4),
                     Look.Say(Warning(run), Look.Gold, 14.5, 6), Look.Divider(16, 14)));
-            if (runs.Count == 0 && started == null) view.Children.Add(Look.Say("There's no benchmark result yet. Pick a benchmark under \"Play the test build\" and press Play. This finds the result by itself.", null, 15));
+            if (runs.Count == 0 && started == null) view.Children.Add(Look.Say("There's no benchmark result yet. Go to \"Run the benchmark\" on the first page and press Play. This finds the result by itself.", null, 15));
             if (runs.Count > 0)
                 view.Children.Add(Look.Say(found != null ? "This goes in the same report as your PC check. You see all of it before it's sent, and you can leave it out." : "**One more thing before you send it:** the dev needs to know which PC did this. The check only reads, and takes under a minute.", null, 15));
             var send = runs.Count == 0 ? null : found != null ? Look.Press("Send to the dev", () => Share(null), started == null) : Look.Press("Check my PC first", AskCheck, started == null);

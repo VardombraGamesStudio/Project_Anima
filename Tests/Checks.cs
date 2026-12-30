@@ -15,7 +15,7 @@ using System.Threading;
 namespace AnimaTools
 {
     /// <summary>Stands in for the file that the real build makes by itself.</summary>
-    static class Built { public const string Date = "2026-12-24 04:00 UTC", Updates = "maker/tool"; }
+    static class Built { public const string Date = "2026-12-24 04:00 UTC", Updates = "maker/tool", SitePrint = ""; }
 
     /// <summary>Every check here is one plain sentence and yes or no.</summary>
     static class Checks
@@ -390,26 +390,24 @@ namespace AnimaTools
             Is("an update is read", got != null && got.Made == "2026-12-25 10:00 UTC" && got.Sha == Sha64 && got.Version == "");
             Is("the version is read too", Updates.Parse(good + "version: 1.0.0-alpha.3\n").Version == "1.0.0-alpha.3" && Updates.Parse(good + "version: <b>\n").Version == "");
             Is("the name goes before the number", Updates.Parse(good + "version: 1.0.0-alpha.16\nname: Alpha 1.1\n").Shown == "Alpha 1.1" && Updates.Parse(good + "version: 1.0.0-alpha.16\nname: <b>x</b>\n").Shown == "1.0.0-alpha.16" && Updates.Parse(good).Shown == "");
+            Is("the setup with the benchmark has its own SHA", Updates.Parse(good + "sha256-full: " + new string('b', 64) + "\n").FullSha == new string('b', 64) && Updates.Parse(good + "sha256-full: " + new string('b', 64) + "\n").Sha == Sha64 && Updates.Parse(good).FullSha == "" && Updates.Parse("made: 2026-12-25 10:00 UTC\nsha256-full: " + Sha64) == null);
             Is("it also reads Windows line ends", Updates.Parse(good.Replace("\n", "\r\n")) != null);
             foreach (var wrong in new[] { "", "<html>404</html>", "made: tomorrow\nsha256: " + Sha64, "made: 2026-12-25 10:00 UTC", good.Replace("aaaa", "zzzz") }) Is("not an update: " + wrong, Updates.Parse(wrong) == null);
             Is("later is newer", Updates.IsNewer("2026-12-24 04:01 UTC") && Updates.IsNewer("2027-01-01 00:00 UTC"));
             Is("older or the same isn't newer", !Updates.IsNewer(Built.Date) && !Updates.IsNewer("2026-12-23 23:59 UTC"));
 
-            var folder = Directory.CreateTempSubdirectory("anima-check").FullName; var file = Path.Combine(folder, "report-site.txt"); var kept = Path.Combine(folder, "new", "one");
-            Is("no file means no website", SiteCode.ReadHost(folder) == "");
-            File.WriteAllText(file, "reports.example.com\r\n"); Is("the website's name is read", SiteCode.ReadHost(folder) == "reports.example.com");
-            foreach (var wrong in new[] { "", "https://reports.example.com", "reports.example.com/report", "reports.example.com:8443", "me@reports.example.com", "localhost", "203.0.113.5", "reports..example.com", "-a.example.com", "Reports.example.com", "reports.example.com\nother.example.com", "reports.example.com other", new string(' ', 400) + "reports.example.com" }) { File.WriteAllText(file, wrong); Is("not a website's name: " + wrong.Trim(), SiteCode.ReadHost(folder) == ""); }
+            var folder = Directory.CreateTempSubdirectory("anima-check").FullName; var kept = Path.Combine(folder, "new", "one");
             // The code for the dev's website. This pretend lock turns every byte around, like Windows' real one makes it unreadable.
             const string key = "abcdefghijklmnopqrstuvwxyz0123456789ABCDE_-"; const string mine = "https://reports.example.com/report " + key;
             SiteCode.Lock = SiteCode.Unlock = b => b.Select(x => (byte)~x).ToArray();
-            SiteCode.Host = ""; Is("without a website no code is taken", SiteCode.Read(mine) == null && !SiteCode.Keep(kept, mine));
-            SiteCode.Host = "reports.example.com";
+            SiteCode.Print = ""; Is("without a website no code is taken", SiteCode.Read(mine) == null && !SiteCode.Keep(kept, mine));
+            SiteCode.Print = "319a6814654500101f6d565e9b3b097fbe768ed92ccfae662fbdf473f23694be"; Is("the website's fingerprint is the one build.py makes", SiteCode.Fingerprint("reports.example.com") == SiteCode.Print && SiteCode.Fingerprint("report.example.com") != SiteCode.Print);
             SiteCode.Lock = SiteCode.Unlock = null; Is("without Windows' lock nothing is written down", !SiteCode.Keep(kept, mine) && !Directory.Exists(kept));
             SiteCode.Lock = SiteCode.Unlock = b => b.Select(x => (byte)~x).ToArray();
-            Is("a website code is kept", SiteCode.Keep(kept, "\r\n " + mine + "\r\n") && SiteCode.Find(kept).Address == "https://reports.example.com/report" && SiteCode.Find(kept).Key == key);
+            Is("a website code is kept", SiteCode.Keep(kept, "\r\n " + mine + "\r\n") && SiteCode.Find(kept).Address == "https://reports.example.com/report" && SiteCode.Find(kept).Host == "reports.example.com" && SiteCode.Find(kept).Key == key);
             Is("the key isn't readable in the file", !Directory.GetFiles(kept).Any(f => File.ReadAllText(f).Contains(key)));
             foreach (var wrong in new[] { null, "", key, mine + "x", mine.Substring(1), mine.Replace("https", "http"), mine.Replace(".com", ".com.bad.site"), mine.Replace("reports.", "bad.site/reports."), mine.Replace("reports", "me@reports"), mine.Replace("reports", "other"), mine.Replace("reports.example", "reportsxexample"), mine.Replace("/report", "/other"), mine.Replace("/report ", ":8443/report "), mine + " " + key }) Is("not a website code: " + wrong, SiteCode.Read(wrong) == null && !SiteCode.Keep(kept, wrong) && SiteCode.Find(kept).Key == key);
-            SiteCode.Host = "new.example.com"; Is("a code for another website doesn't count", SiteCode.Find(kept) == null); SiteCode.Host = "reports.example.com";
+            SiteCode.Print = SiteCode.Fingerprint("new.example.com"); Is("a code for another website doesn't count", SiteCode.Find(kept) == null); SiteCode.Print = SiteCode.Fingerprint("reports.example.com");
             SiteCode.Unlock = b => { throw new CryptographicException(); }; Is("a code from another PC is no code", SiteCode.Find(kept) == null);
             SiteCode.Forget(kept); SiteCode.Forget(kept); Is("a website code can be removed", Directory.GetFiles(kept).Length == 0);
             foreach (var old in new[] { "drop-box.txt", "server-code.bin", "notes.txt" }) File.WriteAllText(Path.Combine(kept, old), "x");
@@ -666,9 +664,19 @@ namespace AnimaTools
             var apps = Path.Combine(folder, "apps"); foreach (var app in new[] { "Another app", "Inner Name" }) Directory.CreateDirectory(Path.Combine(apps, app));
             foreach (var inside in new[] { new[] { "Benchmark 2026-12-24 17-47" }, new[] { "Project Anima Performance", "Benchmark 2026-12-24 17-30" } }) { var to = Directory.CreateDirectory(Path.Combine(apps, "Inner Name", "Saved", "Bench", Path.Combine(inside))).FullName; File.WriteAllText(Path.Combine(to, "Summary.txt"), inside.Length == 1 ? real : real.Contains("\"Hardware ray tracing\":\"On\"") ? real.Replace("\"Hardware ray tracing\":\"On\"", "\"Hardware ray tracing\":\"Off\"") : real.Replace("\"Hardware ray tracing\":\"Off\"", "\"Hardware ray tracing\":\"On\"")); }
             var kepts = Bench.Saved(apps); Is("the game's saved files are found without knowing its name", kepts.Count == 1 && Bench.Find(kepts, ran).Count == 2 && Bench.Saved(Path.Combine(folder, "nowhere")).Count == 0);
+            var ownFolder = Directory.CreateDirectory(Path.Combine(apps, "Inner Name", "Saved_Bench", "Bench", "Benchmark 2026-12-24 17-40")).FullName; File.WriteAllText(Path.Combine(ownFolder, "Summary.txt"), real);
+            Is("the benchmark's own saved folder is found too, next to the game's", Bench.Saved(apps).Count == 2 && Bench.Places(new[] { apps }).Contains(Path.Combine(apps, "Inner Name", "Saved_Bench", "Bench")) && Bench.Missing(Bench.Saved(apps), ran).Contains("saw 3 benchmark folders"));
+            // The benchmark comes with the tester and the game has its own setup. Each button has to start the right one.
+            Func<string, string, string> made = (name, plays) => { var at = Directory.CreateDirectory(Path.Combine(folder, name)).FullName; if (plays != "") File.WriteAllText(Path.Combine(at, "play.txt"), plays); return Path.Combine(at, "Inner.exe"); };
+            const string runs2 = "Benchmark Hardware|/Game/Maps/BENCH -AnimaHWLumen -saveddirsuffix=Bench\nBenchmark Software|/Game/Maps/BENCH -AnimaSWLumen -saveddirsuffix=Bench\n"; const string test = "Test map|/Game/Maps/TEST\n";
+            string withBench = made("with bench", runs2), playable = made("playable", test), both = made("both", test + runs2), bare = made("bare", "");
+            Is("the benchmark is the tester's and the game is the game's", PlayChoice.Benchmarks(withBench, both).Count == 2 && PlayChoice.Benchmarks(withBench, both).All(c => c.Game == withBench && c.Bench && c.Tells.EndsWith("-saveddirsuffix=Bench")) && PlayChoice.Games(withBench, playable).Single().Game == playable);
+            Is("without the game there's nothing to play", PlayChoice.Games(withBench, null).Count == 0 && PlayChoice.Games(null, null).Count == 0 && PlayChoice.Benchmarks(null, playable).Count == 0 && PlayChoice.Benchmarks(null, null).Count == 0);
+            Is("an older game with both in it still works", PlayChoice.Benchmarks(both, playable).All(c => c.Game == both) && PlayChoice.Games(both, null).Single().Game == both && PlayChoice.Games(both, playable).Single().Game == playable && PlayChoice.Benchmarks(null, both).All(c => c.Game == both));
+            Is("a game without a list has one Play button", PlayChoice.Games(withBench, bare).Single().Game == bare && PlayChoice.Games(bare, null).Single().Tells == "" && PlayChoice.Benchmarks(bare, null).Count == 0);
             var hand = new PickedFile(Path.Combine(folder, "kept")); Is("no picked file yet", hand.Read() == null);
             var odd = Directory.CreateDirectory(Path.Combine(folder, "odd place", "Project Anima Performance", "Benchmark 2026-12-24 17-47")).FullName; File.WriteAllText(Path.Combine(odd, "Summary.txt"), real); hand.Write(Path.Combine(odd, "Summary.txt"));
-            Is("a file picked by hand is remembered, and so is its place", new PickedFile(Path.Combine(folder, "kept")).Read() == Path.Combine(odd, "Summary.txt") && Bench.PlaceOf(hand.Read()) == Path.Combine(folder, "odd place") && Bench.Places(null, hand.Read()).Contains(Path.Combine(folder, "odd place")) && Bench.Find(new[] { Bench.PlaceOf(hand.Read()) }, ran).Count == 1);
+            Is("a file picked by hand is remembered, and so is its place", new PickedFile(Path.Combine(folder, "kept")).Read() == Path.Combine(odd, "Summary.txt") && Bench.PlaceOf(hand.Read()) == Path.Combine(folder, "odd place") && Bench.Places(new string[0], hand.Read()).Contains(Path.Combine(folder, "odd place")) && Bench.Find(new[] { Bench.PlaceOf(hand.Read()) }, ran).Count == 1);
             Is("a match stays quiet", Bench.Find(new[] { folder }, ran, began).Where(b => b.Mode == "Software").All(b => b.Asked == "Software" && !b.Mixed && !b.ReportLines().Any(l => l.Contains("MATCH"))));
             Is("software that ran as hardware is marked", Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").Mixed && Bench.Find(new[] { folder }, ran, began).Single(b => b.Mode == "Hardware").ReportLines().Any(l => l.Contains("started as software, but the game wrote down hardware")));
             Is("a start from long ago says nothing", Bench.Find(new[] { folder }, ran, began.Take(1)).All(b => b.Asked == "" && !b.Mixed));
@@ -723,14 +731,14 @@ namespace AnimaTools
         {
             var folder = Path.Combine(Path.GetTempPath(), "anima-odd-" + Guid.NewGuid().ToString("N"));
             var bench = Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 11-00"); Directory.CreateDirectory(bench);
-            var names = new[] { "play.txt", "report-site.txt", "site-code.bin", "picked-benchmark.txt", "last-results.txt", "benchmark-starts.txt", "cut-off.txt", "notes.txt", "notes.new", "crash-note.txt", "running.txt" }.Select(n => Path.Combine(folder, n)).Concat(new[] { Path.Combine(bench, "Summary.txt") }).ToList();
+            var names = new[] { "play.txt", "unsent-report.txt", "site-code.bin", "picked-benchmark.txt", "last-results.txt", "benchmark-starts.txt", "cut-off.txt", "notes.txt", "notes.new", "crash-note.txt", "running.txt" }.Select(n => Path.Combine(folder, n)).Concat(new[] { Path.Combine(bench, "Summary.txt") }).ToList();
             var win = FakeWindows.Gamer(); var test = new RamTest(win, new Pc(), new ToolFolder(folder, ToolFolder.TestTools), folder);
             var held = new List<FileStream>();
             Func<string> readAll = () =>
             {
                 var plays = PlayChoice.Read(folder);
                 if (plays.Any(c => !Regex.IsMatch(c.Name, "^[A-Za-z0-9 ]+$") || !Regex.IsMatch(c.Tells, "^[A-Za-z0-9_/=. -]+$")) || plays.Count > 8) return "play.txt";
-                if (SiteCode.ReadHost(folder) != "" || SiteCode.Find(folder) != null || Unsent.Read(folder) != null) return "a code";
+                if (SiteCode.Find(folder) != null || Unsent.Read(folder) != null) return "a code";
                 new PickedFile(folder).Read(); new BenchStarts(folder).Read(); new TestNote(folder);
                 test.Result = Outcome.Passed; var keep = File.Exists(names[4]) && held.Count == 0 ? File.ReadAllBytes(names[4]) : null; new LastResults(folder).Compare(test, "x", Today);
                 if (keep != null) File.WriteAllBytes(names[4], keep);

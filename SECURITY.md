@@ -8,7 +8,8 @@ Found something unsafe, or did your antivirus name a threat? Email **vardombraga
 
 | Program | What it does | Admin? |
 | --- | --- | --- |
-| `Project-Anima-Setup.exe` | Copies the app, and the game if it came with it, into the folders you pick and adds shortcuts. It doesn't go online. With "Everyone", it can also run Microsoft's own installer for the parts Unreal games need. That one comes with the game, and it's a box you can untick. | Only if you pick "Everyone on this PC" |
+| `Project-Anima-Tester-Setup-….exe` | Copies the app and the benchmark into the folder you pick and adds shortcuts. It doesn't go online. With "Everyone", it also runs Microsoft's own installer for the parts Unreal games need, if the benchmark brings it. `Project-Anima-Tester-Update-….exe` is the same without the benchmark, and keeps the one you have. | Only if you pick "Everyone on this PC" |
+| `Project-Anima-Game-Setup-….exe` | The same for the game itself, which isn't open source. | Only if you pick "Everyone on this PC" |
 | `ProjectAnimaTools.exe` | The app. It reads your parts and settings, shows them, and runs the tests you pick. It does the memory test and the card slot test itself. The slot test draws small hidden pictures with DirectX, which is part of Windows. | Never |
 | `ProjectAnimaDeepCheck.exe` | Reads drive wear, crash files and Windows' own file check, then closes. It only starts if you tick "Look deeper". | Yes, Windows asks you |
 | `memtest_vulkan-v0.5.0.exe` | Open source test for graphics card memory. | Never |
@@ -18,6 +19,7 @@ Before the app starts one of the last three, it checks that the file's SHA-256 i
 
 ## Why an antivirus may warn you
 
+- The two big setups have a whole Unreal game behind them in the same file. They check all of it before they change anything on your PC.
 - The app is new and isn't signed yet, so antivirus programs haven't seen it before. Every new version is a new file to them.
 - The two test programs work your hardware much harder than a normal program does.
 
@@ -34,7 +36,7 @@ A warning that a file is **unknown** is expected. A warning that **names a threa
 
 You see the whole report before it goes anywhere. It has your parts, settings, crash counts, test results, your benchmark and your notes. You can leave the last two out. The names of open and crashed programs only go in if you tick the box for it. It has no PC name, username, serial numbers or internet address in it. The times in it are world time (UTC), so they don't show your time zone.
 
-With a code it goes to the dev's own private website, over an encrypted connection, and to no other place. Only the dev can open the reports there, and uses Claude Code, an AI, to help read them. The website knows which login a report came from. It runs on Cloudflare, and like with any website, Cloudflare sees the internet address you connect from. The website doesn't keep that address with your report. It only writes it down for 30 days when someone tries a wrong or switched-off code, to stop guessing. Without a code, the report is only saved on your desktop. Want yours deleted? Email us.
+With a code it goes to the dev's own private website, over an encrypted connection, and to no other place. No other tester or visitor can open the reports there. The dev reads them, and so does Claude, an AI that helps the dev. The website knows which login a report came from. It runs on Cloudflare, and like with any website, Cloudflare sees the internet address you connect from. The website doesn't keep that address with your report. It only writes it down for 30 days when someone tries a wrong or switched-off code, to stop guessing. Without a code, the report is only saved on your desktop. Want yours deleted? Email us.
 
 ## What stays on your PC
 
@@ -42,4 +44,4 @@ The app keeps a few small files in `%LOCALAPPDATA%\Vardombra Games\Project Anima
 
 If the website doesn't answer, the app keeps that report and shows it on the first page. It never goes by itself. You can send it later or remove it there.
 
-A website code is yours alone and can only add reports. It works for one website and nothing else. Windows locks it for your account before it's saved, which keeps other accounts and other PCs out. A program that already runs as you could still read it, so tell the dev if your PC gets a virus. Making a new code on the website switches the old one off, and the dev can block one login without touching anyone else's.
+A website code is yours alone and can only add reports. It works for one website and nothing else, and it's also how the app knows where that is. The app itself only has a fingerprint of the address. Windows locks it for your account before it's saved, which keeps other accounts and other PCs out. A program that already runs as you could still read it, so tell the dev if your PC gets a virus. Making a new code on the website switches the old one off, and the dev can block one login without touching anyone else's.

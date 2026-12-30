@@ -9,6 +9,12 @@ This is an early version. Each build also has its own date, which the app shows 
 - Every time in the report is world time (UTC) now, so it doesn't show your time zone.
 - The names of your open and crashed programs stay out of the report now, unless you tick the box for it.
 - The little file with lines for some nicknames is gone, and the setup takes the old one off.
+- No more zip. The tester is one .exe, and the benchmark is in it.
+- There's also a small update without the benchmark. It keeps the one you have.
+- The game has its own setup now. The tester finds it by itself. If it isn't there, "Get the game" opens the page on the dev's website.
+- The benchmark keeps its own settings, saves and logs, so it doesn't mix with the game.
+- Both setups check their whole file before they change anything, so a broken download can't leave you with half of it.
+- The first page goes from checking your PC to the benchmark. "Report a problem" is at the bottom now.
 
 ## Alpha 1 (1.0.0-alpha.15)
 

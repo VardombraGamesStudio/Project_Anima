@@ -8,3 +8,5 @@ __pycache__/
 /Setup/*.exe
 /Setup/programs/
 /Setup/look/
+/Setup/game.txt
+/Setup/pack.txt

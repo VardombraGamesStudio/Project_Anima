@@ -1,17 +1,19 @@
 BY INSTALLING, YOU AGREE THAT
 1. You're doing this by choice and at your own risk.
-2. These are unfinished test builds. They can have bugs, crash or lose your progress.
+2. This is an unfinished test version. It can have bugs or crash.
 3. Vardombra Games and its dev aren't liable for any problems or damage.
 
 WHAT IT DOES
-- Copies the things you pick into the folders you pick, and adds Start menu shortcuts.
+- Copies the tester into the folder you pick, and adds Start menu shortcuts.
 - Lists itself with your other apps, so you can uninstall it like any of them.
 
 WHAT IT DOESN'T DO
 - It doesn't go online, change your settings or keep anything running.
-- It doesn't read or test your PC. The tester tools do that, and they ask you first, every time.
-- It only asks for admin if you pick "Everyone on this PC".
+- It doesn't read or test your PC. The tester does that once you open it, and it asks you first, every time.
+- It only asks for admin if you pick "Everyone on this PC". Then it also installs Microsoft's own files that Unreal games need, if the benchmark brings them.
 
-Later, in the tester tools, one tick box called "Look deeper" needs admin, so Windows asks you for it. It's off until you tick it, and it only reads.
+Later, in the tester, a report only goes out if you've seen it and press Send. The dev reads it, and so does Claude, an AI that helps the dev.
+
+One tick box in it, called "Look deeper", needs admin, so Windows asks you for it. It's off until you tick it, and it only reads.
 
 Something looks wrong, or you're not sure? Stop and ask the dev: vardombragames@proton.me

@@ -8,6 +8,8 @@
     <ApplicationIcon>art/anima.ico</ApplicationIcon>
     <!-- The dev's GitHub page for updates, like maker/name. Empty means there isn't one yet. -->
     <UpdatePage>VardombraGamesStudio/Project_Anima</UpdatePage>
+    <!-- A fingerprint of the dev's website, and never its name. Setup/build.py works it out. Empty in the public code, and then the app only saves reports. -->
+    <SitePrint></SitePrint>
     <DefineConstants Condition="'$(Demo)' == 'true'">$(DefineConstants);DEMO</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
@@ -24,7 +26,7 @@
     <PropertyGroup>
       <Made Condition="'$(Made)' == ''">$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC</Made>
       <DeepShaLower>$(DeepSha.ToLowerInvariant())</DeepShaLower>
-      <BuiltText>namespace AnimaTools { static class Built { public const string Date = "$(Made)", DeepCheckSha = "$(DeepShaLower)", Updates = "$(UpdatePage)"%3B } }</BuiltText>
+      <BuiltText>namespace AnimaTools { static class Built { public const string Date = "$(Made)", DeepCheckSha = "$(DeepShaLower)", Updates = "$(UpdatePage)", SitePrint = "$(SitePrint)"%3B } }</BuiltText>
     </PropertyGroup>
     <WriteLinesToFile File="$(IntermediateOutputPath)Built.cs" Lines="$(BuiltText)" Overwrite="true" />
     <ItemGroup><Compile Include="$(IntermediateOutputPath)Built.cs" /></ItemGroup>

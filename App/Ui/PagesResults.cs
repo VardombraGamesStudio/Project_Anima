@@ -91,7 +91,7 @@ namespace AnimaTools
         UIElement BenchBody(List<Bench> runs)
         {
             var view = new StackPanel();
-            if (runs.Count == 0) view.Children.Add(Look.Say("Pick a benchmark under \"Play the test build\" on the first page. It takes a few minutes and plays by itself.", null, 14.5));
+            if (runs.Count == 0) view.Children.Add(Look.Say("Go to \"Run the benchmark\" on the first page and press Play. It takes a few minutes and plays by itself.", null, 14.5));
             if (runs.Count == 0) view.Children.Add(Look.Say(Bench.Missing(BenchPlaces(), DateTime.Now) + ".", Look.Dust, 14));
             if (runs.Count == 0) view.Children.Add(Look.Link("I ran it, but it's not here", () => ShowBench(), 14));
             foreach (var run in runs)
@@ -283,17 +283,17 @@ namespace AnimaTools
                 });
             }, true);
             var save = Look.Press("Just save it", () => { if (ready()) Finished(words, false, Save(words, report()), null); }, place == null);
-            Show(words == null ? "Send it?" : "Send this?", place != null ? Goes("the whole report, exactly as it goes") : "This is the whole report. Save it, then drag it into your chat with the dev.",
+            Show(words == null ? "Send it?" : "Send this?", place != null ? Goes("the whole report, exactly as it goes", place) : "This is the whole report. Save it, then drag it into your chat with the dev.",
                 Reader + " If it can't be sent, a copy goes on your desktop. Your tune-up steps and virus protection are not in it.", middle, Look.Row(0, place != null ? send : null, save, Look.Press("Go back", words == null ? (Action)(() => Results(0)) : () => Problem(words))), false);
         }
 
         /// <summary>Where a report goes, in one place, so every page says the same.</summary>
-        static string Goes(string what) { return "This is " + what + ". It's sent over an encrypted connection to **the dev's own private website**, " + SiteCode.Host + ", which runs on Cloudflare. **Only the dev can open it there.**"; }
+        static string Goes(string what, ReportPlace place) { return "This is " + what + ". It's sent over an encrypted connection to **the dev's own private website**, " + place.Host + ", which runs on Cloudflare. **No other tester or visitor can open it there.**"; }
 
         /// <summary>The place for the code from the website, or the links to change it. Nothing at all if this copy doesn't know a website.</summary>
-        static UIElement CodeLine(ReportPlace place, TextBlock hint, Action again)
+        static UIElement CodeLine(ReportPlace place, TextBlock hint, Action again, string why = "**Want to send it from here?**", string more = "")
         {
-            if (SiteCode.Host == "") return null;
+            if (SiteCode.Print == "") return null;
             var code = Look.Type("Your code from the website");
             code.MaxLength = 400; code.Width = 380;
             var use = Look.Press("Use this code", () =>
@@ -302,7 +302,7 @@ namespace AnimaTools
                 hint.Text = SiteCode.Read(code.Text) == null ? "That isn't a code from the dev's website. Copy the whole line from the Tester page." : "The code couldn't be saved on this PC. Use \"Just save it\" instead.";
                 code.Focus();
             });
-            var ask = Look.Stack(Look.Say("**Want to send it from here?** Sign in on the dev's website, press **Make my code** on the Tester page, and paste the line here. You only do this once.", null, 14.5, 4), Look.Row(6, code, use, Look.Link("Open the website", () => { if (!Browsers.Open("https://" + SiteCode.Host + "/")) hint.Text = "The browser didn't open. The address is " + SiteCode.Host + "."; }, 13.5)));
+            var ask = Look.Stack(Look.Say(why + " Sign in on the dev's website, where you got this app. Press **Make my code** on the Tester page and paste the line here. You only do this once." + more, null, 14.5, 4), Look.Row(6, code, use));
             if (place == null) return ask;
             var change = new StackPanel();
             change.Children.Add(Look.Link("I made a new code", () => { change.Children.Clear(); change.Children.Add(ask); code.Focus(); }, 13));
@@ -343,7 +343,7 @@ namespace AnimaTools
                 else if (Sender.Later(sent)) SendWaiting(Sender.Words(sent) + " It's still kept here.");
                 else Show("Not accepted", "Nothing keeps running after you close this.", "", Look.Say(Sender.Words(sent) + " It's called **Anima** something, on your desktop.", null, 16), Look.Row(0, Look.Press("Back to the start", Home, true)));
             }), true);
-            Show("Still waiting", place != null ? Goes("the report that didn't get there last time") : "This report didn't get there last time. Paste your code to send it.", Reader + " It stays on this PC until you send it or remove it.", middle,
+            Show("Still waiting", place != null ? Goes("the report that didn't get there last time", place) + " " + Reader : "This report didn't get there last time. Paste your code to send it.", Reader + " It stays on this PC until you send it or remove it.", middle,
                 Look.Row(0, send, Look.Press("Remove it", () => { Unsent.Forget(Own.Folder); Home(); }), Look.Press("Go back", Home)), false);
         }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -10,7 +11,7 @@ namespace AnimaTools
     /// <summary>What the dev's update page says. Made is empty if nothing is posted yet.</summary>
     class NewVersion
     {
-        public string Made, Sha, Version = "", Name = "";
+        public string Made, Sha, FullSha = "", Version = "", Name = "";
         /// <summary>The name people know, or the number if there's no name.</summary>
         public string Shown { get { return Name != "" ? Name : Version; } }
     }
@@ -49,14 +50,15 @@ namespace AnimaTools
             }
         }
 
-        /// <summary>The lines "made: 2026-12-24 04:00 UTC" and "sha256: ...", and maybe "version: 1.0.0-alpha.2" and "name: Alpha 1". Null if it's anything else.</summary>
+        /// <summary>The lines "made: 2026-12-24 04:00 UTC" and "sha256: ...", and maybe "sha256-full: ..." for the setup with the benchmark in it, "version: 1.0.0-alpha.2" and "name: Alpha 1". Null if it's anything else.</summary>
         public static NewVersion Parse(string text)
         {
             var made = Regex.Match(text, @"^made: (\d{4}-\d\d-\d\d \d\d:\d\d UTC)\r?$", RegexOptions.Multiline);
             var sha = Regex.Match(text, @"^sha256: ([0-9a-f]{64})\r?$", RegexOptions.Multiline);
+            var full = Regex.Match(text, @"^sha256-full: ([0-9a-f]{64})\r?$", RegexOptions.Multiline);
             var version = Regex.Match(text, @"^version: (\d{1,3}\.\d{1,3}\.\d{1,3}(?:-[a-z]{1,10}\.\d{1,3})?)\r?$", RegexOptions.Multiline);
             var name = Regex.Match(text, @"^name: ([A-Z][a-z]{1,9} \d{1,3}(?:\.\d{1,3})?)\r?$", RegexOptions.Multiline);
-            return made.Success && sha.Success ? new NewVersion { Name = name.Groups[1].Value, Made = made.Groups[1].Value, Sha = sha.Groups[1].Value, Version = version.Groups[1].Value } : null;
+            return made.Success && sha.Success ? new NewVersion { Name = name.Groups[1].Value, Made = made.Groups[1].Value, Sha = sha.Groups[1].Value, FullSha = full.Groups[1].Value, Version = version.Groups[1].Value } : null;
         }
 
         /// <summary>The dates are written so that the later one is also the bigger text.</summary>
@@ -70,11 +72,37 @@ namespace AnimaTools
     class PlayChoice
     {
         public string Name = "", Tells = "";
+        /// <summary>The program it starts.</summary>
+        public string Game = "";
         /// <summary>The benchmark map plays by itself and writes down how fast it ran.</summary>
         public bool Bench { get { return Regex.IsMatch(Tells, @"(^|/)BENCH( |$)"); } }
 
         /// <summary>Which kind of ray tracing it asks the game for, if it says so.</summary>
         public string Mode { get { return Regex.IsMatch(Tells, "-AnimaSWLumen( |$)") ? "Software" : Regex.IsMatch(Tells, "-AnimaHWLumen( |$)") ? "Hardware" : ""; } }
+
+        static List<PlayChoice> Of(string game)
+        {
+            var found = game == null ? new List<PlayChoice>() : Read(Path.GetDirectoryName(game));
+            foreach (var one in found) one.Game = game;
+            return found;
+        }
+
+        /// <summary>What comes with the tester goes first. An older game could have the benchmark in it too.</summary>
+        public static List<PlayChoice> Benchmarks(string withTester, string game)
+        {
+            var found = Of(withTester).Where(c => c.Bench).ToList();
+            return found.Count > 0 ? found : Of(game).Where(c => c.Bench).ToList();
+        }
+
+        /// <summary>The game's own setup goes first. Up to Alpha 1, the tester's setup could put a playable game on. Never the benchmark.</summary>
+        public static List<PlayChoice> Games(string withTester, string game)
+        {
+            var found = Of(game).Where(c => !c.Bench).ToList();
+            if (found.Count > 0) return found;
+            if (game != null) return new List<PlayChoice> { new PlayChoice { Name = "Play", Game = game } };
+            var older = Of(withTester);
+            return withTester != null && older.Count == 0 ? new List<PlayChoice> { new PlayChoice { Name = "Play", Game = withTester } } : older.Where(c => !c.Bench).ToList();
+        }
 
         public static List<PlayChoice> Read(string folder)
         {

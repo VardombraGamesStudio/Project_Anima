@@ -188,6 +188,7 @@ namespace AnimaTools
             Action<string, Action> add = (text, act) => { var link = Look.Link(text, act); link.Margin = new Thickness(16, 0, 0, 0); links.Children.Add(link); };
             if (home)
             {
+                add("Report a problem", () => Problem(""));
                 add("What does it read?", WhatItReads);
                 add("Check the SHA", () => Sha(null));
                 add("Updates", CheckUpdates);

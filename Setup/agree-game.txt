@@ -1,0 +1,15 @@
+BY INSTALLING, YOU AGREE THAT
+1. You're doing this by choice and at your own risk.
+2. This is an unfinished test version of a game. It can have bugs, crash or lose your progress.
+3. Vardombra Games and its dev aren't liable for any problems or damage.
+4. You got it from the dev to test it. Please don't pass it on.
+
+WHAT IT DOES
+- Copies the game into the folder you pick, and adds Start menu shortcuts.
+- Lists itself with your other apps, so you can uninstall it like any of them.
+
+WHAT IT DOESN'T DO
+- It doesn't go online, change your settings or keep anything running.
+- It only asks for admin if you pick "Everyone on this PC". Then it also installs Microsoft's own files that Unreal games need, if the game brings them.
+
+Something looks wrong, or you're not sure? Stop and ask the dev: vardombragames@proton.me

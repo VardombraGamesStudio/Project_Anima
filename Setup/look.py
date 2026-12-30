@@ -1,6 +1,6 @@
-"""Makes what the setup looks like, in Setup/look: its pictures, its bigger windows and the agreement with colors.
+"""Makes what the setups look like, in Setup/look: its pictures, its bigger windows and the agreement with colors.
 
-build.py runs this. The pictures are put together from the app's own art: its thorn frame, the reaper and the logo. The windows
+build.py and game.py run this. The pictures are put together from the app's own art: its thorn frame, the reaper and the logo. The windows
 are NSIS' own, with the parts moved and made bigger. Needs Pillow (pip install pillow).
 """
 import os, re, struct
@@ -152,17 +152,17 @@ def pictures():
 
 
 # ---- THE AGREEMENT ----
-def agreement():
-    """agree.txt with its titles in bold and in color. The words are the same."""
+def agreement(name):
+    """An agreement with its titles in bold and in color. The words are the same."""
     colors = r"{\colortbl;\red239\green230\blue216;\red232\green96\blue74;}"
     lines = []
-    for line in (SETUP / "agree.txt").read_text("utf-8").splitlines():
+    for line in (SETUP / f"{name}.txt").read_text("utf-8").splitlines():
         safe = re.sub(r"([\\{}])", r"\\\1", line)
         if not safe.isascii():
-            raise SystemExit("agree.txt has a letter that isn't plain")
+            raise SystemExit(f"{name}.txt has a letter that isn't plain")
         heading = line.isupper()
         lines.append((r"\pard\sb60\sa60\cf2\b\fs20 " + safe + r"\b0" if heading else r"\pard\li160\fi-160\sa50\cf1\fs18 " + safe) + r"\par")
-    (LOOK / "agree.rtf").write_bytes(("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss Segoe UI;}}" + colors + "\n" + "\n".join(lines) + "\n}").encode("ascii"))
+    (LOOK / f"{name}.rtf").write_bytes(("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss Segoe UI;}}" + colors + "\n" + "\n".join(lines) + "\n}").encode("ascii"))
 
 
 def make(nsis):
@@ -174,7 +174,8 @@ def make(nsis):
             move(raw, found[number], places)
         (LOOK / name).write_bytes(raw)
     pictures()
-    agreement()
+    agreement("agree")
+    agreement("agree-game")
 
 
 if __name__ == "__main__":

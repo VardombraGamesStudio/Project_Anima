@@ -1,4 +1,4 @@
-"""Builds the app, and then Project-Anima-Setup.exe with everything in it.
+"""Builds the app, and then its setups with everything in them.
 
     python3 Setup/build.py [made, like "2026-12-24 04:00 UTC"]
 
@@ -6,16 +6,26 @@ You need the .NET SDK (8 or newer), NSIS 3.13 and Pillow (pip install pillow), a
 Get them from their makers and put them in Setup/programs. Their fingerprints get checked here:
     memtest_vulkan-v0.5.0.exe   https://github.com/GpuZelenograd/memtest_vulkan
     FIRESTARTER-windows.exe     https://github.com/tud-zih-energy/FIRESTARTER (version 2.1)
+Three things only the dev has, and it works without them:
+    ANIMA_SITE   the name of the dev's website, like name.example.com. Only a fingerprint of it goes in. Without it, the app can only save reports.
+    ANIMA_MUSIC  a .wav file the setup plays.
+    ANIMA_BENCH  the folder with the benchmark that Unreal packaged. It isn't open source. With it, this makes a second, full setup that has it in it.
+The small setup keeps a benchmark that's already on the PC, so it does for updates. The game's own setup comes from game.py.
 """
 import datetime, hashlib, os, re, shutil, subprocess, sys
 from pathlib import Path
 
-import look
+import look, pack
 
 SETUP = Path(__file__).resolve().parent
 ROOT = SETUP.parent
 TOOLS = SETUP / "files" / "Tools"
 nsis = os.environ.get("NSISDIR") or sys.exit("Say where NSIS is first, in NSISDIR")
+site, music = os.environ.get("ANIMA_SITE", ""), os.environ.get("ANIMA_MUSIC", "")
+if site and not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,4}[a-z]{2,20}", site):
+    sys.exit("ANIMA_SITE has to be only the website's name, like name.example.com")
+# Slow on purpose, so nobody can quickly try a long list of names. App/Core/Site.cs works it out the same way.
+site_print = hashlib.pbkdf2_hmac("sha256", site.encode(), b"Project Anima website", 100000).hex() if site else ""
 made = sys.argv[1] if len(sys.argv) > 1 else datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
@@ -35,7 +45,7 @@ def find(path, pattern):
 
 
 versions = {"the app": find("App/Core/Settings.cs", r'string Version = "(.+?)"'), "the programs": find("Shared/Common.props", r"<Version>(.+?)<"),
-            "the setup": find("Setup/setup.nsi", r'!define VERSION "(.+?)"'), "the changelog": find("CHANGELOG.md", r"^## .+?\((.+?)\)$")}
+            "the setup": find("Setup/setup.nsi", r'!define VERSION_NUMBER "(.+?)"'), "the changelog": find("CHANGELOG.md", r"^## .+?\((.+?)\)$")}
 if len(set(versions.values())) != 1 or find("Shared/Common.props", r"<FileVersion>(.+?)<") != find("Setup/setup.nsi", r'!define NUMBER "(.+?)"'):
     sys.exit(f"The versions aren't the same: {versions}")
 version = versions["the app"]
@@ -46,7 +56,7 @@ if len(set(names.values())) != 1:
 # 1. The app, from clean folders.
 for folder in [ROOT / "build", SETUP / "files", *(ROOT / part / made_by for part in ("App", "DeepCheck") for made_by in ("bin", "obj"))]:
     shutil.rmtree(folder, ignore_errors=True)
-run("dotnet", "build", "-c", "Release", f"-p:Made={made}", "-o", ROOT / "build", "--nologo", folder=ROOT / "App")
+run("dotnet", "build", "-c", "Release", f"-p:Made={made}", f"-p:SitePrint={site_print}", "-o", ROOT / "build", "--nologo", folder=ROOT / "App")
 
 # 2. Everything that goes in the Tools folder.
 TOOLS.mkdir(parents=True)
@@ -66,13 +76,15 @@ for name in ("App", "DeepCheck", "Shared", "Tests"):
     shutil.copytree(ROOT / name, source / name, ignore=shutil.ignore_patterns("bin", "obj"))
 shutil.copy(ROOT / "LICENSE", source)
 (source / "Setup").mkdir()
-for name in ("setup.nsi", "look.nsh", "look.py", "build.py", "agree.txt"):
+for name in ("setup.nsi", "game.nsi", "both.nsh", "pack.nsh", "look.nsh", "look.py", "build.py", "game.py", "pack.py", "agree.txt", "agree-game.txt"):
     shutil.copy(SETUP / name, source / "Setup")
 
 # Nothing private may be in there: no keys, passwords, home addresses or folders from the dev's PC. Only these kinds of files either.
 KINDS = {".exe", ".config", ".jpg", ".png", ".ttf", ".txt", ".cs", ".csproj", ".props", ".manifest", ".ico", ".nsi", ".nsh", ".py"}
 PRIVATE = [rb"macros/s/(?!A{20})[A-Za-z0-9_-]{20}", rb"-----BEGIN [A-Z ]*PRIVATE KEY", rb"\bgh[pousr]_[A-Za-z0-9]{20}", rb"github_pat_[A-Za-z0-9_]{20}", rb"tskey-[A-Za-z0-9-]{10}",
            rb"\b192\.168\.\d+\.\d+", rb"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+", rb"[A-Za-z]:\\{1,2}Users\\{1,2}(?!someone|secretname|me\b)[A-Za-z]", rb"/(?:home|root)/(?!secretname)[a-z]", rb"[\w.]+@(?:gmail|outlook|hotmail)\.com"]
+if site:
+    PRIVATE.append(re.escape(site.encode()))
 # The two test programs, and the source of one that its license asks for, are their makers' own.
 own = [p for p in TOOLS.rglob("*") if p.is_file() and p.parent != TOOLS / "tests" and p.name != "FIRESTARTER-2.1-source.zip"]
 for path in own:
@@ -97,14 +109,31 @@ for folder in ["", *folders]:
     if here:
         kit.append('  SetOutPath "$INSTDIR\\Tools' + ("\\" + folder.replace("/", "\\") if folder else "") + '"')
         kit += [f'  File "files/Tools/{f}"' for f in here]
-kit += ["  Call CopyLittleFiles", "SectionEnd", ""]
+kit += ["SectionEnd", ""]
 (SETUP / "kit.nsh").write_text("\n".join(kit), "utf-8")
 
-# 4. The setup: how it looks, and then the file itself.
+# 4. The setups: how they look, and then the files themselves. The version is in the name, so two of them never get mixed up.
 look.make(nsis)
-setup = SETUP / "Project-Anima-Setup.exe"
-run("makensis", "-V2", "-WX", f"-DMADE={made}", f"-DOUT={setup.name}", "setup.nsi", folder=SETUP)
-(SETUP / "files" / "SHA256SUMS.txt").write_text("".join(f"{sha(TOOLS / f)}  {f}\n" for f in files) + f"{sha(setup)}  {setup.name}\n", "utf-8")
-latest = f"made: {made}\nversion: {version}\nname: {names['the app']}\nsha256: {sha(setup)}\n"
+def setup(what, tell):
+    file = SETUP / f"Project-Anima-Tester-{what}-{names['the app'].replace(' ', '-')}.exe"
+    tell = {"MADE": made, "OUT": file.name, **({"MUSIC": Path(music).resolve()} if music else {}), **tell}
+    run("makensis", "-V2", "-WX", *(f"-D{k}={v}" for k, v in tell.items()), "setup.nsi", folder=SETUP)
+    return file
+
+
+for old in SETUP.glob("Project-Anima-*.exe"):
+    old.unlink()
+small = setup("Update", {})
+sums = "".join(f"{sha(TOOLS / f)}  {f}\n" for f in files) + f"{sha(small)}  {small.name}\n"
+latest = f"made: {made}\nversion: {version}\nname: {names['the app']}\nsha256: {sha(small)}\n"
+if bench := os.environ.get("ANIMA_BENCH"):
+    game = pack.Pack(bench, only_benchmark=True)
+    full = setup("Setup", game.lists())
+    game.behind(full)
+    sums += f"{pack.sha(full)}  {full.name}\n"
+    latest += f"sha256-full: {pack.sha(full)}\n"
+(SETUP / "files" / "SHA256SUMS.txt").write_text(sums, "utf-8")
 (SETUP / "files" / "latest.txt").write_text(latest, "utf-8")   # goes on GitHub once testers can get this one
 print(latest + f"{len(files)} files inside, none of them private")
+print("It sends reports to the website you gave" if site else "It can only save reports, because there's no ANIMA_SITE", "and it plays your music" if music else "and it has no music", sep=", ")
+print(f"The full one has the benchmark: {full.stat().st_size:,} bytes. Never put that one on GitHub." if bench else "There's only the small one, because there's no ANIMA_BENCH")

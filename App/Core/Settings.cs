@@ -30,6 +30,6 @@ namespace AnimaTools
         public const int Days = 30;
 
         // Built.Date, Built.DeepCheckSha and Built.Updates are filled in when the program gets built. See App.csproj.
-        // The address of the website that reports go to isn't in here at all. It comes in its own small file.
+        // The address of the website that reports go to isn't in here at all, only a fingerprint of it.
     }
 }

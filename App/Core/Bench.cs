@@ -79,10 +79,10 @@ namespace AnimaTools
 
         /// <summary>
         /// Where the game can put them: on the desktop, in the documents, or with its own saved files if Windows or virus protection didn't
-        /// let it write there. Home is the game's folder, or null. Picked is a file
+        /// let it write there. Homes are the folders of the benchmark and the game. Picked is a file
         /// someone picked by hand before, or null.
         /// </summary>
-        public static List<string> Places(string home, string picked = null)
+        public static List<string> Places(IEnumerable<string> homes, string picked = null)
         {
             var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var places = new List<string> { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), documents };
@@ -92,18 +92,19 @@ namespace AnimaTools
                 places.AddRange(new[] { Path.Combine(root, "Desktop"), Path.Combine(root, "Documents") });
             places.AddRange(Saved(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
             // A build for developers saves next to itself.
-            if (home != null) places.AddRange(Saved(home));
+            foreach (var home in homes) places.AddRange(Saved(home));
             try { if (picked != null) places.Add(PlaceOf(picked)); } catch { }
             return places.Where(p => !string.IsNullOrEmpty(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         /// <summary>
         /// The game's saved files are in a folder with the game's inner name. That can be another name than its .exe has, and they stay when the
-        /// game is gone or the tester is on its own. So this only asks which folder has a benchmark folder in it, and opens no other.
+        /// game is gone or the tester is on its own. The benchmark has its own Saved_Bench there, so it never shares settings or saves with the game.
+        /// So this only asks which folder has a benchmark folder in it, and opens no other.
         /// </summary>
         public static List<string> Saved(string parent)
         {
-            try { return parent == "" ? new List<string>() : Directory.GetDirectories(parent).Select(d => Path.Combine(d, "Saved", "Bench")).Where(d => { try { return Directory.Exists(d); } catch { return false; } }).ToList(); }
+            try { return parent == "" ? new List<string>() : Directory.GetDirectories(parent).SelectMany(d => new[] { "Saved", "Saved_Bench" }.Select(s => Path.Combine(d, s, "Bench"))).Where(d => { try { return Directory.Exists(d); } catch { return false; } }).ToList(); }
             catch { return new List<string>(); }
         }
 

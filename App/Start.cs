@@ -20,7 +20,7 @@ namespace AnimaTools
             using (new Mutex(true, @"Local\VardombraGames.ProjectAnimaTools", out first))
             {
                 if (!first) { MessageBox.Show("It's already open. Look for it on your taskbar.", "Project Anima tester tools"); return; }
-                SiteCode.Host = SiteCode.ReadHost(System.IO.Path.GetDirectoryName(Look.Folder)); SiteCode.Lock = Secrets.Lock; SiteCode.Unlock = Secrets.Unlock;
+                SiteCode.Lock = Secrets.Lock; SiteCode.Unlock = Secrets.Unlock;
                 RunningTool.Tie = RealWindows.Tie;
                 var app = new Application();
                 var told = false;

@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -12,7 +14,7 @@ namespace AnimaTools
     }
 
     /// <summary>Where a report goes: the dev's website, and this tester's own key for it.</summary>
-    class ReportPlace { public string Address = "", Key = ""; }
+    class ReportPlace { public string Host = "", Address = "", Key = ""; }
 
     /// <summary>
     /// The code for the dev's website. Each tester makes their own there, after signing in. It can only add reports. It can't open, list
@@ -26,34 +28,31 @@ namespace AnimaTools
         /// <summary>Windows' own lock for small secrets. Set by the real Windows part.</summary>
         public static Func<byte[], byte[]> Lock, Unlock;
 
-        /// <summary>The one website this app can send to, like "name.example.com". Empty means it can only save reports.</summary>
-        public static string Host = "";
-
         /// <summary>
-        /// The website's name comes in a small file next to the setup, and not in the public code. Only a plain name counts: no other path, no port,
-        /// no user name in front.
+        /// The fingerprint of the one website this app can send to. The name itself is only in the code someone pastes, so it isn't in the program
+        /// or in the public source. Empty means this app can only save reports.
         /// </summary>
-        public static string ReadHost(string folder)
-        {
-            try
-            {
-                var file = new FileInfo(Path.Combine(folder, "report-site.txt"));
-                var name = file.Exists && file.Length <= 300 ? File.ReadAllText(file.FullName).Trim() : "";
-                return Regex.IsMatch(name, @"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,4}[a-z]{2,20}\z") ? name : "";
-            }
-            catch { return ""; }
-        }
+        public static string Print = Built.SitePrint;
 
         /// <summary>
-        /// Takes the line from the Tester page: the website's address and 43 letters and numbers. Only the website above counts, so a wrong code
-        /// can't send a report to some other site. Null if it's anything else.
+        /// Takes the line from the Tester page: the website's address and 43 letters and numbers. Only a website with the right fingerprint counts,
+        /// so a wrong code can't send a report to some other site. Null if it's anything else.
         /// </summary>
         public static ReportPlace Read(string code)
         {
-            if (Host == "") return null;
-            var address = "https://" + Host + "/report";
-            var found = Regex.Match(code ?? "", @"^\s*" + Regex.Escape(address) + @"\s+([A-Za-z0-9_-]{43})\s*$");
-            return found.Success ? new ReportPlace { Address = address, Key = found.Groups[1].Value } : null;
+            var found = Regex.Match(code ?? "", @"^\s*https://((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,4}[a-z]{2,20})/report\s+([A-Za-z0-9_-]{43})\s*$");
+            return Print != "" && found.Success && Fingerprint(found.Groups[1].Value) == Print ? new ReportPlace { Host = found.Groups[1].Value, Address = "https://" + found.Groups[1].Value + "/report", Key = found.Groups[2].Value } : null;
+        }
+
+        static string lastName = "", lastPrint = "";
+        /// <summary>Slow on purpose, so nobody can quickly try a long list of names. Setup/build.py works it out the same way.</summary>
+        public static string Fingerprint(string name)
+        {
+            if (name == lastName) return lastPrint;
+            using (var slow = new Rfc2898DeriveBytes(Encoding.ASCII.GetBytes(name), Encoding.ASCII.GetBytes("Project Anima website"), 100000, HashAlgorithmName.SHA256))
+                lastPrint = string.Concat(slow.GetBytes(32).Select(b => b.ToString("x2")));
+            lastName = name;
+            return lastPrint;
         }
 
         public static bool Keep(string folder, string code)

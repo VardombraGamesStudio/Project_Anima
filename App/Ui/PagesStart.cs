@@ -41,18 +41,16 @@ namespace AnimaTools
             steps.Children.Add(Step("2", tests.Any(t => t.Result != Outcome.Skipped) ? Look.Moss : Look.Dust, "Find weak parts", time, "Makes your PC sweat. Bad parts can freeze it, so save your work.", list, Look.Row(13, start)));
             steps.Children.Add(Look.Divider(5, 10));
             // ---- 3 ----
-            var game = Game();
-            var choices = PlayChoices();
-            if (choices.Count == 0) choices.Add(new PlayChoice { Name = "Play" });
-            var pick = 0;
-            var extras = new StackPanel { Orientation = Orientation.Horizontal };
-            if (choices.Any(c => c.Bench) || Benches().Count > 0) { var link = Look.Link("Benchmark results", () => ShowBench(), 13.5); link.Margin = new Thickness(0, 0, 16, 0); extras.Children.Add(link); }
-            extras.Children.Add(Look.Link("My notes", MyNotes, 13.5));
-            var play = Look.Press("Play", () => Play(choices[pick]));
-            play.IsEnabled = game != null;
-            var plays = Look.Row(13, choices.Count > 1 ? Look.Choose("What to play", choices.Select(c => c.Name), 186, i => pick = i) : null, play, Look.Press("Report a problem", () => Problem("")));
-            steps.Children.Add(Step("3", Look.Dust, "Play the test build", extras,
-                game == null ? "The game isn't on this PC yet. The dev will send it when it's ready." : "Play like you normally would. Found something weird? Tell the dev.", null, plays));
+            var runs = Benchmarks();
+            var bench = 0;
+            var links = new StackPanel { Orientation = Orientation.Horizontal };
+            if (Benches().Count > 0) { var results = Look.Link("Benchmark results", () => ShowBench(), 13.5); results.Margin = new Thickness(0, 0, 16, 0); links.Children.Add(results); }
+            links.Children.Add(Look.Link("My notes", MyNotes, 13.5));
+            // The benchmark is part of the tester. The game has its own setup, and not everyone has it.
+            steps.Children.Add(Step("3", Benches().Count > 0 ? Look.Moss : Look.Dust, "Run the benchmark", links,
+                runs.Count == 0 ? "It isn't on this PC yet. It comes with the full setup of the tester." : "The game flies through a test map by itself. Takes a few minutes.", null,
+                Look.Row(13, runs.Count > 1 ? Look.Choose("Which benchmark", runs.Select(c => c.Name), 186, i => bench = i) : null, runs.Count > 0 ? Look.Press("Play", () => Play(runs[bench])) : Look.Press("Get the benchmark", () => FromSite("tester")),
+                    Games().Count > 0 ? Look.Press("Play the game", PlayGames) : Look.Press("Get the game", () => FromSite("game")))));
             Show(null, "Thanks for testing. Don't mind the reaper.",
                 "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".\n" + Settings.Name, steps);
         }
@@ -201,26 +199,64 @@ namespace AnimaTools
         static string Lower(string key) { return key == "slot" ? "card slot" : key == "gpu" ? "graphics card" : key == "ram" ? "memory" : "processor"; }
 
         // ---- THE GAME ----
-        /// <summary>The setup puts the game next to the Tools folder, or in the place it wrote down: Name.exe, with its files in Name\Content\Paks.</summary>
-        static string Game()
+        /// <summary>
+        /// The benchmark comes with the tester, next to the Tools folder or in the place in a small file that the setup wrote. Up to Alpha 1 that
+        /// place could also have something to play in it. The playable game has a setup of its own, which writes down in Windows' list of apps
+        /// where it went. Either way it's Name.exe, with its files in Name\Content\Paks. They're null if they aren't there.
+        /// </summary>
+        string BenchGame()
         {
             try
             {
                 var home = Path.GetDirectoryName(Look.Folder);
-                var folder = Path.Combine(home, "Game");
                 var place = new FileInfo(Path.Combine(home, "Setup", "game-place.txt"));
-                if (place.Exists && place.Length <= 2000) folder = File.ReadAllText(place.FullName).Trim();
-                return Directory.GetFiles(folder, "*.exe").FirstOrDefault(f => Directory.Exists(Path.Combine(folder, Path.GetFileNameWithoutExtension(f), "Content", "Paks")));
+                return GameIn(place.Exists && place.Length <= 2000 ? File.ReadAllText(place.FullName).Trim() : Path.Combine(home, "Game"));
             }
             catch { return null; }
         }
+        string PlayGame()
+        {
+            const string listed = @"\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\VardombraGames.ProjectAnimaGame";
+            foreach (var root in new[] { "HKCU", "HKLM" }) try { var game = GameIn(win.Registry(root + listed, "InstallLocation") as string); if (game != null) return game; } catch { }
+            return null;
+        }
+        static string GameIn(string folder)
+        {
+            return string.IsNullOrEmpty(folder) || !Directory.Exists(folder) ? null : Directory.GetFiles(folder, "*.exe").FirstOrDefault(f => Directory.Exists(Path.Combine(folder, Path.GetFileNameWithoutExtension(f), "Content", "Paks")));
+        }
 
-        static List<PlayChoice> PlayChoices() { var game = Game(); return game == null ? new List<PlayChoice>() : PlayChoice.Read(Path.GetDirectoryName(game)); }
+        List<PlayChoice> Benchmarks() { return PlayChoice.Benchmarks(BenchGame(), PlayGame()); }
+        List<PlayChoice> Games() { return PlayChoice.Games(BenchGame(), PlayGame()); }
+
+        /// <summary>
+        /// Opens the game's or the tester's page on the dev's website. This app downloads neither: the browser does, and the website decides who
+        /// may have what. It knows the address from the tester's own code, so without one it asks for that first.
+        /// </summary>
+        void FromSite(string what)
+        {
+            var game = what == "game";
+            var title = game ? "Get the game" : "Get the benchmark";
+            var place = SiteCode.Find(Own.Folder);
+            var after = game ? "**This app finds the game by itself** when that's done." : "It puts the benchmark next to this app. Your notes and results stay.";
+            if (place != null && Browsers.Open("https://" + place.Host + "/" + what)) { Notice(title, "Your browser has the page open now. Sign in there and download the setup, then run it. " + after + "\n\nDoes the page say you don't have access? Ask the dev: **" + Settings.Email + "**"); return; }
+            var hint = Look.Say(place != null ? "The browser didn't open. The address is " + place.Host + "/" + what : "", Look.Gold, 14.5, 8);
+            Show(title, game ? "The game has its own setup, on the dev's website." : "It's in the full setup of the tester, on the dev's website.", "No access? Ask the dev: " + Settings.Email, Look.Stack(
+                Look.Say("**1.** Go to the dev's website, where you got this app, and sign in.\n**2.** Open the **" + (game ? "Game" : "Tester") + "** page and download the " + (game ? "" : "full ") + "setup.\n**3.** Run it. " + after, null, 16),
+                place == null ? Look.Stack(Look.Say("", null, 14), CodeLine(null, hint, () => FromSite(what), "**Or let this app open the page for you.**", " The same code sends your reports.")) : null, hint));
+        }
+
+        /// <summary>Starts it right away, or asks which map if there's more than one.</summary>
+        void PlayGames()
+        {
+            var games = Games();
+            if (games.Count == 1) { Play(games[0]); return; }
+            if (games.Count == 0) { Home(); return; }
+            Show("Play the game", "Play like you normally would.", "Found something weird? Come back here and press **Report a problem** at the bottom.", Look.Say("Pick where to start.", null, 16), Look.Row(0, games.Select(g => (UIElement)Look.Press(g.Name, () => Play(g))).ToArray()));
+        }
 
         void Play(PlayChoice choice)
         {
-            var game = Game();
-            try { if (game != null) { Process.Start(new ProcessStartInfo { FileName = game, Arguments = choice.Tells, WorkingDirectory = Path.GetDirectoryName(game), UseShellExecute = true }); Music.On = false; if (choice.Bench) { benchStarts.Add(DateTime.UtcNow, choice.Mode); ShowBench(DateTime.Now, "", choice.Name); } else Home(); } }
+            try { Process.Start(new ProcessStartInfo { FileName = choice.Game, Arguments = choice.Tells, WorkingDirectory = Path.GetDirectoryName(choice.Game), UseShellExecute = true }); Music.On = false; if (choice.Bench) { benchStarts.Add(DateTime.UtcNow, choice.Mode); ShowBench(DateTime.Now, "", choice.Name); } else Home(); }
             catch { Notice("The game didn't start", "Windows couldn't open it. Try installing it again, or tell the dev: " + Settings.Email); }
         }
 

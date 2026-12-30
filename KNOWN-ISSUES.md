@@ -36,7 +36,7 @@ Antivirus programs can hold a new program back while they check it. Give it a mi
 
 ## The Updates page can be behind
 
-Test versions go out by message first. If the dev sent you a newer one, use that one.
+Test versions can be on the dev's website first. If you got a newer one there, use that one.
 
 ## Your saves are there twice after you move the game
 
