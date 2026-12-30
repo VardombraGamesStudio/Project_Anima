@@ -21,12 +21,13 @@ namespace AnimaTools
         public static int Current = 2;
         /// <summary>The size every benchmark should run at since version 2.</summary>
         const string Size = "1920x1080";
+        const string Stutters = "Stutter spots (time, length, where in metres)";
         /// <summary>The names the game uses, in the order they go in the report.</summary>
         static readonly string[] Lines =
         {
             "Average FPS", "1% low FPS", "Base FPS (before frame generation)", "Frame generation", "Graphics preset", "Window size", "Render scale in percent", "Upscaler", "Limited by",
             "Hitches (frames over 50 ms)", "Slowest frame in ms", "Frames measured", "Frame rate limit (0 = none)", "V-Sync", "Hardware ray tracing", "Monitor resolution",
-            "View distance", "Shadows", "Lighting", "Reflections", "Post processing", "Textures", "Effects", "Foliage", "Shading", "Stutter spots (time, length, where in metres)",
+            "View distance", "Shadows", "Lighting", "Reflections", "Post processing", "Textures", "Effects", "Foliage", "Shading", Stutters,
             "Game version", "Build type", "Unreal version"
         };
 
@@ -71,9 +72,9 @@ namespace AnimaTools
                 string player, map, date;
                 // The game's other recordings look the same, but hold a name someone typed. Those are never used.
                 if (!all.TryGetValue("Player", out player) || player != "Benchmark" || !all.TryGetValue("Map", out map) || map != "BENCH" || !all.TryGetValue("Date", out date)) return null;
-                // A run inside Unreal's editor is the dev trying things out, and much slower than the real game.
+                // Only the packaged game counts, and that one says Shipping. The rest is the dev trying things out in Unreal, which is much slower.
                 string build;
-                if (all.TryGetValue("Build type", out build) && build.IndexOf("editor", StringComparison.OrdinalIgnoreCase) >= 0) return null;
+                if (all.TryGetValue("Build type", out build) && build != "Shipping") return null;
                 var bench = new Bench { Written = file.LastWriteTimeUtc };
                 if (!DateTime.TryParseExact(date, "yyyy-MM-dd HH-mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out bench.When)) return null;
                 string asked;
@@ -211,6 +212,7 @@ namespace AnimaTools
             if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size;
             foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];
             foreach (var line in Lights) yield return "    " + line;
+            if (lights.Count > 0 && said.ContainsKey(Stutters)) yield return "    The FPS lines are about the first 234 s. Stutter spots after that are from the street with the lights";
         }
     }
 }
