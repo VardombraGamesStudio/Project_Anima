@@ -19,7 +19,7 @@ SetCompressor /SOLID lzma
 !ifdef PACK_SHA
   !define WHATS_IN "This puts the tester on your PC. It checks your PC, finds weak parts and shows how fast the game runs on it.$\r$\n$\r$\nThe benchmark is in here too, so it's a big file."
 !else
-  !define WHATS_IN "This puts the tester on your PC. It checks your PC, finds weak parts and sends your report.$\r$\n$\r$\nThis is the small setup. A benchmark that's already here stays."
+  !define WHATS_IN "This puts the tester on your PC. It checks your PC, finds weak parts and sends your report.$\r$\n$\r$\nA benchmark that's already here stays."
 !endif
 !define HELLO "Set up the tester"
 !define WELCOME "${WHATS_IN}$\r$\n$\r$\nNothing starts by itself. It only reads or tests your PC after you open it and say yes.$\r$\n$\r$\nChange your mind later? Uninstall it like any other app.$\r$\n$\r$\nQuestions? ${EMAIL}"
