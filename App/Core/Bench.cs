@@ -53,6 +53,13 @@ namespace AnimaTools
         public int Version { get { return Regex.IsMatch(Value("Benchmark version"), @"^[1-9]\d{0,2}$") ? int.Parse(Value("Benchmark version"), CultureInfo.InvariantCulture) : 1; } }
         /// <summary>The loading screen waits until everything is ready, but not forever. After that limit the start can stutter.</summary>
         public bool Rushed { get { return Value("Loading screen").Contains("time limit"); } }
+        /// <summary>How many pictures a second the main screen shows, set by whoever knows it. 0 if nobody does.</summary>
+        public int ScreenHz;
+        /// <summary>
+        /// Something can hold the game at the screen's own speed, even with V-Sync off in the game. An average that's right at or just under
+        /// it doesn't prove that, but the PC may be faster than this says.
+        /// </summary>
+        public bool Capped { get { double fps; return ScreenHz > 0 && double.TryParse(Value("Average FPS"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out fps) && fps >= ScreenHz * 0.93 && fps <= ScreenHz * 1.02; } }
         public bool Older { get { return Version < Current; } }
         /// <summary>The size it really ran at, if that isn't the one everybody should have. Otherwise empty.</summary>
         public string OtherSize { get { return Regex.IsMatch(Value("Window size"), @"^\d{3,5}x\d{3,5}$") && Value("Window size") != Size ? Value("Window size").Replace("x", " x ") : ""; } }
@@ -212,6 +219,7 @@ namespace AnimaTools
             if (Mixed) yield return "    DOESN'T MATCH: started as " + Asked.ToLowerInvariant() + ", but the game wrote down " + Mode.ToLowerInvariant();
             yield return "    Benchmark version: " + Version + (Older ? " (an older one, so don't compare it with version " + Current + ")" : "");
             if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size;
+            if (Capped) yield return "    MAY BE CAPPED: the average is right at the main screen's " + ScreenHz + " Hz, so the PC could be faster than this. Don't compare it as its real speed";
             foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];
             foreach (var line in Lights) yield return "    " + line;
             if (lights.Count > 0 && said.ContainsKey(Stutters)) yield return "    The FPS lines are about the first 234 s. Stutter spots after that are from the street with the lights";

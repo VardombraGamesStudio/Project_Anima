@@ -25,7 +25,16 @@ namespace AnimaTools
             var found = Bench.All(BenchPlaces(), DateTime.Now, benchStarts.Read());
             // The file they picked can also be in one of the usual places, and then it's already there.
             if (one != null && (DateTime.Now - one.When).TotalDays <= Settings.Days && !found.Any(f => f.Written == one.Written)) found.Add(one);
+            foreach (var each in found) each.ScreenHz = MainHz();
             return found;
+        }
+
+        int mainHz = -1;
+        /// <summary>How many pictures a second the main screen shows, or 0 if Windows doesn't say. Asked once, because these pages look for results every two seconds.</summary>
+        int MainHz()
+        {
+            if (mainHz < 0) try { mainHz = win.Screens().Where(s => s != null && s.Main).Select(s => s.Hz).FirstOrDefault(); } catch { mainHz = 0; }
+            return mainHz;
         }
 
         /// <summary>With a time, the benchmark was started just then, and this waits for its result.</summary>
@@ -37,7 +46,7 @@ namespace AnimaTools
             var state = Look.Say("", Look.Cold, 15, 6);
             if (trouble != "") view.Children.Add(Look.Stack(Look.Say(trouble, Look.Gold, 15), Look.Divider(12, 12)));
             if (started != null)
-                view.Children.Add(Look.Stack(Look.Heading((what == "" ? "It" : what) + (what == "" ? "'s" : " is") + " running now", 24, 0, Look.Ember), Look.Say("First it loads for up to a minute and a half. Then the game flies through a test map by itself for **a few minutes**, and then closes. **Don't touch anything until then**, because that changes the result. Near the end it flies a dark street, and the lights come on the second time. It moves fast, so look away if that makes you queasy.", null, 15, 5), state, Look.Divider(18, 14)));
+                view.Children.Add(Look.Stack(Look.Heading((what == "" ? "It" : what) + (what == "" ? "'s" : " is") + " running now", 24, 0, Look.Ember), Look.Say("First it loads. **The first time, that can take a few minutes**, and after that it's quicker. Then the game flies through a test map by itself for **a few minutes**, and then closes. **Don't touch anything until then**, because that changes the result. Near the end it flies a dark street, and the lights come on the second time. It moves fast, so look away if that makes you queasy.", null, 15, 5), state, Look.Divider(18, 14)));
             // Results from before this run look the same as a new one, so they get a title of their own.
             if (started != null && runs.Count > 0) view.Children.Add(Look.Stack(Look.Heading("From earlier runs", 22), Look.Say("Not from the one that's running now.", Look.Dust, 14, 0), Look.Divider(12, 12)));
             foreach (var run in runs)
@@ -73,7 +82,8 @@ namespace AnimaTools
         static string Warning(Bench run)
         {
             return string.Join("\n", new[] { run.Older ? "**This is from an older benchmark**, so it can't be compared with new results. The new one comes with the full setup of the tester. Run it once when you have time." : "",
-                run.OtherSize != "" ? "**It ran at " + run.OtherSize + " and not at 1920 x 1080**, so it's a bit off from everyone else's. It's marked in the report." : "", run.Rushed ? "**The game wasn't fully loaded when it started measuring**, so this can be a bit low. Another run can fix that." : "", run.Mixed ? MixedWords(run) : "" }.Where(w => w != ""));
+                run.OtherSize != "" ? "**It ran at " + run.OtherSize + " and not at 1920 x 1080**, so it's a bit off from everyone else's. It's marked in the report." : "", run.Rushed ? "**The game wasn't fully loaded when it started measuring**, so this can be a bit low. Another run can fix that." : "",
+                run.Capped ? "**Your PC may be faster than this.** Your screen shows " + run.ScreenHz + " pictures a second, and this is right around that, so something may have held the game there. It's marked in the report." : "", run.Mixed ? MixedWords(run) : "" }.Where(w => w != ""));
         }
 
         static string MixedWords(Bench run) { return "**You started the " + run.Asked.ToLowerInvariant() + " one, but the game wrote down " + run.Mode.ToLowerInvariant() + " ray tracing.** That's a mix-up in the game, not your PC. It's marked in the report."; }

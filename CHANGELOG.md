@@ -2,7 +2,7 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
-## Alpha 1.1 (1.0.0-alpha.16)
+## Alpha 1.1 (1.0.0-alpha.17)
 
 - Reports go to the dev's own private website now, and not to Google Drive any more. You make your own code there and paste it in the app once. Codes for the older versions don't work in this one.
 - If the website doesn't answer, the app keeps your report. You can send it later from the first page, or remove it.
@@ -15,6 +15,8 @@ This is an early version. Each build also has its own date, which the app shows 
 - The benchmark keeps its own settings, saves and logs, so it doesn't mix with the game.
 - Both setups check their whole file before they change anything, so a broken download can't leave you with half of it.
 - Reads the new benchmark (version 2), which also shows what lights with shadows cost. Older results can't be compared with it, so they're marked.
+- A result that's right at your screen's refresh rate says that it may be capped, because your PC could be faster than that.
+- Says that the benchmark's first start can take a few minutes to load.
 - The first page goes from checking your PC to the benchmark. "Report a problem" is at the bottom now.
 
 ## Alpha 1 (1.0.0-alpha.15)

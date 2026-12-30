@@ -67,7 +67,7 @@ namespace AnimaTools
             view.Children.Add(Look.Divider(12, 8));
 
             view.Children.Add(new Fold("over", "Tests", verdict.Tests, Look.Named(verdict.TestsColor), TestsBody, false, "", 17));
-            view.Children.Add(new Fold("over", "Benchmark", runs.Count == 0 ? "none found" : string.Join(", ", runs.Select(r => r.Value("Average FPS") + " FPS" + (runs.Count > 1 ? " " + r.Mode.ToLowerInvariant() : ""))) + (runs.Any(r => r.Older) ? ", older benchmark" : ""), runs.Count == 0 ? Look.Dust : Look.Moss, () => BenchBody(runs), false, "", 17));
+            view.Children.Add(new Fold("over", "Benchmark", runs.Count == 0 ? "none found" : string.Join(", ", runs.Select(r => r.Value("Average FPS") + " FPS" + (runs.Count > 1 ? " " + r.Mode.ToLowerInvariant() : ""))) + (runs.Any(r => r.Older) ? ", older benchmark" : "") + (runs.Any(r => r.Capped) ? ", may be capped" : ""), runs.Count == 0 ? Look.Dust : Look.Moss, () => BenchBody(runs), false, "", 17));
             view.Children.Add(new Fold("over", "Your PC", score.Total > 0 ? score.Total + " out of 5, " + Text.Lower(score.Word) : "no total", ScoreColors[score.Total], ScoreBody, false, "", 17));
             return view;
         }
