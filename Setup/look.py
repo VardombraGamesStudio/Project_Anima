@@ -132,9 +132,9 @@ def pictures():
         size = (round(WIDE * u), round(TALL * v))
         # The first and the last page: the reaper on the left, the logo and the words on the right.
         big = Image.new("RGB", size, NIGHT)
-        tall = round(size[1] * .86)
+        tall = round(size[1] * .89)
         reaper = scene.resize((round(tall * 16 / 9), tall), Image.LANCZOS)
-        where = (round(-6 * u), round(16 * v))
+        where = (round(-10 * u), round(7 * v))
         big.paste(reaper, where)
         mask = glow(size, (0, 0, 204 * u, 226 * v), 13 * u)
         big = Image.composite(big, Image.new("RGB", size, NIGHT), mask)

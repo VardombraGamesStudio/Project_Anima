@@ -16,7 +16,7 @@ SetCompressor /SOLID lzma
 ; In whole GB, and never less than it really is.
 !define /math PACK_UP ${PACK_KB} + 1048575
 !define /math PACK_GB ${PACK_UP} / 1048576
-!define WELCOME "This puts Project Anima on your PC. It's an early test version, so expect rough edges. It needs about ${PACK_GB} GB and a few minutes.$\r$\n$\r$\nWindows may say 'Unknown publisher'. That's because the game isn't signed yet.$\r$\n$\r$\nNothing starts by itself. When it's done, you find it in your Start menu, and in the tester if you have that.$\r$\n$\r$\nQuestions? ${EMAIL}"
+!define WELCOME "This puts Project Anima on your PC. It's an early test version, so expect rough edges. It needs about ${PACK_GB} GB and a few minutes.$\r$\n$\r$\nWindows may say 'Unknown publisher', because the game isn't signed yet.$\r$\n$\r$\nNothing starts by itself. When it's done, you find it in your Start menu, and in the tester if you have that.$\r$\n$\r$\nQuestions? ${EMAIL}"
 !define WHO "Everyone also gets Microsoft's own files that Unreal games need, if this game brings them. The game itself always runs without admin."
 !define WHERE "Where should the game go?"
 !define WHERE_SMALL "It's big. A fast drive (SSD) with enough room is best."

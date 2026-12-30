@@ -90,7 +90,7 @@ namespace AnimaTools
             if (started != null)
                 view.Children.Add(Look.Stack(top, about = Look.Say("First it loads. **The first time, that can take a few minutes**, and after that it's quicker. Then the game flies through a test map by itself for **about 5 minutes**, and then closes. **Don't touch anything until then**, because that changes the result. Near the end it flies a dark street, and the lights come on the second time. It moves fast, so look away if that makes you queasy.", null, 15, 5), state, Look.Divider(18, 14)));
             // Results from before this run look the same as a new one, so they get a title of their own.
-            if (started != null && runs.Count > 0) view.Children.Add(Look.Stack(Look.Heading("From earlier runs", 22), Look.Say("Not from the one that's running now.", Look.Dust, 14, 0), Look.Divider(12, 12)));
+            if (started != null && runs.Count > 0) view.Children.Add(Look.Stack(Look.Heading("From earlier runs", 22), Look.Say("Not from this run.", Look.Dust, 14, 0), Look.Divider(12, 12)));
             foreach (var run in runs)
                 view.Children.Add(Look.Stack(Look.Ends(Look.Number(run.Value("Average FPS") + " FPS", 36, 0, Look.Moss), Look.Say((ended && run == runs[0] ? "**Just now:** " : "") + run.Mode + " ray tracing, " + run.When.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), Look.Dust, 13.5)),
                     Look.Raw("On average. In the slowest moments it was " + run.Value("1% low FPS") + " FPS, and the longest single frame took " + run.Value("Slowest frame in ms") + " ms.", null, 14.5, 3),

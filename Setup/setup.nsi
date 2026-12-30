@@ -25,7 +25,7 @@ SetCompressor /SOLID lzma
   !define WHATS_IN "This puts the tester on your PC. A benchmark that's already here stays."
 !endif
 !define HELLO "Set up the tester"
-!define WELCOME "${WHATS_IN}$\r$\n$\r$\nWindows may say 'Unknown publisher'. That's because the app isn't signed yet.$\r$\n$\r$\nNothing starts by itself. It only reads or tests your PC after you open it and say yes. All of it takes about 20 minutes.$\r$\n$\r$\nQuestions? ${EMAIL}"
+!define WELCOME "${WHATS_IN}$\r$\n$\r$\nWindows may say 'Unknown publisher', because the app isn't signed yet.$\r$\n$\r$\nNothing starts by itself. It only reads or tests your PC after you open it and say yes. All of it takes about 20 minutes.$\r$\n$\r$\nQuestions? ${EMAIL}"
 !define WHO "Whichever you pick, the tester runs without admin. Only its Look deeper tick box asks for it. Everyone can also get Microsoft's own files that the benchmark needs."
 !define WHERE "Where should the tester go?"
 !define WHERE_SMALL "Not sure? Leave it as it is."
