@@ -72,9 +72,9 @@ namespace AnimaTools
         public string Key = "", Name = "", Short = "", Hint = "", Does = "", Feel = "", SkipIf = "";
         /// <summary>What really runs, by the name Task Manager shows.</summary>
         public string Uses = "";
-        /// <summary>For the list before the tests: what it does in a few words, and where to read about the program that does it. More is only for our own.</summary>
+        /// <summary>For the list before the tests: what it does in a few words, and where to read about the program that does it. More is only for the ones made for this app.</summary>
         public string Line = "", Maker = "", Home = "", More = "";
-        protected void Ours(string file) { Maker = "Our own code"; Home = Updates.Page + "/blob/main/App/Pc/" + file; }
+        protected void Mine(string file) { Maker = "My code"; Home = Updates.Page + "/blob/main/App/Pc/" + file; }
         public bool Picked;
         /// <summary>Set when it can't run on this PC, or not right now.</summary>
         public string Reason = "";

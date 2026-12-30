@@ -6,7 +6,7 @@ namespace AnimaTools
     static partial class Settings
     {
         /// <summary>The tester's own version. It has nothing to do with the game's. Common.props has the same one, and Setup/build.py checks that.</summary>
-        public const string Version = "1.0.0-alpha.19";
+        public const string Version = "1.0.0-alpha.20";
         /// <summary>What people call this version. The number above only ever goes up, so two builds are never mixed up.</summary>
         public const string Name = "Alpha 1.1.2";
         public const string FullName = Name + " (" + Version + ")";

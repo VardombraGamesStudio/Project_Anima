@@ -18,7 +18,7 @@ namespace AnimaTools
         public SlotTest(IWindows win, Pc pc, ToolFolder tools, string notes) : base(win, pc, tools, notes)
         {
             Key = "slot"; Name = Short = "Card slot"; Hint = "Is the card plugged in right?"; Picked = true;
-            Line = "Checks that it's plugged in right"; Ours("SlotTest.cs");
+            Line = "Checks that it's plugged in right"; Mine("SlotTest.cs");
             Uses = "This draws a small hidden picture with **DirectX**, which is part of Windows. No other program runs.";
             Does = "Wakes your graphics card up with a few seconds of light drawing, and looks at how many lanes it uses. Lanes are how wide the road between your card and your processor is, and more is better.";
             Feel = "You won't notice much. The card's fans may speed up for a moment.";

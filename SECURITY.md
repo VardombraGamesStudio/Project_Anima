@@ -23,7 +23,7 @@ Before the app starts one of the last three, it checks that the file's SHA-256 i
 - The app is new and isn't signed yet, so antivirus programs haven't seen it before. Every new version is a new file to them.
 - The two test programs work your hardware much harder than a normal program does.
 
-A warning that a file is **unknown** is expected. A warning that **names a threat** is not. Don't run the file in that case, and tell us. **Never turn off your antivirus for this app.**
+A warning that a file is **unknown** is expected. A warning that **names a threat** is not. Don't run the file in that case, and tell me. **Never turn off your antivirus for this app.**
 
 ## What it never does
 
@@ -36,7 +36,7 @@ A warning that a file is **unknown** is expected. A warning that **names a threa
 
 You see the whole report before it goes anywhere. It has your parts, settings, crash counts, test results, your benchmark and your notes. You can leave the last two out. The names of open and crashed programs only go in if you tick the box for it. It has no PC name, username, serial numbers or internet address in it. The times in it are world time (UTC), so they don't show your time zone.
 
-With a code it goes to the dev's own private website, over an encrypted connection, and to no other place. No other tester or visitor can open the reports there. The dev reads them, and so does Claude, an AI that helps the dev. The website knows which login a report came from. It runs on Cloudflare, and like with any website, Cloudflare sees the internet address you connect from. The website doesn't keep that address with your report. It only writes it down for 30 days when someone tries a wrong or switched-off code, to stop guessing. Without a code, the report is only saved on your desktop. Want yours deleted? Email us.
+With a code it goes to the dev's own private website, over an encrypted connection, and to no other place. No other tester or visitor can open the reports there. The dev reads them, and so does Claude, an AI that helps the dev. The website knows which login a report came from. It runs on Cloudflare, and like with any website, Cloudflare sees the internet address you connect from. The website doesn't keep that address with your report. It only writes it down for 30 days when someone tries a wrong or switched-off code, to stop guessing. Without a code, the report is only saved on your desktop. Want yours deleted? Email me.
 
 ## What stays on your PC
 

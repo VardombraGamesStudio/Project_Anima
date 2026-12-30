@@ -2,7 +2,7 @@
 
 A small Windows app for the people testing **Project Anima**, a game by Vardombra Games. It checks your PC, finds weak parts, and tells you how to make it run better.
 
-> **This is an early first version.** It has only run on three real PCs so far. If you're not one of our testers, please wait for the next one.
+> **This is an early first version.** It has only run on three real PCs so far. If you're not one of my testers, please wait for the next one.
 
 ![The first page of the app](docs/start.png)
 
@@ -24,7 +24,7 @@ The website shows each setup's SHA-256, which is a file's fingerprint. Check it 
 2. Type `Get-FileHash` and a space, drag the file in, and press Enter.
 3. Compare it with the one on the website. If even one character is different, don't run the file.
 
-Windows or your antivirus may still say it doesn't know the app, because it's new and isn't signed. If it says it **found a virus or threat**, stop and email us. Never turn off your antivirus for it. [SECURITY.md](SECURITY.md) lists every program in it and what each one does.
+Windows or your antivirus may still say it doesn't know the app, because it's new and isn't signed. If it says it **found a virus or threat**, stop and email me. Never turn off your antivirus for it. [SECURITY.md](SECURITY.md) lists every program in it and what each one does.
 
 ## What it does
 

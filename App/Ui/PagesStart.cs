@@ -133,7 +133,7 @@ namespace AnimaTools
             return minutes < 1 ? "under a minute" : "about " + Text.Many(minutes, "minute");
         }
 
-        static readonly string Reads = "Your **PC parts** and controller, the **settings that affect games**, how **busy** your PC is, its **crashes** from the last 30 days, and your **open programs** by name and usage only. Program names **stay out of the report unless you add them**. We're not after your nudes, just missing performance.\n\nIt also checks if your **virus protection** is on. Only you see that one.";
+        static readonly string Reads = "Your **PC parts** and controller, the **settings that affect games**, how **busy** your PC is, its **crashes** from the last 30 days, and your **open programs** by name and usage only. Program names **stay out of the report unless you add them**. I'm not after your nudes, just missing performance.\n\nIt also checks if your **virus protection** is on. Only you see that one.";
 
         /// <summary>The warning before the tests. This part is never folded away.</summary>
         const string Shaky = "If your PC is **overclocked or already acting up**, it could freeze or restart. **It's your call.**";
