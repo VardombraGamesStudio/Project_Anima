@@ -219,14 +219,6 @@ namespace AnimaTools
         {
             return Look.Stack(Look.Heading(question, 21, above, color), Look.Say(answer, null, 14.5, 3));
         }
-        /// <summary>The waiver. It sits right above the buttons, so it's always in view.</summary>
-        static UIElement Agree(params string[] promises)
-        {
-            var list = Look.Stack(Look.Say("By saying yes, you agree that:", Look.Bone, 14.5));
-            for (var i = 0; i < promises.Length; i++) list.Children.Add(Promise(i + 1, promises[i], 13.5, 2));
-            list.Margin = new Thickness(0, 0, 0, 13);
-            return list;
-        }
         static UIElement Promise(int number, string text, double size = 14.5, double above = 6)
         {
             var grid = new Grid { Margin = new Thickness(0, above, 0, 0) };

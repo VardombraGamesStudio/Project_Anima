@@ -2,8 +2,9 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
-## Alpha 1.1 (1.0.0-alpha.18)
+## Alpha 1.1 (1.0.0-alpha.19)
 
+- One short "Are you sure?" before the check, the tests and the benchmark, instead of a long page. The details are still there, folded away.
 - A calmer look: a stone frame with a little knotwork instead of the iron and thorns, in the app and both setups.
 - After you leave full screen, there's a link at the top to go back. The maximize button of the window does the same.
 - Reports go to the dev's own private website now, and not to Google Drive any more. You make your own code there and paste it in the app once. Codes for the older versions don't work in this one.

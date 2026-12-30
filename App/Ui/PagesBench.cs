@@ -45,14 +45,13 @@ namespace AnimaTools
             var which = runs.Count == 1 ? null : Look.Choose("Which benchmark", runs.Select(c => c.Name), 186, i => pick = i);
             if (which != null) which.SelectedIndex = pick;
             var view = Look.Stack(
-                Look.Say((after ? "The tests looked at your parts. " : "") + "**This one shows how the game itself runs**, and that helps the dev the most.", null, 16),
-                Fact("What happens?", "The game opens and loads. **The first time, that can take a few minutes.** Then it flies through a test map by itself for **about 5 minutes**, and closes. This app finds the result, and you see it first.", null, 12),
-                Fact("What do you do?", "**Nothing, just leave the PC alone until it closes.** Close other games, videos and big programs first, and don't click away. Want to stop it? **Hold Esc for a second.** It moves fast, so look away if that makes you queasy.", null, 12),
-                Fact("Do you limit your FPS?", "Maybe in NVIDIA's or AMD's app, or in RivaTuner? **Turn that off for this run, and put it back after.** Otherwise it measures your limit and not your PC. Never set one? Then there's nothing to do.", null, 12),
-                Look.Say(Holds, Look.Gold, 14.5, 12),
-                which == null ? null : Look.Stack(Look.Heading("Which one?", 20, 12), Look.Say("Leave it like this, unless the dev asked for another one.", null, 14.5, 3), Look.Row(8, which)));
-            Show(after ? "Now the benchmark" : "The benchmark", after ? "One more thing, and then your report is complete." : "Same map, same route for everyone.", after ? "It's your call. Without it, you can still see your results and send them." : "It's your call. \"No thanks\" is a fine answer.", view,
-                Look.Row(0, Look.Press("Yes, run the benchmark", () => Play(runs[Math.Max(0, Math.Min(pick, runs.Count - 1))]), true), Look.Press(after ? "Skip it" : "No thanks", skip)));
+                Look.Say("This shouldn't break anything, but it works your PC hard for **about 5 minutes**. Expect loud fans, **save your work first**, and stop any time by **holding Esc for a second**. " + Shaky, null, 17),
+                Look.Say("The game opens, loads, flies through a test map by itself, and closes. **The first time, loading can take a few minutes.** Close other games and videos, and leave the PC alone until it's done. It moves fast, so look away if that makes you queasy.", null, 15, 12),
+                Look.Say("**Do you limit your FPS?** Turn that off for this run, and put it back after. Otherwise it measures your limit and not your PC.", Look.Gold, 15, 12),
+                Look.Say(Holds, Look.Gold, 15, 8),
+                which == null ? null : Look.Stack(Look.Heading("Which one?", 20, 14), Look.Say("Leave it like this, unless the dev asked for another one.", null, 14.5, 3), Look.Row(8, which)));
+            Show(after ? "Now the benchmark" : Sure, after ? "The tests looked at your parts. This one shows how the game itself runs, and that helps the dev the most." : "It shows how the game itself runs on your PC.", after ? "Without it, you can still see your results and send them." : "Same map, same route for everyone.", view,
+                SureButtons(() => Play(runs[Math.Max(0, Math.Min(pick, runs.Count - 1))]), skip, after ? "Skip it" : "Not now"));
         }
 
         /// <summary>For someone who only wants to send the benchmark. It says what it reads first, and that's less than the PC check.</summary>

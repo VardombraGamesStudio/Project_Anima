@@ -30,8 +30,7 @@ namespace AnimaTools
             Action count = () =>
             {
                 var picked = tests.Where(t => t.Picked).ToList();
-                var minutes = Math.Round(picked.Sum(t => t.Seconds) / 60.0);
-                time.Text = picked.Count == 0 ? "" : (minutes < 1 ? "under a minute" : "about " + Text.Many((int)minutes, "minute")) + " for " + (picked.Count == 1 ? "this one" : picked.Count == tests.Count ? "all of them" : "these " + picked.Count);
+                time.Text = picked.Count == 0 ? "" : HowLong(picked) + " for " + (picked.Count == 1 ? "this one" : picked.Count == tests.Count ? "all of them" : "these " + picked.Count);
                 if (start != null) start.IsEnabled = picked.Count > 0;
                 check.Content = (done ? "Check " : "Check my PC") + (picked.Count > 0 ? (done ? "and test again" : " and run the tests") : done ? "again" : "");
             };
@@ -122,29 +121,69 @@ namespace AnimaTools
         const string DontAgree = "Don't agree to anything you don't want to or don't understand.";
         static readonly string Reader = "Only **Vardombra Games and Claude Code** read it. That's an AI that just reads the files quickly, and the dev will tell you if that changes.";
 
+        /// <summary>One small question, with the longer answers folded away under it.</summary>
+        const string Sure = "Sure you're ready?", Risk = "You run it at your own risk. Vardombra Games and its dev aren't liable for problems or damage.";
+        static UIElement SureButtons(Action yes, Action no, string other = "Not now") { return Look.Stack(Look.Say(Risk, Look.Dust, 13.5), Look.Row(12, Look.Press("Yeah, run it", yes, true), Look.Press(other, no))); }
+        static UIElement More(string question, Func<UIElement> answer) { return new Fold("sure", question, "", Look.Dust, answer); }
+        static UIElement More(string question, string answer) { return More(question, () => Look.Say(answer, null, 14.5)); }
+
+        static string HowLong(List<HardwareTest> picked)
+        {
+            var minutes = (int)Math.Round(picked.Sum(t => t.Seconds) / 60.0);
+            return minutes < 1 ? "under a minute" : "about " + Text.Many(minutes, "minute");
+        }
+
+        static readonly string Reads = "Your **PC parts** and controller, the **settings that affect games**, how **busy** your PC is, its **crashes** from the last 30 days, and your **open programs** by name and usage only. Program names **stay out of the report unless you add them**. We're not after your nudes, just missing performance.\n\nIt also checks if your **virus protection** is on. Only you see that one.";
+
+        /// <summary>The warning before the tests. This part is never folded away.</summary>
+        const string Shaky = "If your PC is **overclocked or already acting up**, it could freeze or restart. **It's your call.**";
+        static UIElement Hard(List<HardwareTest> picked)
+        {
+            return Look.Say("This shouldn't break anything, but it **pushes your PC hard for " + HowLong(picked) + "**. Expect loud fans, **save your work first**, and stop any time with the **Stop this test** button. " + Shaky, null, 17);
+        }
+
         void AskCheck()
         {
             var picked = tests.Where(t => t.Picked).ToList();
-            var read = "Your **PC parts** and controller, the **settings that affect games**, how **busy** your PC is, its **crashes** from the last 30 days, and your **open programs** by name and usage only. Program names **stay out of the report unless you add them**. We're not after your nudes, just missing performance.";
-            var middle = Look.Stack(
-                Fact("What does it read?", read, null, 0),
-                Look.Say("It also checks if your **virus protection** is on. Only you see that one.", null, 14.5, 5),
-                deep ? Fact("What does \"Look deeper\" add?", "Windows' own list of **errors**, plus **drive wear, crash files, start-up time** and whether **Windows' own files** are damaged. Windows keeps that last part for admins, so right after you say yes **it asks for permission**, for one small program that only reads and then closes. It says \"Unknown publisher\", which is normal for a small dev. **Pick No there and the rest still works.**", Look.Ember) : null,
-                Fact("What does it leave alone?", "Your **files, photos, passwords and browsing**. It never opens any of them. Your **PC name, username and serial numbers** don't go in the report either."),
-                picked.Count > 0 ? Fact("Then, by itself: the tests", "When the check is done, the tests you ticked start **by themselves**, one after the other. They make your PC sweat, so **save your work and close your games and big programs now**. You get a short countdown first, and you can stop any of them.", Look.Ember) : null,
-                picked.Count > 0 ? Look.Stack(picked.Select(About).ToArray()) : null,
-                Fact("Who sees it?", "**You do, first.** Nothing is saved or sent without your yes. " + Reader));
-            Show("Check your PC", "The check is nosy, not destructive. It **only reads**, and then shows you everything it found." + (picked.Count > 0 ? " The tests after it **push your PC hard**." : ""), "**" + DontAgree + "** \"No thanks\" is a fine answer, and nothing is read.", middle,
-                picked.Count > 0 ? Look.Stack(Agree("This app can **read the things above**, one time, and then **run the " + Text.Many(picked.Count, "test") + " above**.", "The tests **push your PC hard**. It could get hot, freeze or restart, and you could **lose work you didn't save**.", "You run it **by choice and at your own risk**. **Vardombra Games and its dev aren't liable** for any problems or damage."),
-                Look.Row(0, Look.Press("Yes, check and test my PC", () => Scan(picked), true), Look.Press("Only the check", () => Scan(null)), Look.Press("No thanks", Home))) :
-                Look.Stack(Agree("This app can **read the things above**, one time, right now.", "You run it **by choice and at your own risk**. Problems are unlikely, because it only reads.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),
-                Look.Row(0, Look.Press("Yes, look at my PC", () => Scan(null), true), Look.Press("No thanks", Home))));
+            var hard = picked.Count > 0;
+            Show(Sure, "", hard ? "Only want the check? Go back and untick the tests." : "", Look.Stack(
+                hard ? Hard(picked) : Look.Say("This shouldn't break anything. It **only reads your parts, settings and crash history**, changes nothing, and takes about a minute. **It's your call.**", null, 17),
+                hard ? Look.Say("First it reads your parts, settings and crash history. " + (picked.Count == 1 ? "Then this test runs by itself." : "Then these run by themselves, one after the other."), null, 15, 12) : null,
+                deep ? Look.Say("**You ticked \"Look deeper\", so Windows asks for admin.** That's for one small program that only reads and then closes. It says \"Unknown publisher\", because the app isn't signed yet. Pick No there and the rest still works.", Look.Ember, 15, 12) : null,
+                hard ? WhatRuns(picked) : null,
+                Look.Say("**Nothing is sent.** You see it all first, and sending is a button of its own.", null, 15, 12),
+                Look.Say("", null, 8),
+                More("What does it read?", Reads),
+                deep ? More("What does \"Look deeper\" add?", "Windows' own list of **errors**, plus **drive wear, crash files, start-up time** and whether **Windows' own files** are damaged. Windows keeps that last part for admins.") : null,
+                More("What does it leave alone?", "Your **files, photos, passwords and browsing**. It never opens any of them. Your **PC name, username and serial numbers** don't go in the report either."),
+                More("Who sees it?", "**You do, first.** Nothing is saved or sent without your yes. " + Reader)),
+                SureButtons(() => Scan(hard ? picked : null), Home));
         }
 
         // ---- BEFORE THE TESTS ----
+        /// <summary>Only the tests that are ticked, one line each, with a link to the program that does it. What they do exactly is folded away under it.</summary>
+        static UIElement WhatRuns(List<HardwareTest> picked)
+        {
+            var list = Look.Stack(Look.Heading(picked.Count == 1 ? "The test" : "The tests", 21, 14));
+            foreach (var test in picked)
+            {
+                var each = test;
+                var grid = new Grid { Margin = new Thickness(0, 5, 0, 0) };
+                foreach (var wide in new[] { new GridLength(118), new GridLength(1, GridUnitType.Star), new GridLength(56), new GridLength(118) }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = wide });
+                var name = Look.Say("**" + test.Short + "**", null, 14.5);
+                var cells = new FrameworkElement[] { name, Look.Say(test.Line, null, 14.5), Look.Say(test.Minutes, Look.Dust, 13.5), Look.Link(test.Maker, () => Browsers.Open(each.Home), 13.5) };
+                for (var i = 0; i < cells.Length; i++) { cells[i].VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(cells[i], i); grid.Children.Add(cells[i]); }
+                cells[3].HorizontalAlignment = HorizontalAlignment.Right; cells[3].Margin = new Thickness(0, -2, 0, 2);
+                list.Children.Add(grid);
+            }
+            list.Children.Add(Look.Say("", null, 6));
+            list.Children.Add(More("What are these?", () => Look.Stack(picked.Select(About).ToArray())));
+            return list;
+        }
+
         static UIElement About(HardwareTest test)
         {
-            return Look.Stack(Look.Ends(Look.Heading(test.Name, 20, 16), Look.Say(test.Minutes, Look.Dust, 13.5)), Look.Say(test.Does + " " + test.Feel, null, 14.5, 3), Look.Say("Skip it if " + test.SkipIf, Look.Gold, 14.5, 2));
+            return Look.Stack(Look.Ends(Look.Heading(test.Name, 20, 16), Look.Say(test.Minutes, Look.Dust, 13.5)), Look.Say(test.Does + " " + test.Feel, null, 14.5, 3), test.More == "" ? null : Look.Say(test.More, null, 14.5, 3), Look.Say("Skip it if " + test.SkipIf, Look.Gold, 14.5, 2));
         }
 
         string BigOnes()
@@ -188,12 +227,14 @@ namespace AnimaTools
                 choose.SelectedIndex = Math.Max(0, cards.IndexOf(found.Pc.Nvidia));
                 middle.Children.Add(Look.Stack(Look.Heading("Which graphics card?", 20, middle.Children.Count == 0 ? 0 : 16), Look.Say("You have " + cards.Count + " NVIDIA cards. The tests look at one at a time.", null, 14.5, 3), Look.Row(8, choose)));
             }
-            foreach (var test in picked) middle.Children.Add(About(test));
-            middle.Children.Add(Fact("What will you see?", "A big panel shows how it goes, which program runs and every step. **Show it in the corner** makes it small. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
-            if (found == null) middle.Children.Add(Fact("First, a quick look at your PC", "It needs to know your parts to pick the right test, so it does the PC check first. That part only reads, takes under a minute, and shows you everything."));
-            Show("Find weak parts", (next ? "**The PC check is done.** Now the tests. These don't just look, they make" : "This one doesn't just look. It makes") + " your PC sweat, so **save your work and close your games first**.", "**" + DontAgree + "** You can go back and untick a test, or stop one halfway.", middle,
-                Look.Stack(Agree("These tests **push your PC hard**. It could get hot, freeze or restart, and you could **lose work you didn't save**.", "You run them **by choice and at your own risk**.", "**Vardombra Games and its dev aren't liable** for any problems or damage."),
-                Look.Row(0, Look.Press("Yes, start " + (picked.Count == 1 ? "this test" : "these tests"), () => { if (found == null) Scan(picked); else { found.ByItself = false; RunTests(picked); } }, true), next ? Look.Press("Not now, show my results", () => Results(0)) : Look.Press("No thanks", Home))));
+            if (middle.Children.Count > 0) middle.Children.Add(Look.Divider(16, 14));
+            middle.Children.Add(Hard(picked));
+            if (found == null) middle.Children.Add(Look.Say("First it reads your parts, settings and crash history, because the tests need to know your parts.", null, 15, 12));
+            middle.Children.Add(WhatRuns(picked));
+            middle.Children.Add(More("What will you see?", "A big panel shows how it goes, which program runs and every step. **Show it in the corner** makes it small. The result of each test stays in a small file on this PC, so next time you can see if it got cooler or faster."));
+            if (found == null) { middle.Children.Add(More("What does it read?", Reads)); middle.Children.Add(More("Who sees it?", "**You do, first.** Nothing is saved or sent without your yes. " + Reader)); }
+            Show(Sure, next ? "The PC check is done. The tests are next." : "", "You can go back and untick a test, or stop one halfway.", middle,
+                SureButtons(() => { if (found == null) Scan(picked); else { found.ByItself = false; RunTests(picked); } }, next ? (Action)(() => Results(0)) : Home, next ? "Not now, show my results" : "Not now"));
         }
 
         static string Lower(string key) { return key == "slot" ? "card slot" : key == "gpu" ? "graphics card" : key == "ram" ? "memory" : "processor"; }

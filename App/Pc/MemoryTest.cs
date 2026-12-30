@@ -24,6 +24,8 @@ namespace AnimaTools
         public RamTest(IWindows win, Pc pc, ToolFolder tools, string notes) : base(win, pc, tools, notes)
         {
             Key = "ram"; Name = "Memory (RAM)"; Short = "Memory"; Hint = "PC may feel slow"; Picked = true;
+            Line = "Fills your free RAM and checks it"; Ours("MemoryTest.cs");
+            More = "**We made this one.** It borrows about three quarters of the RAM that's free, always leaves at least 3 GB alone, and gives it all back at the end. It's a quick look, so it can miss a small problem. It doesn't replace a full test like **MemTest86**, which runs for hours before Windows starts.";
             Uses = "This app does it by itself. No other program is started.";
             Does = "Fills most of your free memory with random data and checks that it comes back exactly the same. Bad memory causes random crashes and blue screens that look like the game's fault.";
             Feel = "Your PC may feel slow while it runs.";

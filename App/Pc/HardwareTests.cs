@@ -72,6 +72,9 @@ namespace AnimaTools
         public string Key = "", Name = "", Short = "", Hint = "", Does = "", Feel = "", SkipIf = "";
         /// <summary>What really runs, by the name Task Manager shows.</summary>
         public string Uses = "";
+        /// <summary>For the list before the tests: what it does in a few words, and where to read about the program that does it. More is only for our own.</summary>
+        public string Line = "", Maker = "", Home = "", More = "";
+        protected void Ours(string file) { Maker = "Our own code"; Home = Updates.Page + "/blob/main/App/Pc/" + file; }
         public bool Picked;
         /// <summary>Set when it can't run on this PC, or not right now.</summary>
         public string Reason = "";
@@ -254,6 +257,7 @@ namespace AnimaTools
         public GpuTest(IWindows win, Pc pc, ToolFolder tools, string notes) : base(win, pc, tools, notes)
         {
             Key = "gpu"; Name = "Graphics card memory"; Short = "Graphics card"; Hint = "Fans get loud"; Picked = true;
+            Line = "Fills the card's memory and checks it"; Maker = "memtest_vulkan"; Home = "https://github.com/GpuZelenograd/memtest_vulkan";
             Uses = "This runs **" + ToolFolder.GpuTool + "**, an open source program. You can follow along below.";
             Does = "Fills your graphics card's memory with patterns and checks that they come back exactly the same. A card that gets one wrong can crash any game, with odd colors, black screens or freezes.";
             Feel = "Your card works at full power, so its fans get loud and your screen may stutter. It stops if the card reaches " + Settings.GpuLimit + " C.";
@@ -412,6 +416,7 @@ namespace AnimaTools
         public CpuTest(IWindows win, Pc pc, ToolFolder tools, string notes) : base(win, pc, tools, notes)
         {
             Key = "cpu"; Name = Short = "Processor"; Hint = "Gets warm, a bit harder than a game"; Picked = false;
+            Line = "Does math on every core"; Maker = "FIRESTARTER"; Home = "https://github.com/tud-zih-energy/FIRESTARTER";
             Uses = "This runs **" + ToolFolder.CpuTool + "**, an open source program. You can follow along below.";
             Does = "Math on every core at once, a bit harder than a game, where the cores check each other's answers. A short warm-up, then about 3 minutes without a break, like a game that's busy with its world.";
             Feel = "Your processor gets warm and its fans get loud. A PC with weak cooling or a shaky overclock can still freeze or restart.";

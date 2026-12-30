@@ -21,7 +21,7 @@ namespace AnimaTools
 
         public static string Check(string nickname, DateTimeOffset now, string toolDate, string toolSha, IEnumerable<Part> parts, List<HardwareTest> tests, bool hidePrograms, string times = "", string cut = "", string notes = "", IEnumerable<Bench> benches = null, bool benchLeftOut = false, IEnumerable<string> benchNotes = null)
         {
-            var lines = Head("app check", nickname, now, toolDate, toolSha, "the person at this PC agreed to the waiver, said yes to each test that ran, saw this report and agreed to share it");
+            var lines = Head("app check", nickname, now, toolDate, toolSha, "the person at this PC was told the risks, said yes to the check and to the tests that ran, saw this report and agreed to share it");
             if (times != "") lines.Add("Times: " + times);
             if (cut != "") lines.Add("Cut off: " + cut);
             if (notes.Trim() != "")
