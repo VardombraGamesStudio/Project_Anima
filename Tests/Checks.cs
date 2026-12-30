@@ -286,8 +286,8 @@ namespace AnimaTools
             Is("hidden characters in a drive name are dropped", !hidden.Contains('\u202E') && !hidden.Contains('\u0007'));
         }
 
-        /// <summary>The same rules as the dev's drop box (isReport in DriveDropBox-code-new.txt).</summary>
-        static bool DropBoxTakes(string text)
+        /// <summary>The same rules as the dev's website.</summary>
+        static bool SiteTakes(string text)
         {
             if (text.Length > 20000 || !text.StartsWith("VARDOMBRA GAMES - PROJECT ANIMA PC CHECK\r\n", StringComparison.Ordinal)) return false;
             if (!Regex.IsMatch(text, "^Nickname: .{1,30}\r$", RegexOptions.Multiline) || !Regex.IsMatch(text, "^Tool SHA-256: ([0-9a-f]{64}|not available)\r$", RegexOptions.Multiline)) return false;
@@ -302,23 +302,24 @@ namespace AnimaTools
             var tests = HardwareTest.All(win, pc, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere");
             tests[2].Result = Outcome.Passed;
             var report = Report.Check("Kronk 9000", Now, Built.Date, Sha64, parts, tests, false);
-            Is("the drop box takes a report", DropBoxTakes(report));
+            Is("the website takes a report", SiteTakes(report));
             Is("the report has the tests and the deeper look", report.Contains("Hardware tests\r\n") && report.Contains(DeepCheck.Title));
             Is("virus protection stays out of the report", report.IndexOf("virus", StringComparison.OrdinalIgnoreCase) < 0);
             Is("the version and the report's own number are in it", report.Contains("Tool: PC tester Alpha 1 (1.0.0-alpha.15), made ") && Settings.FullName == "Alpha 1 (1.0.0-alpha.15)" && report.Contains("\r\nReport format: " + Settings.ReportFormat + "\r\n"));
             Is("line breaks from other alphabets are dropped", Text.Clean("a\u2028b\u2029c") == "abc");
             var six = new DateTime(2026, 12, 24, 17, 12, 4); var times = Report.Times(six, six.AddSeconds(36), six.AddMinutes(13), true);
-            Is("the report says when it ran", times == "PC check at 17:12:04, tests from 17:12:40 to 17:25:04, started by themselves" && Report.Check("Kronk", Now, Built.Date, Sha64, parts, tests, false, times).Contains("\r\nTimes: " + times + "\r\n") && Report.Times(six, default(DateTime), default(DateTime), false) == "PC check at 17:12:04");
+            Is("every time in it is world time, so it doesn't say where someone lives", Report.Problem("Kronk", new DateTimeOffset(2026, 12, 24, 23, 30, 5, TimeSpan.FromHours(-7)), "x", Sha64, "x").Contains("\r\nCreated: 2026-12-25 06:30:05 +00:00\r\n") && Report.World(new DateTime(2026, 12, 24, 23, 30, 0, DateTimeKind.Local)) == new DateTime(2026, 12, 24, 23, 30, 0).ToUniversalTime().ToString("yyyy-MM-dd HH:mm") + " UTC" && CutTest.World("2026-12-24 21:59") == Report.World(new DateTime(2026, 12, 24, 21, 59, 0)) && CutTest.World("x") == "");
+            Is("the report says when it ran", times == "PC check at 17:12:04 UTC, tests from 17:12:40 to 17:25:04 UTC, started by themselves" && Report.Check("Kronk", Now, Built.Date, Sha64, parts, tests, false, times).Contains("\r\nTimes: " + times + "\r\n") && Report.Times(six, default(DateTime), default(DateTime), false) == "PC check at 17:12:04 UTC");
             Is("a deeper look that didn't start says why", DeepCheck.Not(DeepState.Failed, "error 5") == "Could not be read: Windows didn't start it (error 5)" && DeepCheck.Not(DeepState.SaidNo, "error 1223") == "Skipped by the tester");
-            Is("a cut-off report says so", Report.Check("Kronk", Now, Built.Date, Sha64, Enumerable.Range(0, 9).Select(i => new Part { Title = "Part", Found = Enumerable.Repeat(new string('w', 90), 45).ToList() }), null, false) is string big && big.Contains("Cut off here") && big.Contains("And 5 more lines") && DropBoxTakes(big));
+            Is("a cut-off report says so", Report.Check("Kronk", Now, Built.Date, Sha64, Enumerable.Range(0, 9).Select(i => new Part { Title = "Part", Found = Enumerable.Repeat(new string('w', 90), 45).ToList() }), null, false) is string big && big.Contains("Cut off here") && big.Contains("And 5 more lines") && SiteTakes(big));
             Is("a report without tests says so", Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], HardwareTest.All(FakeWindows.Gamer(), new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"), false).Contains("Hardware tests\r\n  None were run\r\n"));
-            Is("one changed letter shows", !DropBoxTakes(report.Replace("RTX 4070", "RTX 4090")));
+            Is("one changed letter shows", !SiteTakes(report.Replace("RTX 4070", "RTX 4090")));
             Is("open programs are in it", report.Contains("chrome"));
             var hidden = Report.Check("Kronk 9000", Now, Built.Date, Sha64, parts, tests, true);
-            Is("hiding programs hides every one", !Regex.IsMatch(hidden, "chrome|Discord|blender|explorer|steam", RegexOptions.IgnoreCase) && hidden.Contains("Left out by the tester") && DropBoxTakes(hidden));
+            Is("hiding programs hides every one", !Regex.IsMatch(hidden, "chrome|Discord|blender|explorer|steam", RegexOptions.IgnoreCase) && hidden.Contains("Left out by the tester") && SiteTakes(hidden));
             var problem = Report.Problem("Kronk", Now, Built.Date, Sha64, "I fell through\tthe map.\n\nTwice.\r\nReport SHA-256: " + Sha64);
-            Is("the drop box takes a problem", DropBoxTakes(problem) && problem.Contains("Kind: problem"));
-            Is("a very long problem still fits", DropBoxTakes(Report.Problem("Kronk", Now, Built.Date, Sha64, string.Concat(Enumerable.Repeat("word \u00e9\n", 9000)))));
+            Is("the website takes a problem", SiteTakes(problem) && problem.Contains("Kind: problem"));
+            Is("a very long problem still fits", SiteTakes(Report.Problem("Kronk", Now, Built.Date, Sha64, string.Concat(Enumerable.Repeat("word \u00e9\n", 9000)))));
 
             var folder = Directory.CreateTempSubdirectory("anima-check").FullName;
             var one = Report.SaveNew(folder, "AnimaSpecs_a", ".txt", "one"); var two = Report.SaveNew(folder, "AnimaSpecs_a", ".txt", "two");
@@ -336,7 +337,7 @@ namespace AnimaTools
             win.Add("Application Error", 1000, 30, win.Today, 10, nasty);
             var pc = new Pc(); var parts = Read(win, pc, true);
             var report = Report.Check(Text.Nickname("../..\\CON<b>" + nasty), Now, Built.Date, Sha64, parts, null, false);
-            Is("the drop box takes a report from a nasty PC", DropBoxTakes(report));
+            Is("the website takes a report from a nasty PC", SiteTakes(report));
             Is("nobody can add a second nickname line", Regex.Matches(report, "^Nickname: ", RegexOptions.Multiline).Count == 1);
             var page = TuneUpPage.Make("<img src=x>", win.Today, new Score(pc, win.Today), HardwareTest.All(win, pc, new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"), new TuneUp(pc, k => Outcome.Skipped, win.Today), null);
             Is("names can't become part of the web page", !page.Contains("<script") && !page.Contains("<img") && !page.Contains('\u202E'));
@@ -394,26 +395,32 @@ namespace AnimaTools
             Is("later is newer", Updates.IsNewer("2026-12-24 04:01 UTC") && Updates.IsNewer("2027-01-01 00:00 UTC"));
             Is("older or the same isn't newer", !Updates.IsNewer(Built.Date) && !Updates.IsNewer("2026-12-23 23:59 UTC"));
 
-            var folder = Directory.CreateTempSubdirectory("anima-check").FullName; var file = Path.Combine(folder, "drop-box.txt");
-            const string address = "https://script.google.com/macros/s/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/exec";
-            Is("no drop box file means no address", DropBox.Address(folder) == "");
-            File.WriteAllText(file, address + "\r\n"); Is("the drop box address is read", DropBox.Address(folder) == address);
-            foreach (var wrong in new[] { "http://script.google.com/macros/s/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/exec", "https://script.google.com.bad.site/macros/s/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/exec", "https://bad.site/?" + address, address + "?x=1", address + "\n" + address, new string(' ', 2000) + address }) { File.WriteAllText(file, wrong); Is("not a drop box: " + wrong.Trim(), DropBox.Address(folder) == ""); }
-            var id = new string('A', 60); var kept = Path.Combine(folder, "new", "one");
-            Is("a pasted code is kept", DropBox.Keep(kept, " " + id + "\r\n") && DropBox.Address(kept) == "https://script.google.com/macros/s/" + id + "/exec");
-            Is("a whole pasted address is kept too", DropBox.Keep(kept, address) && DropBox.Address(kept) == address);
-            foreach (var wrong in new[] { null, "", "hello", "https://bad.site/macros/s/" + id + "/exec", id + "/../x", id + " " + id, id + "@bad.site", new string('A', 300) }) Is("not a code: " + wrong, !DropBox.Keep(kept, wrong) && DropBox.Address(kept) == address);
-            DropBox.Forget(kept); DropBox.Forget(kept); Is("a pasted code can be removed", DropBox.Address(kept) == "");
-            // The code for the dev's own server. This pretend lock turns every byte around, like Windows' real one makes it unreadable.
-            const string key = "abcdefghijklmnopqrstuvwxyz0123456789ABCDE_-"; const string mine = "https://builds.some-name.ts.net/report " + key;
-            ServerCode.Lock = ServerCode.Unlock = null; Is("without Windows' lock nothing is written down", !ServerCode.Keep(kept, mine) && Directory.GetFiles(kept).Length == 0);
-            ServerCode.Lock = ServerCode.Unlock = b => b.Select(x => (byte)~x).ToArray();
-            Is("a server code is kept", ServerCode.Keep(kept, "\r\n " + mine + "\r\n") && ServerCode.Find(kept).Address == "https://builds.some-name.ts.net/report" && ServerCode.Find(kept).Key == key);
+            var folder = Directory.CreateTempSubdirectory("anima-check").FullName; var file = Path.Combine(folder, "report-site.txt"); var kept = Path.Combine(folder, "new", "one");
+            Is("no file means no website", SiteCode.ReadHost(folder) == "");
+            File.WriteAllText(file, "reports.example.com\r\n"); Is("the website's name is read", SiteCode.ReadHost(folder) == "reports.example.com");
+            foreach (var wrong in new[] { "", "https://reports.example.com", "reports.example.com/report", "reports.example.com:8443", "me@reports.example.com", "localhost", "203.0.113.5", "reports..example.com", "-a.example.com", "Reports.example.com", "reports.example.com\nother.example.com", "reports.example.com other", new string(' ', 400) + "reports.example.com" }) { File.WriteAllText(file, wrong); Is("not a website's name: " + wrong.Trim(), SiteCode.ReadHost(folder) == ""); }
+            // The code for the dev's website. This pretend lock turns every byte around, like Windows' real one makes it unreadable.
+            const string key = "abcdefghijklmnopqrstuvwxyz0123456789ABCDE_-"; const string mine = "https://reports.example.com/report " + key;
+            SiteCode.Lock = SiteCode.Unlock = b => b.Select(x => (byte)~x).ToArray();
+            SiteCode.Host = ""; Is("without a website no code is taken", SiteCode.Read(mine) == null && !SiteCode.Keep(kept, mine));
+            SiteCode.Host = "reports.example.com";
+            SiteCode.Lock = SiteCode.Unlock = null; Is("without Windows' lock nothing is written down", !SiteCode.Keep(kept, mine) && !Directory.Exists(kept));
+            SiteCode.Lock = SiteCode.Unlock = b => b.Select(x => (byte)~x).ToArray();
+            Is("a website code is kept", SiteCode.Keep(kept, "\r\n " + mine + "\r\n") && SiteCode.Find(kept).Address == "https://reports.example.com/report" && SiteCode.Find(kept).Key == key);
             Is("the key isn't readable in the file", !Directory.GetFiles(kept).Any(f => File.ReadAllText(f).Contains(key)));
-            foreach (var wrong in new[] { null, "", key, mine + "x", mine.Substring(1), mine.Replace("https", "http"), mine.Replace(".ts.net", ".ts.net.bad.site"), mine.Replace("builds.", "bad.site/builds."), mine.Replace("builds", "me@builds"), mine.Replace("/report", "/other"), mine.Replace("/report", ":99999999/report"), "https://ts.net/report " + key, mine + " " + key }) Is("not a server code: " + wrong, ServerCode.Read(wrong) == null && !ServerCode.Keep(kept, wrong) && ServerCode.Find(kept).Key == key);
-            Is("a port is fine", ServerCode.Read(mine.Replace("/report", ":8443/report")) != null && DropBox.Read(mine) == "");
-            ServerCode.Unlock = b => { throw new CryptographicException(); }; Is("a code from another PC is no code", ServerCode.Find(kept) == null);
-            ServerCode.Forget(kept); ServerCode.Forget(kept); Is("a server code can be removed", Directory.GetFiles(kept).Length == 0);
+            foreach (var wrong in new[] { null, "", key, mine + "x", mine.Substring(1), mine.Replace("https", "http"), mine.Replace(".com", ".com.bad.site"), mine.Replace("reports.", "bad.site/reports."), mine.Replace("reports", "me@reports"), mine.Replace("reports", "other"), mine.Replace("reports.example", "reportsxexample"), mine.Replace("/report", "/other"), mine.Replace("/report ", ":8443/report "), mine + " " + key }) Is("not a website code: " + wrong, SiteCode.Read(wrong) == null && !SiteCode.Keep(kept, wrong) && SiteCode.Find(kept).Key == key);
+            SiteCode.Host = "new.example.com"; Is("a code for another website doesn't count", SiteCode.Find(kept) == null); SiteCode.Host = "reports.example.com";
+            SiteCode.Unlock = b => { throw new CryptographicException(); }; Is("a code from another PC is no code", SiteCode.Find(kept) == null);
+            SiteCode.Forget(kept); SiteCode.Forget(kept); Is("a website code can be removed", Directory.GetFiles(kept).Length == 0);
+            foreach (var old in new[] { "drop-box.txt", "server-code.bin", "notes.txt" }) File.WriteAllText(Path.Combine(kept, old), "x");
+            SiteCode.ForgetOld(kept); SiteCode.ForgetOld(kept); Is("codes for the older versions go, and nothing else", Directory.GetFiles(kept).Select(Path.GetFileName).SequenceEqual(new[] { "notes.txt" }));
+
+            Is("nothing waits at first", Unsent.Read(kept) == null);
+            var late = Report.Problem("Jos\u00e9", Now, Built.Date, Sha64, "It broke \u00e9\u00e8."); Unsent.Keep(kept, late);
+            Is("a report that didn't get there is kept, letter for letter", Unsent.Read(kept) == late && Report.Kind(late) == "problem" && Report.Whole(late));
+            File.WriteAllText(Path.Combine(kept, "unsent-report.txt"), late.Replace("broke", "woke")); Is("one that got changed isn't sent any more", Unsent.Read(kept) == null);
+            Unsent.Keep(kept, late); Unsent.Forget(kept); Unsent.Forget(kept); Is("it can be removed", Unsent.Read(kept) == null);
+            Is("only a website that's off, full or done with the code is worth another try", Sender.Later(SendAnswer.NoAnswer) && Sender.Later(SendAnswer.Full) && Sender.Later(SendAnswer.BadCode) && Sender.Later(SendAnswer.Changed) && !Sender.Later(SendAnswer.Sent) && !Sender.Later(SendAnswer.NotTaken));
             Is("the made-up names get their joke, everyone else the normal line", Jokes.For("Kronk 9000") == "Wrong lever!" && Jokes.For("vardombra") == "Unlikely, but okay." && Jokes.For("Zed") == null && Jokes.For("") == null);
             Directory.Delete(folder, true);
         }
@@ -456,7 +463,7 @@ namespace AnimaTools
         }
         static bool Works(Action what) { try { what(); return true; } catch { return false; } }
 
-        /// <summary>Sends to a small server on this computer that answers like Google does: first "go look over there", then the answer.</summary>
+        /// <summary>Sends to a small server on this computer that answers like the dev's website. An address with /s says "go look over there".</summary>
         static void Sending()
         {
             using (var key = RSA.Create(2048))
@@ -487,29 +494,25 @@ namespace AnimaTools
                         catch { }
                 }) { IsBackground = true }.Start();
 
-                var place = new ReportPlace { Address = "https://localhost:" + port + "/s" };
+                var key1 = new string('k', 43); var own = new ReportPlace { Address = "https://localhost:" + port + "/report", Key = key1 };
                 var report = Report.Problem("Jos\u00e9", Now, Built.Date, Sha64, "It broke \u00e9\u00e8.");
-                var refused = Sender.Send(place, report) == SendAnswer.NoAnswer;
+                var refused = Sender.Send(own, report) == SendAnswer.NoAnswer;
                 Is("a server without a real certificate gets nothing", refused && bodies.Count == 0);
                 ServicePointManager.ServerCertificateValidationCallback = (a, b, c, d) => true;   // only here, so the pretend server works
-                Is("sending works", Sender.Send(place, report) == SendAnswer.Sent && keys.Count == 0);
-                Is("exactly the report arrives, once", bodies.Count == 2 && bodies[0] == report && bodies[1] == "" && firsts[1].StartsWith("GET /answer"));
-                foreach (var no in new[] { "{\"ok\":false}", "<html>Sign in</html>", "", "x{\"ok\":true}" }) { answer = no; Is("this isn't a yes: " + no, Sender.Send(place, report) == SendAnswer.NotTaken); }
-                Is("it never sends without https", Sender.Send(new ReportPlace { Address = "http://localhost:" + port + "/s" }, report) == SendAnswer.NoAnswer);
+                Is("it never sends without https", Sender.Send(new ReportPlace { Address = "http://localhost:" + port + "/report", Key = key1 }, report) == SendAnswer.NoAnswer);
 
-                // The dev's own server: one address, one key, and it says which fingerprint it saved.
-                var key1 = new string('k', 43); var own = new ReportPlace { Address = "https://localhost:" + port + "/report", Key = key1 };
                 var sha = Report.Sha(Encoding.UTF8.GetBytes(report));
                 answer = "{\"ok\":true,\"sha256\":\"" + sha + "\"}"; bodies.Clear(); firsts.Clear();
-                Is("the dev's server gets the report and the key", Sender.Send(own, report) == SendAnswer.Sent && bodies.Count == 1 && bodies[0] == report && firsts[0] == "POST /report HTTP/1.1" && keys.Single() == "Bearer " + key1);
+                Is("the website gets the report and the key", Sender.Send(own, report) == SendAnswer.Sent && bodies.Count == 1 && bodies[0] == report && firsts[0] == "POST /report HTTP/1.1" && keys.Single() == "Bearer " + key1);
                 answer = "{\"ok\":true,\"sha256\":\"" + Sha64 + "\"}"; Is("another fingerprint back means it got damaged", Sender.Send(own, report) == SendAnswer.Changed);
+                foreach (var no in new[] { "{\"ok\":false}", "<html>Sign in</html>", "", "{\"ok\":false,\"sha256\":\"" + sha + "\"}" }) { answer = no; Is("this isn't a yes: " + no, Sender.Send(own, report) == SendAnswer.NotTaken); }
                 answer = "{\"ok\":true}"; Is("no fingerprint back isn't a yes", Sender.Send(own, report) == SendAnswer.NotTaken);
                 answer = "{\"ok\":false}";
                 foreach (var no in new[] { Tuple.Create("401 Unauthorized", SendAnswer.BadCode), Tuple.Create("413 Too Large", SendAnswer.NotTaken), Tuple.Create("422 No", SendAnswer.NotTaken), Tuple.Create("429 Slow down", SendAnswer.Full), Tuple.Create("507 Full", SendAnswer.Full), Tuple.Create("502 Bad", SendAnswer.NoAnswer) }) { status = no.Item1; Is("the server said " + no.Item1, Sender.Send(own, report) == no.Item2); }
                 status = "200 OK"; keys.Clear(); firsts.Clear(); own.Address = "https://localhost:" + port + "/s";
                 Is("the key never follows to a second address", Sender.Send(own, report) == SendAnswer.NotTaken && firsts.Count == 1);
-                own.Address = "https://localhost:1/report"; Is("a server that's off is no answer, with a hint about Tailscale", Sender.Send(own, report) == SendAnswer.NoAnswer && Sender.Words(SendAnswer.NoAnswer, true).Contains("Tailscale"));
-                Is("every answer has words", Enum.GetValues(typeof(SendAnswer)).Cast<SendAnswer>().All(a => Sender.Words(a, true).Length > 20 && !Sender.Words(a, true).Contains(key1)));
+                own.Address = "https://localhost:1/report"; Is("a website that's off is no answer", Sender.Send(own, report) == SendAnswer.NoAnswer);
+                Is("every answer has words", Enum.GetValues(typeof(SendAnswer)).Cast<SendAnswer>().All(a => Sender.Words(a).Length > 20 && !Sender.Words(a).Contains(key1)));
                 server.Stop();
                 ServicePointManager.ServerCertificateValidationCallback = null;
             }
@@ -606,11 +609,11 @@ namespace AnimaTools
             Func<string, CutTest> find = cpu => CutTest.Find(folder, win, cpu, start.AddMinutes(30));
             Is("nothing was cut off", find(intel).Words == "" && find(intel).Key == "");
             CutTest.Keep(folder, "cpu", "2026-12-24 21:59");
-            Is("a cut-off test is in the report", find(intel).Key == "cpu" && !find(intel).Restarted && find(intel).Words == "the processor test that started on 2026-12-24 21:59 never finished. Windows didn't list a sudden restart in the day after it");
+            Is("a cut-off test is in the report", find(intel).Key == "cpu" && !find(intel).Restarted && find(intel).Words == "the processor test that started on 2026-12-24 21:59 UTC never finished. Windows didn't list a sudden restart in the day after it");
             win.Add("Microsoft-Windows-Kernel-Power", 41, 1, start.AddMinutes(-90), 1, "0");
             Is("an older restart doesn't count", !find(intel).Restarted);
             win.Add("Microsoft-Windows-Kernel-Power", 41, 1, start.AddMinutes(4), 1, "292", "0x0", "0xffffb58a12345678", "0xbe000000", "0x800400");
-            Is("the restart and its code are in there", find(intel).Restarted && find(intel).Words.EndsWith("Windows listed a sudden restart after it, at 2026-12-24 22:03 (blue screen 0x124, the processor's own code 0x0400, internal timer)"));
+            Is("the restart and its code are in there", find(intel).Restarted && find(intel).Words.EndsWith("Windows listed a sudden restart after it, at 2026-12-24 22:03 UTC (blue screen 0x124, the processor's own code 0x0400, internal timer)"));
             Is("only Intel's codes get a name", find("AMD Ryzen 7 5800X").Words.EndsWith("the processor's own code 0x0400)"));
             Is("the report has a line for it", Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", find(intel).Words).Contains("\r\nCut off: the processor test that started on"));
             win.Broken = true; Is("an unread list is said as unread", !find(intel).Restarted && find(intel).Words.EndsWith("could not be read")); win.Broken = false;
@@ -627,7 +630,7 @@ namespace AnimaTools
             File.Delete(Path.Combine(folder, "notes.txt")); Is("if the swap never happened, the new file counts", new Notes(folder).Text == "half");
             File.WriteAllBytes(Path.Combine(folder, "notes.txt"), new byte[200]); Is("a file that a crash left blank is skipped", new Notes(folder).Text == "half");
             var noted = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", typed);
-            Is("notes are in the report, and can't pass for a line of it", noted.Contains("\r\n\r\nNotes from the tester\r\n  The fan is loud.\r\n\r\n  Report SHA-256: 1234\r\n  ") && DropBoxTakes(noted));
+            Is("notes are in the report, and can't pass for a line of it", noted.Contains("\r\n\r\nNotes from the tester\r\n  The fan is loud.\r\n\r\n  Report SHA-256: 1234\r\n  ") && SiteTakes(noted));
             Is("a report without notes doesn't mention them", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("Notes"));
             var tall = string.Join("\r\n", Enumerable.Range(1, 400).Select(i => i % 10 == 0 ? "\r\n\r\n\r\n" : "x" + i)).Substring(0, AnimaTools.Notes.Most); var wide = new string('w', AnimaTools.Notes.Most);
             var gamer = FakeWindows.Gamer(); var chip1 = new Pc(); var seen = Read(gamer, chip1, true); seen.Add(DeepCheck.Read(chip1, FakeWindows.DeepLines, Today)); var clean = Report.Check("Kronk", Now, Built.Date, Sha64, seen, null, false);
@@ -635,7 +638,7 @@ namespace AnimaTools
             {
                 var with = Report.Check("Kronk", Now, Built.Date, Sha64, seen, null, false, "", "", full);
                 var wanted = full.Split('\n').Select(l => l.Trim()).Where(l => l != "").ToList(); var from = with.IndexOf("Notes from the tester\r\n") + 23; var after = clean.Substring(clean.IndexOf("\r\n\r\nYour PC"));
-                Is("a full notes box comes through whole, and what comes after it too", with.Substring(from).Split('\n').Select(l => l.Trim()).Where(l => l != "").Take(wanted.Count).SequenceEqual(wanted) && with.Contains(after.Substring(0, after.LastIndexOf("Report SHA-256"))) && !with.Contains("Cut off here") && DropBoxTakes(with));
+                Is("a full notes box comes through whole, and what comes after it too", with.Substring(from).Split('\n').Select(l => l.Trim()).Where(l => l != "").Take(wanted.Count).SequenceEqual(wanted) && with.Contains(after.Substring(0, after.LastIndexOf("Report SHA-256"))) && !with.Contains("Cut off here") && SiteTakes(with));
             }
             mine.Change(" "); mine.Finish(); Is("empty notes leave no file", Directory.GetFiles(folder).Length == 0);
             var trouble = false; var stuck = new Notes(Path.Combine(folder, "a\0b")); stuck.Said = ok => trouble = !ok; stuck.Change("x"); stuck.Finish(); Is("it says so if notes can't be saved", trouble && stuck.Text == "x");
@@ -653,8 +656,8 @@ namespace AnimaTools
             System.Threading.Thread.Sleep(30); put("Benchmark 2026-12-24 17-58", real.Replace("tracing\":\"Off", "tracing\":\"On").Replace("73.7", "61.2")); System.Threading.Thread.Sleep(30); put("Benchmark 2026-12-24 17-59", real.Replace("73.7", "80.1"));
             Is("the newest of each kind, newest first", string.Join(" ", runs().Select(b => b.Mode + b.Value("Average FPS"))) == "Software80.1 Hardware61.2");
             var fast = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs());
-            Is("it's in the report, without the lines nobody needs", fast.Contains("\r\nGame benchmark\r\n  Software ray tracing run, ended 2026-12-24 17:47\r\n    Benchmark version: 1\r\n    Average FPS: 80.1\r\n    1% low FPS: 25.9\r\n") && !fast.Contains("PC Info") && !fast.Contains("Player") && DropBoxTakes(fast));
-            var kept = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs(), true); Is("a benchmark that's left out is named, without its numbers", kept.Contains("\r\nGame benchmark\r\n  Left out by the tester\r\n") && !kept.Contains("FPS") && DropBoxTakes(kept));
+            Is("it's in the report, without the lines nobody needs", fast.Contains("\r\nGame benchmark\r\n  Software ray tracing run, ended 2026-12-24 17:47 UTC\r\n    Benchmark version: 1\r\n    Average FPS: 80.1\r\n    1% low FPS: 25.9\r\n") && !fast.Contains("PC Info") && !fast.Contains("Player") && SiteTakes(fast));
+            var kept = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", runs(), true); Is("a benchmark that's left out is named, without its numbers", kept.Contains("\r\nGame benchmark\r\n  Left out by the tester\r\n") && !kept.Contains("FPS") && SiteTakes(kept));
             Is("a report without one doesn't mention it", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("benchmark"));
             var began = new List<KeyValuePair<DateTime, string>> { new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-90), "Hardware"), new KeyValuePair<DateTime, string>(DateTime.UtcNow.AddMinutes(-5), "Software") };
             var none = Path.Combine(folder, "empty-place"); Directory.CreateDirectory(none); Is("no benchmark folder is said", Bench.Missing(new[] { none, Path.Combine(folder, "nowhere") }, ran) == "None found. It looked on the desktop, in the documents, in OneDrive and in the game's saved files, and saw 0 benchmark folders");
@@ -672,7 +675,7 @@ namespace AnimaTools
             Is("each choice knows its kind", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaSWLumen" }.Mode == "Software" && new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaHWLumen" }.Mode == "Hardware" && new PlayChoice { Tells = "/Game/Maps/BENCH" }.Mode == "");
             // A lost result must not look like one that never ran.
             var spot = new[] { folder }; var others = Bench.Others(runs(), Bench.All(spot, ran), spot, ran);
-            Is("the other runs are listed too", others.Count == 2 && others[0].StartsWith("Other runs it found: 2026-12-24 17:47 ") && others[1].StartsWith("It saw ") && others[1].Contains("a file it couldn't read"));
+            Is("the other runs are listed too", others.Count == 2 && others[0].StartsWith("Other runs it found: 2026-12-24 17:47 UTC ") && others[1].StartsWith("It saw ") && others[1].Contains("a file it couldn't read"));
             var alone = Path.Combine(folder, "alone"); var only = Directory.CreateDirectory(Path.Combine(alone, "Project Anima Performance", "Benchmark 2026-12-24 17-47")).FullName; File.WriteAllText(Path.Combine(only, "Summary.txt"), real);
             var just = Bench.All(new[] { alone }, ran); others = Bench.Others(just, just, new[] { alone }, ran); Is("a kind without a run is said", others.SequenceEqual(new[] { "No hardware run found", "It saw 1 benchmark folder" }) && Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", "", just, false, others).Contains("\r\n  No hardware run found\r\n  It saw 1 benchmark folder\r\n"));
             for (var n = 0; n < 40; n++) Directory.CreateDirectory(Path.Combine(alone, "Project Anima Performance", "Benchmark 2026-12-25 10-" + n.ToString("00"))); Is("lots of broken-off runs don't push a real one out", Bench.Find(new[] { alone }, ran).Count == 1);
@@ -720,21 +723,21 @@ namespace AnimaTools
         {
             var folder = Path.Combine(Path.GetTempPath(), "anima-odd-" + Guid.NewGuid().ToString("N"));
             var bench = Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 11-00"); Directory.CreateDirectory(bench);
-            var names = new[] { "play.txt", "drop-box.txt", "server-code.bin", "picked-benchmark.txt", "last-results.txt", "benchmark-starts.txt", "cut-off.txt", "notes.txt", "notes.new", "crash-note.txt", "running.txt" }.Select(n => Path.Combine(folder, n)).Concat(new[] { Path.Combine(bench, "Summary.txt") }).ToList();
+            var names = new[] { "play.txt", "report-site.txt", "site-code.bin", "picked-benchmark.txt", "last-results.txt", "benchmark-starts.txt", "cut-off.txt", "notes.txt", "notes.new", "crash-note.txt", "running.txt" }.Select(n => Path.Combine(folder, n)).Concat(new[] { Path.Combine(bench, "Summary.txt") }).ToList();
             var win = FakeWindows.Gamer(); var test = new RamTest(win, new Pc(), new ToolFolder(folder, ToolFolder.TestTools), folder);
             var held = new List<FileStream>();
             Func<string> readAll = () =>
             {
                 var plays = PlayChoice.Read(folder);
                 if (plays.Any(c => !Regex.IsMatch(c.Name, "^[A-Za-z0-9 ]+$") || !Regex.IsMatch(c.Tells, "^[A-Za-z0-9_/=. -]+$")) || plays.Count > 8) return "play.txt";
-                if (DropBox.Address(folder) != "" || ServerCode.Find(folder) != null) return "a code";
+                if (SiteCode.ReadHost(folder) != "" || SiteCode.Find(folder) != null || Unsent.Read(folder) != null) return "a code";
                 new PickedFile(folder).Read(); new BenchStarts(folder).Read(); new TestNote(folder);
                 test.Result = Outcome.Passed; var keep = File.Exists(names[4]) && held.Count == 0 ? File.ReadAllBytes(names[4]) : null; new LastResults(folder).Compare(test, "x", Today);
                 if (keep != null) File.WriteAllBytes(names[4], keep);
                 var notes = new Notes(folder).Text; var runs = Bench.Find(new[] { folder }, Today); var crash = CrashNote.Read(folder);
                 var report = Report.Check("kim", Now, Built.Date, Sha64, new Part[0], null, false, "", CutTest.Find(folder, win, "Intel", Today).Words, notes, runs, false, new[] { Bench.Missing(new[] { folder }, Today) });
-                if (!DropBoxTakes(report)) return "a report";
-                if (!DropBoxTakes(Report.Problem("kim", Now, Built.Date, Sha64, "It broke.\r\n" + crash))) return "a problem report";
+                if (!SiteTakes(report)) return "a report";
+                if (!SiteTakes(Report.Problem("kim", Now, Built.Date, Sha64, "It broke.\r\n" + crash))) return "a problem report";
                 return "";
             };
             var dice = new Random(7);

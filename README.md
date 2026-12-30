@@ -10,7 +10,7 @@ A small Windows app for the people testing **Project Anima**, a game by Vardombr
 
 There's no public download yet. Testers get **Project-Anima-Setup.exe** straight from the dev. It needs 64-bit Windows 10 or 11.
 
-Testers: the dev sends you a **code**. Paste it on the app's "Send it?" page once, and your report goes straight to the dev when you press Send. Without a code, the app saves the report on your desktop. The code can only add a report. It can't open, change or delete anything.
+Testers: sign in on the dev's private website and press **Make my code** on the Tester page. Paste that line on the app's "Send it?" page once, and your report goes straight to the dev when you press Send. Without a code, the app saves the report on your desktop. The code can only add a report. It can't open, change or delete anything.
 
 ## Is my download the real one?
 

@@ -27,8 +27,8 @@ namespace AnimaTools
 
         readonly IWindows win = Start.Windows();
         readonly TestNote note = new TestNote(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vardombra Games", "Project Anima", "test-notes"));
-        readonly LastResults last = new LastResults(DropBox.Pasted);
-        readonly Notes notes = new Notes(DropBox.Pasted);
+        readonly LastResults last = new LastResults(Own.Folder);
+        readonly Notes notes = new Notes(Own.Folder);
         readonly ToolFolder deepFolder = new ToolFolder(Path.Combine(Look.Folder, "deep-check"), new Dictionary<string, string> { { DeepRunner.Program, Built.DeepCheckSha } });
         readonly string mySha = Fingerprint();
         List<HardwareTest> tests;
@@ -94,7 +94,7 @@ namespace AnimaTools
                     }
                     Now(() => mark(at, worked ? "done" : "skipped", worked ? Look.Moss : Look.Gold));
                 }
-                now.Cut = CutTest.Find(DropBox.Pasted, win, now.Pc.Cpu, now.When);
+                now.Cut = CutTest.Find(Own.Folder, win, now.Pc.Cpu, now.When);
                 if (helper != null)
                 {
                     Now(() => { words.Text = "Waiting for the deeper look. Did Windows ask you something?"; });
@@ -261,7 +261,7 @@ namespace AnimaTools
                 note.Save(test.Key);
                 CrashNote.Doing = "the " + Lower(test.Key) + " test";
                 try { test.Start(); } finally { note.Remove(); CrashNote.Doing = ""; }
-                if (test.Result == Outcome.Passed && found.Cut.Key == test.Key) CutTest.Forget(DropBox.Pasted);
+                if (test.Result == Outcome.Passed && found.Cut.Key == test.Key) CutTest.Forget(Own.Folder);
                 last.Compare(test, test.Key == "gpu" ? found.Pc.CardNames : test.Key == "cpu" ? found.Pc.Cpu + " (medium)" : Math.Round(found.Pc.Ram) + " GB", DateTime.Now);
                 return true;
             }, ok =>

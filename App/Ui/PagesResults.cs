@@ -230,12 +230,8 @@ namespace AnimaTools
         /// <summary>The page that shows the exact report. With words, it's a problem report instead of the PC check.</summary>
         void Share(string words)
         {
-            // The dev's own server goes first, then a drop box code someone pasted, then the one that came with the setup.
-            // It sends to one place only, and this page says which. If that fails, it never tries another place by itself.
-            var server = ServerCode.Find(DropBox.Pasted);
-            var pasted = DropBox.Address(DropBox.Pasted);
-            var address = pasted != "" ? pasted : DropBox.Address(Path.GetDirectoryName(Look.Folder));
-            var place = server ?? (address != "" ? new ReportPlace { Address = address } : null);
+            // One place only, the dev's website, and this page says so.
+            var place = SiteCode.Find(Own.Folder);
             var now = DateTimeOffset.Now;
             var benches = words == null ? Benches() : new List<Bench>();
             var around = words != null ? new List<string>() : benches.Count == 0 ? new List<string> { Bench.Missing(BenchPlaces(), DateTime.Now) } : Bench.Others(benches, AllBenches(), BenchPlaces(), DateTime.Now);
@@ -264,18 +260,7 @@ namespace AnimaTools
             var top = Look.Stack(Look.Say("What **nickname** should go on it, so the dev knows it's you? Make it a good one.", null, 15), name1, hint);
             name1.Margin = new Thickness(0, 7, 0, 4);
             middle.Children.Add(top);
-            var code = Look.Type("The code from the dev");
-            code.MaxLength = 300; code.Width = 380;
-            var use = Look.Press("Use this code", () =>
-            {
-                if (ServerCode.Keep(DropBox.Pasted, code.Text) || DropBox.Keep(DropBox.Pasted, code.Text)) Share(words);
-                else { hint.Text = DropBox.Read(code.Text) == "" && ServerCode.Read(code.Text) == null ? "That isn't a code from the dev. Copy the whole line from the dev's message." : "The code couldn't be saved on this PC. Use \"Just save it\" instead."; code.Focus(); }
-            });
-            var ask = Look.Stack(Look.Say("**Got a code from the dev?** Paste it here once, and this can send your report by itself. Only use a code the dev gave you.", null, 14.5, 4), Look.Row(6, code, use));
-            var forget = Look.Link("Remove the code I pasted", () => { if (server != null) ServerCode.Forget(DropBox.Pasted); else DropBox.Forget(DropBox.Pasted); Share(words); }, 13);
-            var change = new StackPanel();
-            if (place != null) change.Children.Add(Look.Link("I got a new code from the dev", () => { change.Children.Clear(); change.Children.Add(ask); code.Focus(); }, 13));
-            var options = Look.Stack(place == null ? ask : Look.Row(0, change, server != null || pasted != "" ? forget : null), words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null,
+            var options = Look.Stack(CodeLine(place, hint, () => Share(words)), words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null,
                 words == null && notes.Text.Trim() != "" ? Look.Tick("Leave out my notes", hideNotes, on => { hideNotes = on; preview.Text = report(); }) : null,
                 benches.Count > 0 ? Look.Tick("Leave out my benchmark", hideBench, on => { hideBench = on; preview.Text = report(); }) : null, place != null ? also : null);
             Grid.SetRow(options, 1);
@@ -288,17 +273,76 @@ namespace AnimaTools
                 if (!ready()) return;
                 var text = report();
                 var saved = also.IsChecked == true ? Save(words, text) : null;
-                Show("Sending...", "", "", Look.Say("It's on its way. This takes a few seconds, or half a minute if your internet is slow.", null, 16), null, true, false);
-                Later(() => { try { return Sender.Send(place, text); } catch { return SendAnswer.NoAnswer; } }, sent =>
+                Send(place, text, sent =>
                 {
-                    // It didn't arrive, so a copy stays on the desktop. That way nothing is lost while the server is off.
+                    // It didn't arrive, so a copy stays on the desktop. That way nothing is lost while the website is off.
                     if (sent != SendAnswer.Sent && saved == null) saved = Save(words, text);
-                    Finished(words, sent == SendAnswer.Sent, saved, sent == SendAnswer.Sent ? null : Sender.Words(sent, place.Server));
+                    Finished(words, sent == SendAnswer.Sent, saved, sent == SendAnswer.Sent ? null : Sender.Words(sent));
                 });
             }, true);
             var save = Look.Press("Just save it", () => { if (ready()) Finished(words, false, Save(words, report()), null); }, place == null);
-            Show(words == null ? "Send it?" : "Send this?", place != null ? "This is the whole report, exactly as it goes. It's sent over an encrypted connection to " + (place.Server ? "**the dev's own private server**. Only people the dev let in can reach it, so **Tailscale has to be on**." : "a **private folder in the dev's Google Drive**.") : "This is the whole report. Save it, then drag it into your chat with the dev.",
+            Show(words == null ? "Send it?" : "Send this?", place != null ? Goes("the whole report, exactly as it goes") : "This is the whole report. Save it, then drag it into your chat with the dev.",
                 Reader + " If it can't be sent, a copy goes on your desktop. Your tune-up steps and virus protection are not in it.", middle, Look.Row(0, place != null ? send : null, save, Look.Press("Go back", words == null ? (Action)(() => Results(0)) : () => Problem(words))), false);
+        }
+
+        /// <summary>Where a report goes, in one place, so every page says the same.</summary>
+        static string Goes(string what) { return "This is " + what + ". It's sent over an encrypted connection to **the dev's own private website**, " + SiteCode.Host + ", which runs on Cloudflare. **Only the dev can open it there.**"; }
+
+        /// <summary>The place for the code from the website, or the links to change it. Nothing at all if this copy doesn't know a website.</summary>
+        static UIElement CodeLine(ReportPlace place, TextBlock hint, Action again)
+        {
+            if (SiteCode.Host == "") return null;
+            var code = Look.Type("Your code from the website");
+            code.MaxLength = 400; code.Width = 380;
+            var use = Look.Press("Use this code", () =>
+            {
+                if (SiteCode.Keep(Own.Folder, code.Text)) { again(); return; }
+                hint.Text = SiteCode.Read(code.Text) == null ? "That isn't a code from the dev's website. Copy the whole line from the Tester page." : "The code couldn't be saved on this PC. Use \"Just save it\" instead.";
+                code.Focus();
+            });
+            var ask = Look.Stack(Look.Say("**Want to send it from here?** Sign in on the dev's website, press **Make my code** on the Tester page, and paste the line here. You only do this once.", null, 14.5, 4), Look.Row(6, code, use, Look.Link("Open the website", () => { if (!Browsers.Open("https://" + SiteCode.Host + "/")) hint.Text = "The browser didn't open. The address is " + SiteCode.Host + "."; }, 13.5)));
+            if (place == null) return ask;
+            var change = new StackPanel();
+            change.Children.Add(Look.Link("I made a new code", () => { change.Children.Clear(); change.Children.Add(ask); code.Focus(); }, 13));
+            return Look.Row(0, change, Look.Link("Remove my code from this PC", () => { SiteCode.Forget(Own.Folder); again(); }, 13));
+        }
+
+        /// <summary>Sends it once, and keeps it for later if the website doesn't answer. It never tries again by itself.</summary>
+        void Send(ReportPlace place, string report, Action<SendAnswer> then)
+        {
+            Show("Sending...", "", "", Look.Say("It's on its way. This takes a few seconds, or half a minute if your internet is slow.", null, 16), null, true, false);
+            Later(() => { try { return Sender.Send(place, report); } catch { return SendAnswer.NoAnswer; } }, sent =>
+            {
+                var waiting = Unsent.Read(Own.Folder);
+                if (Sender.Later(sent)) Unsent.Keep(Own.Folder, report);
+                // A newer report of the same kind takes the place of the one that was still waiting.
+                else if (waiting != null && (waiting == report || sent == SendAnswer.Sent && Report.Kind(waiting) == Report.Kind(report))) Unsent.Forget(Own.Folder);
+                then(sent);
+            });
+        }
+
+        /// <summary>A report from another time that never got there. It only goes if they press Send again.</summary>
+        void SendWaiting(string trouble = "")
+        {
+            var report = Unsent.Read(Own.Folder);
+            if (report == null) { Home(); return; }
+            var place = SiteCode.Find(Own.Folder);
+            var hint = Look.Say(trouble, Look.Gold, 14.5, 0);
+            var middle = new Grid();
+            foreach (var height in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star) }) middle.RowDefinitions.Add(new RowDefinition { Height = height });
+            middle.Children.Add(Look.Stack(hint, CodeLine(place, hint, () => SendWaiting())));
+            var preview = Look.Type("The report, exactly as it goes", report, true, true);
+            preview.FontFamily = Look.Mono; preview.FontSize = 12.5; preview.Margin = new Thickness(0, 10, 0, 0);
+            Grid.SetRow(preview, 1);
+            middle.Children.Add(preview);
+            var send = place == null ? null : Look.Press("Send it to the dev", () => Send(place, report, sent =>
+            {
+                if (sent == SendAnswer.Sent) Show("All done", "Nothing keeps running after you close this.", "", Look.Say("**Sent! The dev has it now.** Thanks for trying again.", null, 17), Look.Row(0, Look.Press("Back to the start", Home, true)));
+                else if (Sender.Later(sent)) SendWaiting(Sender.Words(sent) + " It's still kept here.");
+                else Show("Not accepted", "Nothing keeps running after you close this.", "", Look.Say(Sender.Words(sent) + " It's called **Anima** something, on your desktop.", null, 16), Look.Row(0, Look.Press("Back to the start", Home, true)));
+            }), true);
+            Show("Still waiting", place != null ? Goes("the report that didn't get there last time") : "This report didn't get there last time. Paste your code to send it.", Reader + " It stays on this PC until you send it or remove it.", middle,
+                Look.Row(0, send, Look.Press("Remove it", () => { Unsent.Forget(Own.Folder); Home(); }), Look.Press("Go back", Home)), false);
         }
 
         /// <summary>Saves the report on the desktop, plus the page with the score and the steps. Gives back the report's path, or null.</summary>
@@ -321,7 +365,7 @@ namespace AnimaTools
             var tried = trouble != null;
             var view = new StackPanel();
             if (sent) view.Children.Add(Look.Say("**Sent! The dev has it, so you're finished.** Thanks again, this really helps!", null, 17));
-            else if (saved != null) view.Children.Add(Look.Say((tried ? "Hmm, that didn't send. No harm done, your report is safe. " + trouble + "\n\n" : "") + (tried ? "**Or do it by hand:** drag" : "**One last step:** drag") + " the file below from your desktop into your chat with the dev. Thanks again, this really helps!", null, 17));
+            else if (saved != null) view.Children.Add(Look.Say((tried ? "Hmm, that didn't send. No harm done, your report is safe. " + trouble + (Unsent.Read(Own.Folder) != null ? " You'll also find it on the first page, under **Report not sent yet**." : "") + "\n\n" : "") + (tried ? "**Or do it by hand:** drag" : "**One last step:** drag") + " the file below from your desktop into your chat with the dev. Thanks again, this really helps!", null, 17));
             else view.Children.Add(Look.Say(tried ? "**It didn't send, and it couldn't be saved either.** " + trouble : "**It couldn't be saved.** Virus protection sometimes guards the desktop. Take a picture of your results and send that to the dev.", Look.Gold, 17));
             if (saved != null)
             {

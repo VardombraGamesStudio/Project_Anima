@@ -20,7 +20,7 @@ namespace AnimaTools
             using (new Mutex(true, @"Local\VardombraGames.ProjectAnimaTools", out first))
             {
                 if (!first) { MessageBox.Show("It's already open. Look for it on your taskbar.", "Project Anima tester tools"); return; }
-                ServerCode.Lock = Secrets.Lock; ServerCode.Unlock = Secrets.Unlock;
+                SiteCode.Host = SiteCode.ReadHost(System.IO.Path.GetDirectoryName(Look.Folder)); SiteCode.Lock = Secrets.Lock; SiteCode.Unlock = Secrets.Unlock;
                 RunningTool.Tie = RealWindows.Tie;
                 var app = new Application();
                 var told = false;
@@ -30,11 +30,12 @@ namespace AnimaTools
                     // Only the first one gets a window. Something that breaks over and over would open them without an end.
                     if (told) return;
                     told = true;
-                    CrashNote.Write(DropBox.Pasted, e.Exception);
+                    CrashNote.Write(Own.Folder, e.Exception);
                     MessageBox.Show("Something in this app broke. Your PC is fine.\n\nClose it and open it again. It wrote down what went wrong, and it will help you tell the dev.\n\n" + e.Exception.GetType().Name + (e.Exception.TargetSite == null ? "" : " in " + e.Exception.TargetSite.Name), "Project Anima tester tools");
                 };
                 // This one can't be stopped from closing the app, but it can be written down.
-                AppDomain.CurrentDomain.UnhandledException += (s, e) => CrashNote.Write(DropBox.Pasted, e.ExceptionObject as Exception);
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => CrashNote.Write(Own.Folder, e.ExceptionObject as Exception);
+                SiteCode.ForgetOld(Own.Folder);
                 var window = new MainWindow();
                 window.Loaded += (s, e) => Music.Update();
                 app.Run(window);

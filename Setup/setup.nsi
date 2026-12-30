@@ -2,7 +2,7 @@
 ; It copies files, makes shortcuts and lists itself with Windows' installed apps. It never goes online and never starts
 ; the tools or the game by itself. It only asks for admin if the person picks "Everyone on this PC".
 ; The game is not packed in here. Put Unreal's packaged "Windows" folder next to the finished .exe and it installs that too.
-; The address of the dev's private report folder isn't in here either. It comes in drop-box.txt, next to the .exe.
+; The name of the dev's website that reports go to isn't in here either. It comes in report-site.txt, next to the .exe.
 Unicode true
 ManifestDPIAware true
 ManifestSupportedOS Win10
@@ -403,7 +403,8 @@ Section "-finish"
       ${EndIf}
       Delete "$OldDir\${FILE}"
     !macroend
-    !insertmacro Bring "drop-box.txt"
+    !insertmacro Bring "report-site.txt"
+    Delete "$OldDir\drop-box.txt"
     Delete "$OldDir\friends.txt"
     StrCpy $Root $OldDir
     Push "$OldDir\Tools"
@@ -603,9 +604,9 @@ Function TryGame
 FunctionEnd
 
 ; ---- THE DEV'S OWN LITTLE FILE ----
-; drop-box.txt says where reports go. Without it, the tools save the report instead of sending it.
+; report-site.txt has the name of the website that reports go to, on one line, like name.example.com. Without it, the tools save the report instead of sending it.
 ; It only comes with the dev's private download, never with the public one.
-; Versions before Alpha 1.1 also had a friends.txt with nicknames. That one gets taken off.
+; Versions before Alpha 1.1 had a drop-box.txt, for the dev's Google Drive, and a friends.txt with nicknames. Those get taken off.
 Function CopyLittleFiles
   !macro Little FILE
     ${If} ${FileExists} "$EXEDIR\${FILE}"
@@ -613,7 +614,8 @@ Function CopyLittleFiles
       CopyFiles /SILENT "$EXEDIR\${FILE}" "$INSTDIR\${FILE}"
     ${EndIf}
   !macroend
-  !insertmacro Little "drop-box.txt"
+  !insertmacro Little "report-site.txt"
+  Delete "$INSTDIR\drop-box.txt"
   Delete "$INSTDIR\friends.txt"
   ClearErrors
 FunctionEnd
@@ -1185,6 +1187,7 @@ Section "Uninstall"
   Push "$INSTDIR\Tools"
   Push "tools.txt"
   Call un.RemoveListed
+  Delete "$INSTDIR\report-site.txt"
   Delete "$INSTDIR\drop-box.txt"
   Delete "$INSTDIR\friends.txt"
   ; The tools leave these two behind if the PC restarted during a test.
@@ -1199,7 +1202,9 @@ Section "Uninstall"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\notes.new"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\picked-benchmark.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\benchmark-starts.txt"
-  ; The drop box code or server code, if one was pasted into the app.
+  ; The website code, if one was pasted into the app, a report that never got sent, and the older kinds of codes.
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\site-code.bin"
+  Delete "$LOCALAPPDATA\${MAKER}\${NAME}\unsent-report.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\drop-box.txt"
   Delete "$LOCALAPPDATA\${MAKER}\${NAME}\server-code.bin"
   RMDir "$LOCALAPPDATA\${MAKER}\${NAME}\test-notes"

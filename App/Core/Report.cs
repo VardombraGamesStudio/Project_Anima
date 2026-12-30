@@ -16,7 +16,7 @@ namespace AnimaTools
     /// </summary>
     static class Report
     {
-        public const string FirstLine = "VARDOMBRA GAMES - PROJECT ANIMA PC CHECK";   // the drop box only takes files that start with this
+        public const string FirstLine = "VARDOMBRA GAMES - PROJECT ANIMA PC CHECK";   // the website only takes reports that start with this
         const int Most = 18000;
 
         public static string Check(string nickname, DateTimeOffset now, string toolDate, string toolSha, IEnumerable<Part> parts, List<HardwareTest> tests, bool hidePrograms, string times = "", string cut = "", string notes = "", IEnumerable<Bench> benches = null, bool benchLeftOut = false, IEnumerable<string> benchNotes = null)
@@ -47,11 +47,11 @@ namespace AnimaTools
             return Finish(lines);
         }
 
-        /// <summary>Like "PC check at 17:12:04, tests from 17:12:40 to 17:25:31, started by themselves".</summary>
+        /// <summary>Like "PC check at 17:12:04 UTC, tests from 17:12:40 to 17:25:31 UTC, started by themselves".</summary>
         public static string Times(DateTime check, DateTime from, DateTime to, bool byItself)
         {
-            Func<DateTime, string> clock = t => t.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-            return "PC check at " + clock(check) + (to > from ? ", tests from " + clock(from) + " to " + clock(to) + (byItself ? ", started by themselves" : ", started by hand") : "");
+            Func<DateTime, string> clock = t => t.ToUniversalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            return "PC check at " + clock(check) + " UTC" + (to > from ? ", tests from " + clock(from) + " to " + clock(to) + " UTC" + (byItself ? ", started by themselves" : ", started by hand") : "");
         }
 
         /// <summary>Just the readings, without a nickname or any other line on top. This is also what "Check with..." copies.</summary>
@@ -89,14 +89,14 @@ namespace AnimaTools
         {
             return new List<string>
             {
-                FirstLine, "Kind: " + kind, "Nickname: " + nickname, "Created: " + now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture),
+                FirstLine, "Kind: " + kind, "Nickname: " + nickname, "Created: " + now.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture),
                 "Tool: PC tester " + Settings.FullName + ", made " + toolDate, "Report format: " + Settings.ReportFormat, "Tool SHA-256: " + toolSha, "Permission: " + permission
             };
         }
 
         static string Finish(List<string> lines)
         {
-            // A real one is about 4,000 characters. The drop box says no above 20,000.
+            // A real one is about 4,000 characters. The website says no above 20,000.
             var size = lines.Sum(l => l.Length + 2);
             if (size > Most)
             {
@@ -107,6 +107,19 @@ namespace AnimaTools
             var text = string.Join("\r\n", lines);
             return text + "\r\n\r\nReport SHA-256: " + Sha(Encoding.UTF8.GetBytes(text));
         }
+
+        /// <summary>A time in the report. Always world time (UTC), because the difference with the clock on the wall says where someone lives.</summary>
+        public static string World(DateTime when) { return when.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC"; }
+
+        /// <summary>True if it's a whole report and nothing in it changed since it was made.</summary>
+        public static bool Whole(string report)
+        {
+            var found = Regex.Match(report, "^(" + Regex.Escape(FirstLine) + "\r\n[\\s\\S]+)\r\n\r\nReport SHA-256: ([0-9a-f]{64})$");
+            return found.Success && Sha(Encoding.UTF8.GetBytes(found.Groups[1].Value)) == found.Groups[2].Value;
+        }
+
+        /// <summary>The kind of report, like "app check" or "problem".</summary>
+        public static string Kind(string report) { return Regex.Match(report, "^Kind: ([a-z ]{1,20})\r$", RegexOptions.Multiline).Groups[1].Value; }
 
         public static string Sha(byte[] bytes) { return ToolFolder.Fingerprint(bytes); }
 
@@ -141,17 +154,16 @@ namespace AnimaTools
                 request.Timeout = request.ReadWriteTimeout = 30000;
                 request.UserAgent = "ProjectAnimaTools/" + Settings.Version;
                 request.ContentLength = bytes.Length;
-                // Google answers from a second address. The dev's server never does, so the key only ever goes to the one place.
-                request.AllowAutoRedirect = !place.Server;
-                if (place.Server) request.Headers["Authorization"] = "Bearer " + place.Key;
+                // The website never answers from a second address, so the key only ever goes to the one place.
+                request.AllowAutoRedirect = false;
+                request.Headers["Authorization"] = "Bearer " + place.Key;
                 using (var body = request.GetRequestStream()) body.Write(bytes, 0, bytes.Length);
                 using (var reply = (HttpWebResponse)request.GetResponse())
                 using (var reader = new StreamReader(reply.GetResponseStream(), Encoding.UTF8))
                 {
                     var buffer = new char[2000];
                     var said = new string(buffer, 0, reader.ReadBlock(buffer, 0, buffer.Length));
-                    if (!place.Server) return Regex.IsMatch(said, @"^\s*\{\s*""ok""\s*:\s*true\s*\}\s*$") ? SendAnswer.Sent : SendAnswer.NotTaken;
-                    // The server says which fingerprint it saved, so a report that got damaged on the way shows.
+                    // The website says which fingerprint it saved, so a report that got damaged on the way shows.
                     var sha = Regex.Match(said, @"""sha256""\s*:\s*""([0-9a-f]{64})""");
                     if (reply.StatusCode != HttpStatusCode.OK || !Regex.IsMatch(said, @"""ok""\s*:\s*true") || !sha.Success) return SendAnswer.NotTaken;
                     return sha.Groups[1].Value == Report.Sha(bytes) ? SendAnswer.Sent : SendAnswer.Changed;
@@ -174,16 +186,19 @@ namespace AnimaTools
         }
 
         /// <summary>What went wrong, and what the person can do about it.</summary>
-        public static string Words(SendAnswer answer, bool server)
+        public static string Words(SendAnswer answer)
         {
             switch (answer)
             {
-                case SendAnswer.BadCode: return "The dev's server doesn't know your code any more. Ask the dev for a new one.";
+                case SendAnswer.BadCode: return "The website doesn't know your code any more. Sign in there, make a new one on the Tester page and paste it in here.";
                 case SendAnswer.NotTaken: return "It got there, but wasn't accepted. Send the dev the saved file instead.";
-                case SendAnswer.Full: return "The dev's server can't take more reports right now. Try again later, or send the dev the saved file.";
+                case SendAnswer.Full: return "The website can't take more reports right now. Try again in an hour or later.";
                 case SendAnswer.Changed: return "It got there damaged. Try it once more.";
-                default: return server ? "The dev's server didn't answer. Check that Tailscale is on. The server can also be off for a while." : "There was no answer. Check your internet, then try again.";
+                default: return "The dev's website didn't answer. It can be off for a while, or your internet is. Try again later.";
             }
         }
+
+        /// <summary>If trying the same report again later can help. One that wasn't accepted never will be.</summary>
+        public static bool Later(SendAnswer answer) { return answer != SendAnswer.Sent && answer != SendAnswer.NotTaken; }
     }
 }

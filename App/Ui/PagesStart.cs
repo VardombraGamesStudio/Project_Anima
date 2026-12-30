@@ -20,7 +20,7 @@ namespace AnimaTools
             var done = found != null;
             Button check = done ? Look.Press("Check again", AskCheck) : Look.Press("Check my PC", AskCheck, true);
             var deeper = Line3(Look.OldTick("Look deeper", deep, on => deep = on), "Errors, crash files, drive wear", "Windows asks you for admin");
-            steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", done ? "done" : "",
+            steps.Children.Add(Step("1", done ? Look.Moss : Look.Ember, "Check your PC", Unsent.Read(Own.Folder) != null ? (object)Look.Link("Report not sent yet", () => SendWaiting(), 14) : done ? "done" : "",
                 done ? "Your results are ready. Changed something since then? Check again and compare." : "Reads your parts, settings and crash history, then runs the tests ticked below. You see it all before anything is sent.",
                 deeper, done ? Look.Row(13, Look.Press("See my results", () => Results(0), true), check) : Look.Row(13, Bleeding(check))));
             steps.Children.Add(Look.Divider(20, 12));
@@ -60,10 +60,10 @@ namespace AnimaTools
         /// <summary>If the app or the PC stopped halfway last time, that comes first. False if nothing went wrong.</summary>
         bool CutOff()
         {
-            var crash = CrashNote.Read(DropBox.Pasted);
+            var crash = CrashNote.Read(Own.Folder);
             if (crash == null && note.CutKey == null) return false;
-            if (note.CutKey != null) CutTest.Keep(DropBox.Pasted, note.CutKey, note.CutWhen);
-            Action leave = () => { CrashNote.Forget(DropBox.Pasted); note.Remove(); };
+            if (note.CutKey != null) CutTest.Keep(Own.Folder, note.CutKey, note.CutWhen);
+            Action leave = () => { CrashNote.Forget(Own.Folder); note.Remove(); };
             var during = note.CutKey != null ? "the **" + Lower(note.CutKey) + " test**, which started at " + note.CutWhen : "";
             var view = Look.Stack(crash != null
                 ? Look.Say("**This app broke last time" + (during != "" ? ", during** " + during : "**") + ". That's the app's fault, not your PC's. It wrote down where it broke:", null, 16)
@@ -74,14 +74,14 @@ namespace AnimaTools
             if (note.CutKey != null) view.Children.Add(Look.Say("**Tell the dev** also looks up one thing: if Windows wrote down a crash code around that time.", null, 15, 10));
             if (notes.Text.Trim() != "") view.Children.Add(Look.Say("**Your notes are safe.** They're under \"My notes\" on the first page.", Look.Moss, 15, 10));
             var cut = note.CutKey;
-            var words = (note.CutKey != null ? "It stopped during the " + Lower(note.CutKey) + " test (" + note.CutWhen + ").\r\n" : "The app closed by itself.\r\n") + "What I saw: \r\n" + (crash != null ? "\r\nWhat the app wrote down:\r\n" + crash : "");
+            var words = (note.CutKey != null ? "It stopped during the " + Lower(note.CutKey) + " test (" + CutTest.World(note.CutWhen) + ").\r\n" : "The app closed by itself.\r\n") + "What I saw: \r\n" + (crash != null ? "\r\nWhat the app wrote down:\r\n" + crash : "");
             Action tell = () =>
             {
                 leave();
                 if (cut == null) { Problem(words); return; }
                 Show("One moment", "", "", Look.Say("Looking up the crash code...", Look.Cold, 16), null, true, false);
                 // Windows names the maker of the processor in here, and that's all the code needs.
-                Later(() => CutTest.Find(DropBox.Pasted, win, Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"), DateTime.Now).Words, found => Problem(words + (found == "" ? "" : "\r\nWhat Windows wrote down: " + found + ".")));
+                Later(() => CutTest.Find(Own.Folder, win, Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER"), DateTime.Now).Words, found => Problem(words + (found == "" ? "" : "\r\nWhat Windows wrote down: " + found + ".")));
             };
             Show("Last time went wrong", "It stopped before it was done. Here's what's known.", "", view, Look.Row(0, Look.Press("Tell the dev", tell, true), Look.Press("Not now", () => { leave(); Home(); })));
             return true;

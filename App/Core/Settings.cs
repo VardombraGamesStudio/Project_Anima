@@ -11,7 +11,7 @@ namespace AnimaTools
         public const string Name = "Alpha 1";
         public const string FullName = Name + " (" + Version + ")";
         /// <summary>Goes up when the lines of the report change in a way that someone who reads them has to know about.</summary>
-        public const int ReportFormat = 2;
+        public const int ReportFormat = 3;
         public const string Maker = "Vardombra Games";
         public const string Email = "vardombragames@proton.me";
 
@@ -30,6 +30,6 @@ namespace AnimaTools
         public const int Days = 30;
 
         // Built.Date, Built.DeepCheckSha and Built.Updates are filled in when the program gets built. See App.csproj.
-        // The address of the dev's private Drive folder isn't in here at all. It comes in its own small file.
+        // The address of the website that reports go to isn't in here at all. It comes in its own small file.
     }
 }

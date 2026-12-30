@@ -157,7 +157,7 @@ namespace AnimaTools
         {
             var lines = new List<string>();
             var rest = all.Where(a => !shown.Any(s => s.Written == a.Written && s.Mode == a.Mode)).GroupBy(a => a.Written + a.Mode).Select(g => g.First()).OrderByDescending(a => a.Written).ToList();
-            if (rest.Count > 0) lines.Add("Other runs it found: " + string.Join(", ", rest.Take(10).Select(r => r.When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " " + r.Mode.ToLowerInvariant() + " " + r.Value("Average FPS") + " FPS" + (r.Mixed ? " (started as " + r.Asked.ToLowerInvariant() + ")" : ""))) + (rest.Count > 10 ? ", and " + (rest.Count - 10) + " more" : ""));
+            if (rest.Count > 0) lines.Add("Other runs it found: " + string.Join(", ", rest.Take(10).Select(r => Report.World(r.When) + " " + r.Mode.ToLowerInvariant() + " " + r.Value("Average FPS") + " FPS" + (r.Mixed ? " (started as " + r.Asked.ToLowerInvariant() + ")" : ""))) + (rest.Count > 10 ? ", and " + (rest.Count - 10) + " more" : ""));
             foreach (var mode in new[] { "Hardware", "Software" }.Where(m => !all.Any(a => a.Mode == m))) lines.Add("No " + mode.ToLowerInvariant() + " run found");
             lines.Add("It saw " + Folders(places, now));
             return lines;
@@ -194,7 +194,7 @@ namespace AnimaTools
 
         public IEnumerable<string> ReportLines()
         {
-            yield return "  " + Mode + " ray tracing run, ended " + When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            yield return "  " + Mode + " ray tracing run, ended " + Report.World(When);
             if (Mixed) yield return "    DOESN'T MATCH: started as " + Asked.ToLowerInvariant() + ", but the game wrote down " + Mode.ToLowerInvariant();
             yield return "    Benchmark version: " + Version + (Older ? " (an older one, so don't compare it with version " + Current + ")" : "");
             if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size;

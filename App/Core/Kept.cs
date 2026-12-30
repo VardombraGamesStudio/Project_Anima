@@ -158,6 +158,13 @@ namespace AnimaTools
             try { Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(folder, FileName), key + " " + when); } catch { }
         }
 
+        /// <summary>The time from the note, as world time for the report. Empty if it isn't a time.</summary>
+        public static string World(string when)
+        {
+            DateTime at;
+            return DateTime.TryParseExact(when, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out at) ? Report.World(at) : "";
+        }
+
         /// <summary>Once that test passes, it's old news.</summary>
         public static void Forget(string folder) { try { File.Delete(Path.Combine(folder, FileName)); } catch { } }
 
@@ -175,13 +182,13 @@ namespace AnimaTools
                 cut.Key = found.Groups[1].Value;
             }
             catch { return cut; }
-            cut.Words = "the " + (cut.Key == "slot" ? "card slot" : cut.Key == "gpu" ? "graphics card" : cut.Key == "ram" ? "memory" : "processor") + " test that started on " + when.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " never finished. ";
+            cut.Words = "the " + (cut.Key == "slot" ? "card slot" : cut.Key == "gpu" ? "graphics card" : cut.Key == "ram" ? "memory" : "processor") + " test that started on " + Report.World(when) + " never finished. ";
             try
             {
                 // Windows writes this down when it starts up again, so it can be a while later.
                 var restart = win.Records("System", "Microsoft-Windows-Kernel-Power", new[] { 41 }, null).Where(r => r.When >= when && (r.When - when).TotalHours <= 24).OrderBy(r => r.When).FirstOrDefault();
                 cut.Restarted = restart != null;
-                cut.Words += restart == null ? "Windows didn't list a sudden restart in the day after it" : "Windows listed a sudden restart after it, at " + restart.When.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + Screen(restart, cpu);
+                cut.Words += restart == null ? "Windows didn't list a sudden restart in the day after it" : "Windows listed a sudden restart after it, at " + Report.World(restart.When) + Screen(restart, cpu);
             }
             catch { cut.Words += "Windows' list of sudden restarts could not be read"; }
             return cut;

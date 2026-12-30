@@ -32,10 +32,14 @@ A warning that a file is **unknown** is expected. A warning that **names a threa
 
 ## Your report
 
-You see the whole report before it goes anywhere. It has your parts, settings, crash counts, test results, your benchmark, your notes and the names of open programs. You can leave the last three out. It has no PC name, username, serial numbers or internet address in it. With a drop box code it goes to the dev's private Google Drive folder, and with a server code to the dev's own private server. Both connections are encrypted. Without a code, it's only saved on your desktop. Want yours deleted? Email us.
+You see the whole report before it goes anywhere. It has your parts, settings, crash counts, test results, your benchmark, your notes and the names of open programs. You can leave the last three out. It has no PC name, username, serial numbers or internet address in it. The times in it are world time (UTC), so they don't show your time zone.
+
+With a code it goes to the dev's own private website, over an encrypted connection, and to no other place. Only the dev can open the reports there, and uses Claude Code, an AI, to help read them. The website knows which login a report came from. It runs on Cloudflare, and like with any website, Cloudflare sees the internet address you connect from. Without a code, the report is only saved on your desktop. Want yours deleted? Email us.
 
 ## What stays on your PC
 
-The app keeps a few small files in `%LOCALAPPDATA%\Vardombra Games\Project Anima`: your drop box code, your server code, the last result of each test, your notes, where a benchmark file is that you picked by hand, which test never finished, and a note if the app broke. While a test runs, there's also a note that says which one. Uninstalling removes them all.
+The app keeps a few small files in `%LOCALAPPDATA%\Vardombra Games\Project Anima`: your website code, a report that couldn't be sent, the last result of each test, your notes, where a benchmark file is that you picked by hand, which test never finished, and a note if the app broke. While a test runs, there's also a note that says which one. Uninstalling removes them all.
 
-A server code is yours alone and can only add reports. Windows locks it for your account before it's saved, which keeps other accounts and other PCs out. A program that already runs as you could still read it, so tell the dev if your PC gets a virus. The dev can switch off one code without touching anyone else's.
+If the website doesn't answer, the app keeps that report and shows it on the first page. It never goes by itself. You can send it later or remove it there.
+
+A website code is yours alone and can only add reports. It works for one website and nothing else. Windows locks it for your account before it's saved, which keeps other accounts and other PCs out. A program that already runs as you could still read it, so tell the dev if your PC gets a virus. Making a new code on the website switches the old one off, and the dev can block one login without touching anyone else's.

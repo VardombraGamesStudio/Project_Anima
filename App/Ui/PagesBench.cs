@@ -12,8 +12,8 @@ namespace AnimaTools
     partial class MainWindow
     {
         /// <summary>A result someone picked by hand, for when the game saved it in an unusual place.</summary>
-        readonly PickedFile picked = new PickedFile(DropBox.Pasted);
-        readonly BenchStarts benchStarts = new BenchStarts(DropBox.Pasted);
+        readonly PickedFile picked = new PickedFile(Own.Folder);
+        readonly BenchStarts benchStarts = new BenchStarts(Own.Folder);
         bool hideBench;
 
         List<string> BenchPlaces() { return Bench.Places(Path.GetDirectoryName(Game()), picked.Read()); }
