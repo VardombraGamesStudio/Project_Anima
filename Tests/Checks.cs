@@ -642,6 +642,7 @@ namespace AnimaTools
             var trouble = false; var stuck = new Notes(Path.Combine(folder, "a\0b")); stuck.Said = ok => trouble = !ok; stuck.Change("x"); stuck.Finish(); Is("it says so if notes can't be saved", trouble && stuck.Text == "x");
             Directory.Delete(folder, true);
             // The game's benchmark. The first one is what a real run wrote.
+            var now = Bench.Current; Bench.Current = 1;   // the first checks are about the first benchmark
             var real = "{\"Player\":\"Benchmark\",\"Date\":\"2026-12-24 17-47\",\"Average FPS\":\"73.7\",\"Base FPS (before frame generation)\":\"73.7\",\"Frame generation\":\"Off (not available yet)\",\"Graphics preset\":\"Epic\",\"Upscaler\":\"TSR (Unreal's own)\",\"1% low FPS\":\"25.9\",\"Slowest frame in ms\":\"87\",\"Stutter spots (time, length, where in metres)\":\"50.6 s, 50.3 ms, at X -162 Y -545 Z 18\",\"Limited by\":\"Graphics card (estimate)\",\"Window size\":\"1920x1080\",\"PC details and notes\":\"Double-click PC Info.bat\",\"Render scale in percent\":\"100\",\"Hardware ray tracing\":\"Off\",\"Map\":\"BENCH\",\"Game version\":\"0.3\"}";
             Action<string, string> put = (name, text) => { var to = Directory.CreateDirectory(Path.Combine(folder, "Project Anima Performance", name)).FullName; File.WriteAllText(Path.Combine(to, "Summary.txt"), text); };
             var ran = new DateTime(2026, 12, 24, 18, 0, 0); Func<List<Bench>> runs = () => Bench.Find(new[] { folder, Path.Combine(folder, "nowhere") }, ran);
@@ -692,7 +693,8 @@ namespace AnimaTools
             var starts = new BenchStarts(alone); Is("no starts yet", starts.Read().Count == 0); starts.Add(new DateTime(2026, 12, 24, 22, 0, 5, DateTimeKind.Utc), "Software"); starts.Add(DateTime.UtcNow, "");
             Is("a start is still known after closing the app", new BenchStarts(alone).Read().Single().Value == "Software" && new BenchStarts(alone).Read().Single().Key == new DateTime(2026, 12, 24, 22, 0, 5) && new BenchStarts(alone).Read().Single().Key.Kind == DateTimeKind.Utc);
             for (var n = 0; n < 30; n++) starts.Add(DateTime.UtcNow, "Hardware"); Is("only the last ones are kept", starts.Read().Count == 20); File.WriteAllText(Path.Combine(alone, "benchmark-starts.txt"), "x|Software\n2026-12-24 22:00:05|Kim\n\n|||"); Is("nonsense in it is skipped", starts.Read().Count == 0);
-            Is("today's benchmark has no warning, and another size is marked", runs().All(b => !b.Older && b.OtherSize == "") && Bench.Current == 1);
+            Bench.Current = 1;
+            Is("today's benchmark has no warning, and another size is marked", runs().All(b => !b.Older && b.OtherSize == "") && now == 2);
             // When the benchmark changes, an old run must never stand next to a new one.
             Bench.Current = 2;
             Is("a file without a version is the first benchmark", runs().All(b => b.Version == 1 && b.Older && b.OtherSize == "" && b.ReportLines().Any(l => l == "    Benchmark version: 1 (an older one, so don't compare it with version 2)")));
@@ -702,10 +704,18 @@ namespace AnimaTools
             put("Benchmark 2026-12-24 17-21", second("2", "2048x1152"));
             Is("another size is marked", runs().Count == 1 && runs()[0].OtherSize == "2048 x 1152" && runs()[0].ReportLines().Contains("    OTHER SIZE: it ran at 2048x1152 and not at 1920x1080"));
             foreach (var strange in new[] { "0", "-2", "two", "", "99999999999", "2.5" }) { put("Benchmark 2026-12-24 17-22", second(strange, "1920x1080")); Is("a strange version counts as the first: " + strange, Bench.Read(Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 17-22", "Summary.txt")).Version == 1); }
+            var lit = second("2", "1920x1080").Replace("\"Map\"", "\"Lights close together, off\":\"91.2 fps, 1% low 60.4\",\"Lights close together, on\":\"70.1 fps, 1% low 48\",\"Lights spread out, off\":\"95\",\"Lights spread out, on\":\"<b>x</b>\",\"Lights spread out by Kim_C:\\\\Users\":\"5\",\"Lights\":\"5\",\"Map\"");
+            put("Benchmark 2026-12-24 17-23", lit); var withLights = Bench.Read(Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 17-23", "Summary.txt"));
+            Is("what the lights cost is read and goes in the report", withLights.Lights.SequenceEqual(new[] { "Lights close together, off: 91.2 fps, 1% low 60.4", "Lights close together, on: 70.1 fps, 1% low 48", "Lights spread out, off: 95" }) && withLights.Lights.All(l => withLights.ReportLines().Contains("    " + l)) && !withLights.ReportLines().Any(l => l.Contains("Kim") || l.Contains("<b>")));
+            Is("the first benchmark has no lines about lights", !Bench.Read(Path.Combine(only, "Summary.txt")).Lights.Any());
+            foreach (var kind in new[] { "Editor", "Development Editor" }) { put("Benchmark 2026-12-24 17-24", lit.Replace("\"Map\"", "\"Build type\":\"" + kind + "\",\"Map\"")); Is("a run in the editor doesn't count: " + kind, Bench.Read(Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 17-24", "Summary.txt")) == null); }
+            put("Benchmark 2026-12-24 17-24", lit.Replace("\"Map\"", "\"Build type\":\"Shipping\",\"Map\"")); Is("a run of the packaged game does", Bench.Read(Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 17-24", "Summary.txt")) != null);
+            Is("other runs of an older benchmark say so", Bench.Others(runs(), Bench.All(spot, ran), spot, ran)[0].Contains("FPS (benchmark version 1)"));
             Bench.Current = 1;
             Is("after 30 days it's old news", Bench.Find(new[] { folder }, ran.AddDays(31)).Count == 0);
             Is("a benchmark with a fixed size still counts as one", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaSWLumen -ResX=1920 -ResY=1080 -windowed -ForceRes" }.Bench && new PlayChoice { Tells = "/Game/Maps/BENCH -ResX=1920 -AnimaSWLumen -ResY=1080" }.Mode == "Software");
             Is("the app knows which choice is the benchmark", new PlayChoice { Tells = "/Game/Maps/BENCH -AnimaHWLumen" }.Bench && !new PlayChoice { Tells = "/Game/Maps/TEST" }.Bench && !new PlayChoice { Tells = "/Game/Maps/BENCHES" }.Bench);
+            Bench.Current = now;
             Directory.Delete(folder, true);
             var chip = new CpuTest(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere"); var noise = "'wmic' is not recognized as an internal or external command,";
             Is("the missing wmic is said in plain words, once", chip.NoWmic(noise).Contains("That's fine") && chip.NoWmic("operable program or batch file.") == "" && chip.NoWmic(noise) == "" && chip.NoWmic("Error: Data mismatch between Threads") != "" && chip.NoWmic("something else") == "something else");

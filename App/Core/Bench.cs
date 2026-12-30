@@ -18,7 +18,7 @@ namespace AnimaTools
         const int Most = 200;
         const string Parent = "Project Anima Performance", FileName = "Summary.txt";
         /// <summary>The benchmark this version of the app belongs with. A result of an older one can't be compared with it.</summary>
-        public static int Current = 1;
+        public static int Current = 2;
         /// <summary>The size every benchmark should run at since version 2.</summary>
         const string Size = "1920x1080";
         /// <summary>The names the game uses, in the order they go in the report.</summary>
@@ -29,6 +29,12 @@ namespace AnimaTools
             "View distance", "Shadows", "Lighting", "Reflections", "Post processing", "Textures", "Effects", "Foliage", "Shading", "Stutter spots (time, length, where in metres)",
             "Game version", "Build type", "Unreal version"
         };
+
+        /// <summary>Since version 2 there's a dark street after the main part, flown with its lights off and then on. These say what the lights cost.</summary>
+        static readonly Regex LightLine = new Regex(@"^Lights (?:close together|spread out)[A-Za-z0-9 ,.:%()/-]{0,60}\z"), LightValue = new Regex(@"^[A-Za-z0-9 ,.:;%()/+-]{1,120}\z");
+        readonly List<KeyValuePair<string, string>> lights = new List<KeyValuePair<string, string>>();
+        /// <summary>The lines about the lights, in the game's own order. Empty for the first version.</summary>
+        public IEnumerable<string> Lights { get { return lights.Select(l => l.Key + ": " + l.Value); } }
 
         readonly Dictionary<string, string> said = new Dictionary<string, string>();
         /// <summary>When it ended, by the clock of this PC.</summary>
@@ -65,11 +71,15 @@ namespace AnimaTools
                 string player, map, date;
                 // The game's other recordings look the same, but hold a name someone typed. Those are never used.
                 if (!all.TryGetValue("Player", out player) || player != "Benchmark" || !all.TryGetValue("Map", out map) || map != "BENCH" || !all.TryGetValue("Date", out date)) return null;
+                // A run inside Unreal's editor is the dev trying things out, and much slower than the real game.
+                string build;
+                if (all.TryGetValue("Build type", out build) && build.IndexOf("editor", StringComparison.OrdinalIgnoreCase) >= 0) return null;
                 var bench = new Bench { Written = file.LastWriteTimeUtc };
                 if (!DateTime.TryParseExact(date, "yyyy-MM-dd HH-mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out bench.When)) return null;
                 string asked;
                 if (all.TryGetValue("Started as", out asked) && (asked == "Hardware" || asked == "Software")) bench.Asked = asked;
                 foreach (var name in Lines.Concat(new[] { "Benchmark version" }).Where(all.ContainsKey)) bench.said[name] = Text.Clean(all[name], 300).Trim();
+                bench.lights.AddRange(all.Select(l => new KeyValuePair<string, string>(l.Key, l.Value.Trim())).Where(l => LightLine.IsMatch(l.Key) && LightValue.IsMatch(l.Value)).Take(12));
                 return Regex.IsMatch(bench.Value("Average FPS"), @"^\d{1,5}(\.\d{1,3})?$") ? bench : null;
             }
             catch { return null; }
@@ -158,7 +168,7 @@ namespace AnimaTools
         {
             var lines = new List<string>();
             var rest = all.Where(a => !shown.Any(s => s.Written == a.Written && s.Mode == a.Mode)).GroupBy(a => a.Written + a.Mode).Select(g => g.First()).OrderByDescending(a => a.Written).ToList();
-            if (rest.Count > 0) lines.Add("Other runs it found: " + string.Join(", ", rest.Take(10).Select(r => Report.World(r.When) + " " + r.Mode.ToLowerInvariant() + " " + r.Value("Average FPS") + " FPS" + (r.Mixed ? " (started as " + r.Asked.ToLowerInvariant() + ")" : ""))) + (rest.Count > 10 ? ", and " + (rest.Count - 10) + " more" : ""));
+            if (rest.Count > 0) lines.Add("Other runs it found: " + string.Join(", ", rest.Take(10).Select(r => Report.World(r.When) + " " + r.Mode.ToLowerInvariant() + " " + r.Value("Average FPS") + " FPS" + (r.Version < all.Max(a => a.Version) ? " (benchmark version " + r.Version + ")" : "") + (r.Mixed ? " (started as " + r.Asked.ToLowerInvariant() + ")" : ""))) + (rest.Count > 10 ? ", and " + (rest.Count - 10) + " more" : ""));
             foreach (var mode in new[] { "Hardware", "Software" }.Where(m => !all.Any(a => a.Mode == m))) lines.Add("No " + mode.ToLowerInvariant() + " run found");
             lines.Add("It saw " + Folders(places, now));
             return lines;
@@ -200,6 +210,7 @@ namespace AnimaTools
             yield return "    Benchmark version: " + Version + (Older ? " (an older one, so don't compare it with version " + Current + ")" : "");
             if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size;
             foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];
+            foreach (var line in Lights) yield return "    " + line;
         }
     }
 }

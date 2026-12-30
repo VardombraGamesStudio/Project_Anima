@@ -14,6 +14,7 @@ This is an early version. Each build also has its own date, which the app shows 
 - The game has its own setup now. The tester finds it by itself. If it isn't there, "Get the game" opens the page on the dev's website.
 - The benchmark keeps its own settings, saves and logs, so it doesn't mix with the game.
 - Both setups check their whole file before they change anything, so a broken download can't leave you with half of it.
+- Reads the new benchmark (version 2), which also shows what lights with shadows cost. Older results can't be compared with it, so they're marked.
 - The first page goes from checking your PC to the benchmark. "Report a problem" is at the bottom now.
 
 ## Alpha 1 (1.0.0-alpha.15)

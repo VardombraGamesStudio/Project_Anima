@@ -37,13 +37,14 @@ namespace AnimaTools
             var state = Look.Say("", Look.Cold, 15, 6);
             if (trouble != "") view.Children.Add(Look.Stack(Look.Say(trouble, Look.Gold, 15), Look.Divider(12, 12)));
             if (started != null)
-                view.Children.Add(Look.Stack(Look.Heading((what == "" ? "It" : what) + (what == "" ? "'s" : " is") + " running now", 24, 0, Look.Ember), Look.Say("The game flies through a test map by itself for **a few minutes**, and then closes. **Don't touch anything until then**, because that changes the result. It moves fast, so look away if that makes you queasy.", null, 15, 5), state, Look.Divider(18, 14)));
+                view.Children.Add(Look.Stack(Look.Heading((what == "" ? "It" : what) + (what == "" ? "'s" : " is") + " running now", 24, 0, Look.Ember), Look.Say("The game flies through a test map by itself for **a few minutes**, and then closes. **Don't touch anything until then**, because that changes the result. Near the end it flies a dark street, and the lights come on the second time. It moves fast, so look away if that makes you queasy.", null, 15, 5), state, Look.Divider(18, 14)));
             // Results from before this run look the same as a new one, so they get a title of their own.
             if (started != null && runs.Count > 0) view.Children.Add(Look.Stack(Look.Heading("From earlier runs", 22), Look.Say("Not from the one that's running now.", Look.Dust, 14, 0), Look.Divider(12, 12)));
             foreach (var run in runs)
                 view.Children.Add(Look.Stack(Look.Ends(Look.Number(run.Value("Average FPS") + " FPS", 36, 0, Look.Moss), Look.Say((ended && run == runs[0] ? "**Just now:** " : "") + run.Mode + " ray tracing, " + run.When.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), Look.Dust, 13.5)),
                     Look.Raw("On average. In the slowest moments it was " + run.Value("1% low FPS") + " FPS, and the longest single frame took " + run.Value("Slowest frame in ms") + " ms.", null, 14.5, 3),
                     Look.Raw(run.Settings + ". Held back by: " + run.Value("Limited by") + ".", Look.Dust, 14, 4),
+                    run.Lights.Any() ? Look.Raw(string.Join("\n", run.Lights), Look.Dust, 14, 4) : null,
                     Look.Say(Warning(run), Look.Gold, 14.5, 6), Look.Divider(16, 14)));
             if (runs.Count == 0 && started == null) view.Children.Add(Look.Say("There's no benchmark result yet. Go to \"Run the benchmark\" on the first page and press Play. This finds the result by itself.", null, 15));
             if (runs.Count > 0)
@@ -71,7 +72,7 @@ namespace AnimaTools
         /// <summary>What the person should know before they compare this result with another one, or empty.</summary>
         static string Warning(Bench run)
         {
-            return string.Join("\n", new[] { run.Older ? "**This is from an older benchmark**, so it can't be compared with new results. Run it again when you have time." : "",
+            return string.Join("\n", new[] { run.Older ? "**This is from an older benchmark**, so it can't be compared with new results. The new one comes with the full setup of the tester. Run it once when you have time." : "",
                 run.OtherSize != "" ? "**It ran at " + run.OtherSize + " and not at 1920 x 1080**, so it's a bit off from everyone else's. It's marked in the report." : "", run.Mixed ? MixedWords(run) : "" }.Where(w => w != ""));
         }
 
