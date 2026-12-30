@@ -7,6 +7,7 @@ This is an early version. Each build also has its own date, which the app shows 
 - Reports go to the dev's own private website now, and not to Google Drive any more. You make your own code there and paste it in the app once. Codes for the older versions don't work in this one.
 - If the website doesn't answer, the app keeps your report. You can send it later from the first page, or remove it.
 - Every time in the report is world time (UTC) now, so it doesn't show your time zone.
+- The names of your open and crashed programs stay out of the report now, unless you tick the box for it.
 - The little file with lines for some nicknames is gone, and the setup takes the old one off.
 
 ## Alpha 1 (1.0.0-alpha.15)

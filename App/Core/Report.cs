@@ -62,7 +62,7 @@ namespace AnimaTools
             {
                 lines.Add("");
                 lines.Add(part.Title);
-                if (hidePrograms && part.CanHide) lines.Add("  Left out by the tester");
+                if (hidePrograms && part.CanHide) lines.Add("  Names not added by the tester");
                 else
                 {
                     lines.AddRange(part.Found.Take(40).Select(f => "  " + Text.Clean(f)));

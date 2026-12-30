@@ -127,7 +127,7 @@ namespace AnimaTools
         void AskCheck()
         {
             var picked = tests.Where(t => t.Picked).ToList();
-            var read = "Your **PC parts** and controller, the **settings that affect games**, how **busy** your PC is, its **crashes** from the last 30 days, and your **open programs** by name and usage only. We're not after your nudes, just missing performance.";
+            var read = "Your **PC parts** and controller, the **settings that affect games**, how **busy** your PC is, its **crashes** from the last 30 days, and your **open programs** by name and usage only. Program names **stay out of the report unless you add them**. We're not after your nudes, just missing performance.";
             var middle = Look.Stack(
                 Fact("What does it read?", read, null, 0),
                 Look.Say("It also checks if your **virus protection** is on. Only you see that one.", null, 14.5, 5),

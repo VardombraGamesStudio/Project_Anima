@@ -13,7 +13,9 @@ namespace AnimaTools
     partial class MainWindow
     {
         static readonly Brush[] ScoreColors = { Look.Dust, Look.Ember, Look.Ember, Look.Gold, Look.Moss, Look.Moss };
-        bool hidePrograms, hideNotes;
+        bool hideNotes;
+        /// <summary>The names of open and crashed programs only go along if the person ticks the box for it.</summary>
+        bool showPrograms;
         string nickname = "";
         int helper;
 
@@ -238,7 +240,7 @@ namespace AnimaTools
             Func<string> report = () =>
             {
                 var name = Text.Nickname(nickname) == "" ? "(your nickname)" : Text.Nickname(nickname);
-                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, hidePrograms, found.Times, found.Cut.Words, hideNotes ? "" : notes.Text, benches, hideBench && benches.Count > 0, around);
+                return words != null ? Report.Problem(name, now, Built.Date, mySha, words) : Report.Check(name, now, Built.Date, mySha, found.Parts, tests, !showPrograms, found.Times, found.Cut.Words, hideNotes ? "" : notes.Text, benches, hideBench && benches.Count > 0, around);
             };
             var preview = Look.Type("The report, exactly as it will be saved or sent", report(), true, true);
             preview.FontFamily = Look.Mono;
@@ -260,7 +262,7 @@ namespace AnimaTools
             var top = Look.Stack(Look.Say("What **nickname** should go on it, so the dev knows it's you? Make it a good one.", null, 15), name1, hint);
             name1.Margin = new Thickness(0, 7, 0, 4);
             middle.Children.Add(top);
-            var options = Look.Stack(CodeLine(place, hint, () => Share(words)), words == null ? Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = report(); }) : null,
+            var options = Look.Stack(CodeLine(place, hint, () => Share(words)), words == null ? Look.Tick("Add the names of my open and crashed programs", showPrograms, on => { showPrograms = on; preview.Text = report(); }) : null,
                 words == null && notes.Text.Trim() != "" ? Look.Tick("Leave out my notes", hideNotes, on => { hideNotes = on; preview.Text = report(); }) : null,
                 benches.Count > 0 ? Look.Tick("Leave out my benchmark", hideBench, on => { hideBench = on; preview.Text = report(); }) : null, place != null ? also : null);
             Grid.SetRow(options, 1);
@@ -399,14 +401,14 @@ namespace AnimaTools
         // ---- "CHECK WITH..." ----
         void AskHelper(Helper with, Browser browser)
         {
-            Func<string> question = () => CheckWith.Question(tests.Where(t => t.Result != Outcome.Skipped).Select(t => t.ReportLine()), Report.Body(found.Parts, hidePrograms));
+            Func<string> question = () => CheckWith.Question(tests.Where(t => t.Result != Outcome.Skipped).Select(t => t.ReportLine()), Report.Body(found.Parts, !showPrograms));
             var preview = Look.Type("What gets copied", question(), true, true);
             preview.FontFamily = Look.Mono;
             preview.FontSize = 12.5;
             preview.Margin = new Thickness(0, 10, 0, 0);
             var middle = new Grid();
             foreach (var height in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) middle.RowDefinitions.Add(new RowDefinition { Height = height });
-            var hide = Look.Tick("Leave out the names of my programs", hidePrograms, on => { hidePrograms = on; preview.Text = question(); });
+            var hide = Look.Tick("Add the names of my open and crashed programs", showPrograms, on => { showPrograms = on; preview.Text = question(); });
             Grid.SetRow(hide, 1);
             middle.Children.Add(hide);
             var where = with.Site != null ? "opens " + with.Name + " in " + (browser.Program == null ? "your usual browser" : browser.Name) : with.Terminal ? "leaves the rest to you: open Claude Code" : "leaves the rest to you: open the AI you like";

@@ -54,7 +54,7 @@ namespace AnimaTools
             Parts = new List<Part>
             {
                 new Part { Title = "Windows errors, last 30 days", Why = "what Windows wrote down", Read = ReadErrors, What = "Windows keeps lists of everything that goes wrong, and every PC has some. This only counts the ones that matter for games, with the latest date. Records less than 5 minutes apart count as one problem. The messages themselves are not kept." },
-                new Part { Title = "Programs that crashed or froze", Why = "names and counts, last 30 days", Read = ReadPrograms, CanHide = true, What = "Which programs crashed or stopped answering, and how often. Names only. You can leave them out of the report." }
+                new Part { Title = "Programs that crashed or froze", Why = "names and counts, last 30 days", Read = ReadPrograms, CanHide = true, What = "Which programs crashed or stopped answering, and how often. Names only. They stay out of the report unless you add them." }
             };
         }
 

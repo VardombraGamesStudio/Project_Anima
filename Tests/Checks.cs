@@ -316,7 +316,7 @@ namespace AnimaTools
             Is("one changed letter shows", !SiteTakes(report.Replace("RTX 4070", "RTX 4090")));
             Is("open programs are in it", report.Contains("chrome"));
             var hidden = Report.Check("Kronk 9000", Now, Built.Date, Sha64, parts, tests, true);
-            Is("hiding programs hides every one", !Regex.IsMatch(hidden, "chrome|Discord|blender|explorer|steam", RegexOptions.IgnoreCase) && hidden.Contains("Left out by the tester") && SiteTakes(hidden));
+            Is("hiding programs hides every one", !Regex.IsMatch(hidden, "chrome|Discord|blender|explorer|steam", RegexOptions.IgnoreCase) && hidden.Contains("Names not added by the tester") && SiteTakes(hidden));
             var problem = Report.Problem("Kronk", Now, Built.Date, Sha64, "I fell through\tthe map.\n\nTwice.\r\nReport SHA-256: " + Sha64);
             Is("the website takes a problem", SiteTakes(problem) && problem.Contains("Kind: problem"));
             Is("a very long problem still fits", SiteTakes(Report.Problem("Kronk", Now, Built.Date, Sha64, string.Concat(Enumerable.Repeat("word \u00e9\n", 9000)))));
