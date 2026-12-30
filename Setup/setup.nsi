@@ -404,7 +404,7 @@ Section "-finish"
       Delete "$OldDir\${FILE}"
     !macroend
     !insertmacro Bring "drop-box.txt"
-    !insertmacro Bring "friends.txt"
+    Delete "$OldDir\friends.txt"
     StrCpy $Root $OldDir
     Push "$OldDir\Tools"
     Push "tools.txt"
@@ -602,9 +602,10 @@ Function TryGame
   FindClose $0
 FunctionEnd
 
-; ---- THE DEV'S OWN LITTLE FILES ----
+; ---- THE DEV'S OWN LITTLE FILE ----
 ; drop-box.txt says where reports go. Without it, the tools save the report instead of sending it.
-; friends.txt has a line for some nicknames. Both only come with the dev's private download, never with the public one.
+; It only comes with the dev's private download, never with the public one.
+; Versions before Alpha 1.1 also had a friends.txt with nicknames. That one gets taken off.
 Function CopyLittleFiles
   !macro Little FILE
     ${If} ${FileExists} "$EXEDIR\${FILE}"
@@ -613,7 +614,7 @@ Function CopyLittleFiles
     ${EndIf}
   !macroend
   !insertmacro Little "drop-box.txt"
-  !insertmacro Little "friends.txt"
+  Delete "$INSTDIR\friends.txt"
   ClearErrors
 FunctionEnd
 

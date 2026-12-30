@@ -136,28 +136,13 @@ namespace AnimaTools
         }
     }
 
-    /// <summary>
-    /// A line just for you on the last page, if the dev knows your nickname. Those lines come in a small file of their own,
-    /// so the names of the dev's friends aren't in the public code. Each line is a name, a bar and the words.
-    /// </summary>
-    static class Friends
+    /// <summary>A joke on the last page for a few made-up names. No real names in here: everybody can read this file.</summary>
+    static class Jokes
     {
-        public static string Hello(string folder, string nickname)
+        public static string For(string nickname)
         {
             if (Regex.IsMatch(nickname, @"^vard\w*( games)?$", RegexOptions.IgnoreCase)) return "Unlikely, but okay.";
-            if (nickname.StartsWith("kronk", StringComparison.OrdinalIgnoreCase)) return "Wrong lever!";
-            try
-            {
-                var file = new FileInfo(Path.Combine(folder, "friends.txt"));
-                if (!file.Exists || file.Length > 10000) return null;
-                foreach (var line in File.ReadAllLines(file.FullName))
-                {
-                    var bar = line.IndexOf('|');
-                    if (bar > 1 && nickname.StartsWith(line.Substring(0, bar).Trim(), StringComparison.OrdinalIgnoreCase)) return Text.Clean(line.Substring(bar + 1), 100).Trim();
-                }
-            }
-            catch { }
-            return null;
+            return nickname.StartsWith("kronk", StringComparison.OrdinalIgnoreCase) ? "Wrong lever!" : null;
         }
     }
 }

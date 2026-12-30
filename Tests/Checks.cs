@@ -414,9 +414,7 @@ namespace AnimaTools
             Is("a port is fine", ServerCode.Read(mine.Replace("/report", ":8443/report")) != null && DropBox.Read(mine) == "");
             ServerCode.Unlock = b => { throw new CryptographicException(); }; Is("a code from another PC is no code", ServerCode.Find(kept) == null);
             ServerCode.Forget(kept); ServerCode.Forget(kept); Is("a server code can be removed", Directory.GetFiles(kept).Length == 0);
-            File.WriteAllText(Path.Combine(folder, "friends.txt"), "bob|Bob the Great.\r\n|nobody\r\nx\r\nann|Hi\u202E Ann!");
-            Is("a friend gets their own line", Friends.Hello(folder, "BOBBY") == "Bob the Great." && Friends.Hello(folder, "Ann") == "Hi Ann!" && Friends.Hello(folder, "Kronk 9000") == "Wrong lever!");
-            Is("everyone else gets the normal one", Friends.Hello(folder, "Zed") == null && Friends.Hello(folder, "") == null && Friends.Hello("nowhere", "bob") == null);
+            Is("the made-up names get their joke, everyone else the normal line", Jokes.For("Kronk 9000") == "Wrong lever!" && Jokes.For("vardombra") == "Unlikely, but okay." && Jokes.For("Zed") == null && Jokes.For("") == null);
             Directory.Delete(folder, true);
         }
 
@@ -722,7 +720,7 @@ namespace AnimaTools
         {
             var folder = Path.Combine(Path.GetTempPath(), "anima-odd-" + Guid.NewGuid().ToString("N"));
             var bench = Path.Combine(folder, "Project Anima Performance", "Benchmark 2026-12-24 11-00"); Directory.CreateDirectory(bench);
-            var names = new[] { "play.txt", "drop-box.txt", "friends.txt", "server-code.bin", "picked-benchmark.txt", "last-results.txt", "benchmark-starts.txt", "cut-off.txt", "notes.txt", "notes.new", "crash-note.txt", "running.txt" }.Select(n => Path.Combine(folder, n)).Concat(new[] { Path.Combine(bench, "Summary.txt") }).ToList();
+            var names = new[] { "play.txt", "drop-box.txt", "server-code.bin", "picked-benchmark.txt", "last-results.txt", "benchmark-starts.txt", "cut-off.txt", "notes.txt", "notes.new", "crash-note.txt", "running.txt" }.Select(n => Path.Combine(folder, n)).Concat(new[] { Path.Combine(bench, "Summary.txt") }).ToList();
             var win = FakeWindows.Gamer(); var test = new RamTest(win, new Pc(), new ToolFolder(folder, ToolFolder.TestTools), folder);
             var held = new List<FileStream>();
             Func<string> readAll = () =>
@@ -730,9 +728,9 @@ namespace AnimaTools
                 var plays = PlayChoice.Read(folder);
                 if (plays.Any(c => !Regex.IsMatch(c.Name, "^[A-Za-z0-9 ]+$") || !Regex.IsMatch(c.Tells, "^[A-Za-z0-9_/=. -]+$")) || plays.Count > 8) return "play.txt";
                 if (DropBox.Address(folder) != "" || ServerCode.Find(folder) != null) return "a code";
-                Friends.Hello(folder, "kim"); new PickedFile(folder).Read(); new BenchStarts(folder).Read(); new TestNote(folder);
-                test.Result = Outcome.Passed; var keep = File.Exists(names[5]) && held.Count == 0 ? File.ReadAllBytes(names[5]) : null; new LastResults(folder).Compare(test, "x", Today);
-                if (keep != null) File.WriteAllBytes(names[5], keep);
+                new PickedFile(folder).Read(); new BenchStarts(folder).Read(); new TestNote(folder);
+                test.Result = Outcome.Passed; var keep = File.Exists(names[4]) && held.Count == 0 ? File.ReadAllBytes(names[4]) : null; new LastResults(folder).Compare(test, "x", Today);
+                if (keep != null) File.WriteAllBytes(names[4], keep);
                 var notes = new Notes(folder).Text; var runs = Bench.Find(new[] { folder }, Today); var crash = CrashNote.Read(folder);
                 var report = Report.Check("kim", Now, Built.Date, Sha64, new Part[0], null, false, "", CutTest.Find(folder, win, "Intel", Today).Words, notes, runs, false, new[] { Bench.Missing(new[] { folder }, Today) });
                 if (!DropBoxTakes(report)) return "a report";
@@ -741,7 +739,7 @@ namespace AnimaTools
             };
             var dice = new Random(7);
             Func<int, byte[]> noise = size => { var bytes = new byte[size]; dice.NextBytes(bytes); return bytes; };
-            var good = new[] { "Benchmark|/Game/Maps/BENCH -A", "nope", "kim|hello", "x", "C:\\x\\Summary.txt", "ram|2026-12-20|Passed|70|100|x", "2026-12-24 09:00:00|Software", "cpu 2026-12-24 09:00", "a note", "a note", "App made", "cpu 2026-12-24 09:00", "{\"Player\":\"Benchmark\",\"Date\":\"2026-12-24 11-00\",\"Map\":\"BENCH\",\"Average FPS\":\"60\"}" };
+            var good = new[] { "Benchmark|/Game/Maps/BENCH -A", "nope", "x", "C:\\x\\Summary.txt", "ram|2026-12-20|Passed|70|100|x", "2026-12-24 09:00:00|Software", "cpu 2026-12-24 09:00", "a note", "a note", "App made", "cpu 2026-12-24 09:00", "{\"Player\":\"Benchmark\",\"Date\":\"2026-12-24 11-00\",\"Map\":\"BENCH\",\"Average FPS\":\"60\"}" };
             var kinds = new List<KeyValuePair<string, Action<string, int>>>
             {
                 new KeyValuePair<string, Action<string, int>>("missing files", (f, i) => { }),
@@ -779,8 +777,8 @@ namespace AnimaTools
             Is("damaged files are no problem: " + trouble, trouble == "");
             foreach (var file in names) File.Delete(file);
             // Unreal writes a file with two bytes for each letter as soon as one letter isn't plain, and long lists of stutters make it big.
-            File.WriteAllText(names[12], good[12].Replace("\"60\"", "\"60\",\"Stutter spots (time, length, where in metres)\":\"" + string.Join(", ", Enumerable.Repeat("50.6 s, 50.3 ms, at X -162 Y -545 Z 18 \u00e9", 900)) + "\""), Encoding.Unicode);
-            Is("a benchmark with a very long list of stutters still counts", new FileInfo(names[12]).Length > 20000 && Bench.Find(new[] { folder }, Today).Count == 1);
+            File.WriteAllText(names[11], good[11].Replace("\"60\"", "\"60\",\"Stutter spots (time, length, where in metres)\":\"" + string.Join(", ", Enumerable.Repeat("50.6 s, 50.3 ms, at X -162 Y -545 Z 18 \u00e9", 900)) + "\""), Encoding.Unicode);
+            Is("a benchmark with a very long list of stutters still counts", new FileInfo(names[11]).Length > 20000 && Bench.Find(new[] { folder }, Today).Count == 1);
             Directory.Delete(folder, true);
         }
 

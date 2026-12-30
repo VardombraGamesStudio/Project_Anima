@@ -330,7 +330,7 @@ namespace AnimaTools
                 view.Children.Add(Look.Raw(Path.GetFileName(saved), Look.Bone, 15.5, 3));
                 if (words == null) view.Children.Add(Look.Say("**PCTuneUp** with your nickname: your score and steps as a page you can print. That one is just for you.", null, 14.5, 6));
             }
-            var joke = Friends.Hello(Path.GetDirectoryName(Look.Folder), nickname) ?? "You just did real game testing. Yes, you can tell people that.";
+            var joke = Jokes.For(nickname) ?? "You just did real game testing. Yes, you can tell people that.";
             view.Children.Add(Look.Say(joke, Look.Cold, 15.5, 18));
             Button clear = null;
             if (words == null && !hideNotes && notes.Text.Trim() != "" && (sent || saved != null)) clear = Look.Press("Start with empty notes", () => { notes.Change(""); clear.IsEnabled = false; clear.Content = "Your notes are empty"; });

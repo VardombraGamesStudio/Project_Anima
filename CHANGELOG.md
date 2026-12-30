@@ -2,6 +2,10 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
+## Next version
+
+- The little file with lines for some nicknames is gone, and the setup takes the old one off.
+
 ## Alpha 1 (1.0.0-alpha.15)
 
 - The first version with a name instead of a long number. The next one will be Alpha 1.1. Inside, it still counts on from alpha.14, so the report and the update page can tell every build apart.
