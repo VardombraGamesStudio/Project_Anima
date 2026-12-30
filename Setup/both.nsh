@@ -57,13 +57,13 @@ Var DeskBox
 Var DeskWords
 
 ; ---- PAGES ----
-!define MUI_ICON "art/anima.ico"
-!define MUI_UNICON "art/anima.ico"
+!define MUI_ICON "art\anima.ico"
+!define MUI_UNICON "art\anima.ico"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_RIGHT
-!define MUI_HEADERIMAGE_BITMAP "look/none.bmp"
-!define MUI_UI "look/modern.exe"
-!define MUI_UI_HEADERIMAGE_RIGHT "look/modern_headerbmpr.exe"
+!define MUI_HEADERIMAGE_BITMAP "look\none.bmp"
+!define MUI_UI "look\modern.exe"
+!define MUI_UI_HEADERIMAGE_RIGHT "look\modern_headerbmpr.exe"
 !define MUI_BGCOLOR "070304"
 !define MUI_TEXTCOLOR "EFE6D8"
 !define MUI_LICENSEPAGE_BGCOLOR "190E0F"
@@ -82,7 +82,7 @@ Page custom WelcomePage
 !define MUI_LICENSEPAGE_TEXT_TOP "It's one page. Please read it."
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "Don't agree to anything you don't want to or don't understand. Pick Cancel and nothing happens."
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW DarkPage
-!insertmacro MUI_PAGE_LICENSE "look/${AGREE}.rtf"
+!insertmacro MUI_PAGE_LICENSE "look\${AGREE}.rtf"
 
 Page custom WhoPage WhoLeave
 

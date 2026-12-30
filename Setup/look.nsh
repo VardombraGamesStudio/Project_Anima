@@ -84,9 +84,9 @@ Var FirstPicture
     ${EndIf}
     ShowWindow $mui.Header.Image ${SW_HIDE}
     ShowWindow $mui.Header.Background ${SW_HIDE}
-    File "/oname=$PLUGINSDIR\page-100.bmp" "look/page-100.bmp"
-    File "/oname=$PLUGINSDIR\page-150.bmp" "look/page-150.bmp"
-    File "/oname=$PLUGINSDIR\page-200.bmp" "look/page-200.bmp"
+    File "/oname=$PLUGINSDIR\page-100.bmp" "look\page-100.bmp"
+    File "/oname=$PLUGINSDIR\page-150.bmp" "look\page-150.bmp"
+    File "/oname=$PLUGINSDIR\page-200.bmp" "look\page-200.bmp"
     ; As big as the window, and under everything else in it. The style: a picture that never paints over what's on top.
     System::Call '*(i, i, i, i) p .r0'
     System::Call 'user32::GetClientRect(p $HWNDPARENT, p r0)'
@@ -99,7 +99,7 @@ Var FirstPicture
     SendMessage $Behind 0x172 0 $PagePicture
     System::Call 'user32::SetWindowPos(p $Behind, p 1, i 0, i 0, i 0, i 0, i 0x13)'
     ; The game's letters, only for this program.
-    File "/oname=$PLUGINSDIR\letters.ttf" "../App/art/GrenzeGotisch.ttf"
+    File "/oname=$PLUGINSDIR\letters.ttf" "..\App\art\GrenzeGotisch.ttf"
     System::Call 'gdi32::AddFontResourceExW(w "$PLUGINSDIR\letters.ttf", i 0x10, p 0)'
     CreateFont $BigLetters "Grenze Gotisch" 19 400
     CreateFont $BoldLetters "$(^Font)" "$(^FontSize)" 700
@@ -163,9 +163,9 @@ FunctionEnd
 Function FullPage
   !insertmacro Header ${SW_HIDE}
   ${If} $FirstPicture = 0
-    File "/oname=$PLUGINSDIR\first-100.bmp" "look/first-100.bmp"
-    File "/oname=$PLUGINSDIR\first-150.bmp" "look/first-150.bmp"
-    File "/oname=$PLUGINSDIR\first-200.bmp" "look/first-200.bmp"
+    File "/oname=$PLUGINSDIR\first-100.bmp" "look\first-100.bmp"
+    File "/oname=$PLUGINSDIR\first-150.bmp" "look\first-150.bmp"
+    File "/oname=$PLUGINSDIR\first-200.bmp" "look\first-200.bmp"
     System::Call '*(i, i, i, i) p .r0'
     System::Call 'user32::GetClientRect(p $HWNDPARENT, p r0)'
     System::Call '*$0(i, i, i .r1, i .r2)'

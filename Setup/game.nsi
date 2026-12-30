@@ -59,7 +59,7 @@ Section "The game" SecGame
   ; The list goes there before the files, so a half copied game can be taken off too.
   SetOutPath "$INSTDIR\Setup"
   File "game.txt"
-  File "art/anima.ico"
+  File "art\anima.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   DetailPrint "Copying the game. A big one can take a few minutes."
   StrCpy $PackTo $INSTDIR

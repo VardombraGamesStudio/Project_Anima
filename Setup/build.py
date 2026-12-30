@@ -97,18 +97,18 @@ for path in own:
             if found and path.name != "build.py":
                 sys.exit(f"This looks private, in {path.relative_to(TOOLS)}: {found.group()[:40]}")
 
-# 3. The list of files that uninstall goes by.
+# 3. The list of files that uninstall goes by. File only takes a \ on Windows, and NSIS on Linux takes both.
 files = sorted(p.relative_to(TOOLS).as_posix() for p in TOOLS.rglob("*") if p.is_file())
 folders = sorted(p.relative_to(TOOLS).as_posix() for p in TOOLS.rglob("*") if p.is_dir())
 lines = [f + "/" for f in folders] + files
 (SETUP / "tools.txt").write_bytes(b"\xff\xfe" + "".join(line.replace("/", "\\") + "\r\n" for line in lines).encode("utf-16-le"))
 kit = ["; Written by build.py: the files of the tester tools.", 'Section "Tester tools" SecTools', '  DetailPrint "Copying the tester tools."',
-       '  Push "$INSTDIR\\Tools"', '  Push "tools.txt"', "  Call RemoveListed", '  SetOutPath "$INSTDIR\\Setup"', '  File "tools.txt"', '  File "art/anima.ico"']
+       '  Push "$INSTDIR\\Tools"', '  Push "tools.txt"', "  Call RemoveListed", '  SetOutPath "$INSTDIR\\Setup"', '  File "tools.txt"', '  File "art\\anima.ico"']
 for folder in ["", *folders]:
     here = [f for f in files if os.path.dirname(f) == folder]
     if here:
         kit.append('  SetOutPath "$INSTDIR\\Tools' + ("\\" + folder.replace("/", "\\") if folder else "") + '"')
-        kit += [f'  File "files/Tools/{f}"' for f in here]
+        kit += ['  File "files\\Tools\\' + f.replace("/", "\\") + '"' for f in here]
 kit += ["SectionEnd", ""]
 (SETUP / "kit.nsh").write_text("\n".join(kit), "utf-8")
 
