@@ -34,7 +34,7 @@ A warning that a file is **unknown** is expected. A warning that **names a threa
 
 You see the whole report before it goes anywhere. It has your parts, settings, crash counts, test results, your benchmark, your notes and the names of open programs. You can leave the last three out. It has no PC name, username, serial numbers or internet address in it. The times in it are world time (UTC), so they don't show your time zone.
 
-With a code it goes to the dev's own private website, over an encrypted connection, and to no other place. Only the dev can open the reports there, and uses Claude Code, an AI, to help read them. The website knows which login a report came from. It runs on Cloudflare, and like with any website, Cloudflare sees the internet address you connect from. Without a code, the report is only saved on your desktop. Want yours deleted? Email us.
+With a code it goes to the dev's own private website, over an encrypted connection, and to no other place. Only the dev can open the reports there, and uses Claude Code, an AI, to help read them. The website knows which login a report came from. It runs on Cloudflare, and like with any website, Cloudflare sees the internet address you connect from. The website doesn't keep that address with your report. It only writes it down for 30 days when someone tries a wrong or switched-off code, to stop guessing. Without a code, the report is only saved on your desktop. Want yours deleted? Email us.
 
 ## What stays on your PC
 
