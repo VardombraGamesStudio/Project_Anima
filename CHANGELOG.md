@@ -12,7 +12,10 @@ This is an early version. Each build also has its own date, which the app shows 
 - The first page shows when your version was made.
 - The benchmark knows when your card can't do ray tracing, and runs in software then.
 - One short "Are you sure?" before the check, the tests and the benchmark, instead of a long page. The details are still there, folded away.
-- A calmer look: a stone frame with a little knotwork instead of the iron and thorns, in the app and both setups.
+- A calmer look: a thin edge of moon rock instead of the iron and thorns, in the app and both setups.
+- "Run them longer" on the first page: the graphics card, memory and processor tests run three times as long. It's off unless you tick it, and it says how much time it adds. Mostly for power users and overclocks. The report says which run it was.
+- The notes box takes 500 characters now and counts them. Longer notes from an older version stay whole.
+- Nothing talks about loud fans any more. Fans that work hard aren't a problem.
 - After you leave full screen, there's a link at the top to go back. The maximize button of the window does the same.
 - Reports go to the dev's own private website now, and not to Google Drive any more. You make your own code there and paste it in the app once. Codes for the older versions don't work in this one.
 - If the website doesn't answer, the app keeps your report. You can send it later from the first page, or remove it.

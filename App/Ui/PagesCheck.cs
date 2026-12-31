@@ -206,14 +206,19 @@ namespace AnimaTools
         }
 
         /// <summary>The notes, saved with every key. The line under the box says if that worked.</summary>
-        TextBox NoteBox(TextBlock hint)
+        TextBox NoteBox(TextBlock hint, TextBlock count)
         {
             var box = Look.Type("Your notes", notes.Text, true);
             box.MaxLength = Notes.Most;
             box.Margin = new Thickness(0, 7, 0, 5);
-            hint.Text = "Saves while you type, even if your PC crashes. It goes in your report, and you see it first.";
+            Func<int, string> number = n => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            Action left = () => { count.Text = number(box.Text.Length) + " of " + number(Notes.Most); count.Foreground = box.Text.Length >= Notes.Most ? Look.Gold : Look.Dust; };
+            count.Margin = new Thickness(12, 0, 0, 0);
+            left();
+            // The box never cuts what's already in it, so longer notes from an older version stay whole. They can only get shorter.
+            hint.Text = box.Text.Length > Notes.Most ? "These are from an older version, when more fit in here. They stay whole." : "Saves while you type, even if your PC crashes. It goes in your report, and you see it first.";
             notes.Said = worked => Now(() => { if (worked && box.Text.Length >= Notes.Most) return; hint.Foreground = worked ? Look.Dust : Look.Gold; hint.Text = worked ? "Saved on this PC. It goes in your report, and you see it first." : "This couldn't be saved on your PC. Copy it somewhere before you close this."; });
-            box.TextChanged += (s, e) => { notes.Change(box.Text); if (box.Text.Length >= Notes.Most) Now(() => { hint.Foreground = Look.Gold; hint.Text = "That's all that fits here, " + Notes.Most.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " characters. For more, use \"Report a problem\" on the first page."; }); };
+            box.TextChanged += (s, e) => { notes.Change(box.Text); left(); if (box.Text.Length >= Notes.Most) Now(() => { hint.Foreground = Look.Gold; hint.Text = "That's all that fits here. For more, use \"Report a problem\" on the first page."; }); };
             return box;
         }
         static void Write(TextBox box) { box.Focus(); box.CaretIndex = box.Text.Length; }
@@ -225,11 +230,11 @@ namespace AnimaTools
             var facts = Look.Say("", Look.Text, 15, 4);
             var rest = list.Skip(number).Sum(t => t.Seconds);   // the tests after this one
             var count = Look.Say("", Look.Text, 14.5);
-            var hint = Look.Say("", Look.Dust, 13);
-            var box = NoteBox(hint);
+            TextBlock hint = Look.Say("", Look.Dust, 13), written = Look.Say("", Look.Dust, 13);
+            var box = NoteBox(hint, written);
             box.Height = 74;
             // The notes sit on the page, or in the panel while that covers the page.
-            var jot = Look.Stack(Look.Heading("Notes for the dev", 20), Look.Say("Loud fans? A flicker? A stutter? Write it down here.", null, 14.5, 2), box, hint);
+            var jot = Look.Stack(Look.Heading("Notes for the dev", 20), Look.Say("A flicker, a stutter, a freeze or strange colors? Write it down here.", null, 14.5, 2), box, Look.Ends(hint, written));
             var jotHere = new Border { Margin = new Thickness(0, 16, 0, 0) };
             var middle = Look.Stack(Look.Ends(Look.Heading(test.Name, 30), count), Look.Say(test.Does, null, 15, 6), bar, status, facts,
                 Look.Divider(18, 12), Look.Say("You can leave it alone, but don't use the PC for anything important. It stops by itself at the first mistake, when something gets too hot, or when the time is up. **Stop this test** is in the panel on the left and works right away.", null, 14.5),
@@ -263,7 +268,8 @@ namespace AnimaTools
                 CrashNote.Doing = "the " + Lower(test.Key) + " test";
                 try { test.Start(); } finally { note.Remove(); CrashNote.Doing = ""; }
                 if (test.Result == Outcome.Passed && found.Cut.Key == test.Key) CutTest.Forget(Own.Folder);
-                last.Compare(test, test.Key == "gpu" ? found.Pc.CardNames : test.Key == "cpu" ? found.Pc.Cpu + " (medium)" : Math.Round(found.Pc.Ram) + " GB", DateTime.Now);
+                // A long run gets warmer than a short one, so those two aren't compared.
+                last.Compare(test, (test.Key == "gpu" ? found.Pc.CardNames : test.Key == "cpu" ? found.Pc.Cpu + " (medium)" : Math.Round(found.Pc.Ram) + " GB") + (test.Live.Long ? " (longer)" : ""), DateTime.Now);
                 return true;
             }, ok =>
             {

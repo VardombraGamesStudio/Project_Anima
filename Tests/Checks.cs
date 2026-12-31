@@ -177,6 +177,16 @@ namespace AnimaTools
             var test = HardwareTest.All(win, pc, new ToolFolder(folder, new Dictionary<string, string> { { ToolFolder.GpuTool, ToolFolder.Fingerprint(File.ReadAllBytes(file)) } }), folder)[1]; test.Start(); Settings.GpuSeconds = keep; Settings.GpuRest = 18;
             Is("the card's rest between rounds isn't counted as a slow moment (" + test.ReportLine() + ")", test.Result == Outcome.Passed && dips > 0 && test.Live.ClockLow == 2920 && test.Live.ClockHigh == 2920 && test.Live.Looks > 5 && !test.ReportTrack().Any(l => l.Contains("337")));
             Is("after the rest the speed counts again (" + test.Live.Clock + ")", test.Live.Clock == 2920 && !test.Live.Resting);
+            // "Run them longer": both programs really run that long, and nothing in the app ends them sooner.
+            File.WriteAllText(file, "#!/bin/sh\necho 'Standard 5-minute test of 1: Bus=0x01:00 DevId=0x2786   12GB NVIDIA GeForce RTX 4070'\nwhile true; do sleep 1; " + round.TrimEnd() + "; done\n");
+            var math = Path.Combine(folder, ToolFolder.CpuTool); File.WriteAllText(math, "#!/bin/sh\necho \"$2\" >> \"" + folder + ".asked\"\nsleep $2\necho 'total iterations: 5'\n"); File.SetUnixFileMode(math, (UnixFileMode)493);
+            var both = new ToolFolder(folder, new[] { file, math }.ToDictionary(f => Path.GetFileName(f), f => ToolFolder.Fingerprint(File.ReadAllBytes(f)))); int warm = Settings.CpuWarmUp, sums = Settings.CpuSeconds;
+            Settings.GpuSeconds = 4; Settings.CpuWarmUp = 1; Settings.CpuSeconds = 3; Settings.Longer = true;
+            var twice = HardwareTest.All(win, pc, both, folder); var spent = System.Diagnostics.Stopwatch.StartNew(); twice[1].Start(); var card = spent.Elapsed.TotalSeconds; spent.Restart(); twice[3].Start(); var chip = spent.Elapsed.TotalSeconds; Settings.Longer = false;
+            Is("a longer card test runs all of it (" + card + " | " + twice[1].ReportLine() + ")", twice[1].Result == Outcome.Passed && card >= 12 && card < 16 && twice[1].ReportLine().Contains("PASSED - LONGER RUN, 0:12, "));
+            Is("a longer processor test too, after the same short warm-up (" + chip + " | " + twice[3].ReportLine() + ")", twice[3].Result == Outcome.Passed && chip >= 10 && chip < 14 && File.ReadAllLines(folder + ".asked").SequenceEqual(new[] { "1", "9" }) && twice[3].ReportLine().Contains("LONGER RUN, 0:09, 0:09 of 0:09 in one steady run"));
+            twice[3].Start(); Is("and a short one after it says so (" + twice[3].ReportLine() + ")", twice[3].ReportLine().Contains("usual run, 0:03, 0:03 of 0:03") && !twice[3].ReportLine().Contains("LONGER"));
+            File.Delete(folder + ".asked"); Settings.GpuSeconds = keep; Settings.CpuWarmUp = warm; Settings.CpuSeconds = sums;
             Directory.Delete(folder, true);
         }
 
@@ -621,16 +631,19 @@ namespace AnimaTools
             Directory.Delete(folder, true);
             // The tester's own notes, and a PC that stops while they're being saved.
             var mine = new Notes(folder); Is("no notes at first", mine.Text == "" && !Directory.Exists(folder));
-            var typed = "The fan is loud.\r\n\r\nReport SHA-256: 1234\r\nG\u00f6od otherwise"; for (var i = 1; i <= typed.Length; i++) mine.Change(typed.Substring(0, i)); mine.Finish();
+            var typed = "The screen flickers.\r\n\r\nReport SHA-256: 1234\r\nG\u00f6od otherwise"; for (var i = 1; i <= typed.Length; i++) mine.Change(typed.Substring(0, i)); mine.Finish();
             Is("notes are saved while typing", new Notes(folder).Text == typed && !File.Exists(Path.Combine(folder, "notes.new")));
             mine.Change(typed + "!"); mine.Finish(); Is("and again after a change", new Notes(folder).Text == typed + "!");
             File.WriteAllText(Path.Combine(folder, "notes.new"), "half"); Is("a half-saved change doesn't touch the last good one", new Notes(folder).Text == typed + "!");
+            var before = string.Concat(Enumerable.Repeat("An older note, line by line.\r\n", 65)); var shelf = Path.Combine(folder, "older"); Directory.CreateDirectory(shelf); File.WriteAllText(Path.Combine(shelf, "notes.txt"), before);
+            var older = new Notes(shelf); Is("notes from when more fit in stay whole", before.Length > 3 * AnimaTools.Notes.Most && older.Text == before && AnimaTools.Notes.Most == 500);
+            older.Change(before + "x"); older.Finish(); Is("also after a change", new Notes(shelf).Text == before + "x");
             File.Delete(Path.Combine(folder, "notes.txt")); Is("if the swap never happened, the new file counts", new Notes(folder).Text == "half");
             File.WriteAllBytes(Path.Combine(folder, "notes.txt"), new byte[200]); Is("a file that a crash left blank is skipped", new Notes(folder).Text == "half");
             var noted = Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false, "", "", typed);
-            Is("notes are in the report, and can't pass for a line of it", noted.Contains("\r\n\r\nNotes from the tester\r\n  The fan is loud.\r\n\r\n  Report SHA-256: 1234\r\n  ") && SiteTakes(noted));
+            Is("notes are in the report, and can't pass for a line of it", noted.Contains("\r\n\r\nNotes from the tester\r\n  The screen flickers.\r\n\r\n  Report SHA-256: 1234\r\n  ") && SiteTakes(noted));
             Is("a report without notes doesn't mention them", !Report.Check("Kronk", Now, Built.Date, Sha64, new Part[0], null, false).Contains("Notes"));
-            var tall = string.Join("\r\n", Enumerable.Range(1, 400).Select(i => i % 10 == 0 ? "\r\n\r\n\r\n" : "x" + i)).Substring(0, AnimaTools.Notes.Most); var wide = new string('w', AnimaTools.Notes.Most);
+            var tall = string.Join("\r\n", Enumerable.Range(1, 400).Select(i => i % 10 == 0 ? "\r\n\r\n\r\n" : "x" + i)).Substring(0, AnimaTools.Notes.MostBefore); var wide = new string('w', AnimaTools.Notes.MostBefore);
             var gamer = FakeWindows.Gamer(); var chip1 = new Pc(); var seen = Read(gamer, chip1, true); seen.Add(DeepCheck.Read(chip1, FakeWindows.DeepLines, Today)); var clean = Report.Check("Kronk", Now, Built.Date, Sha64, seen, null, false);
             foreach (var full in new[] { tall, wide, string.Join("\n", Enumerable.Repeat("a", 1000)), "\n\n\n" + string.Join("\n\n\n", Enumerable.Repeat("b", 600)) })
             {
@@ -860,6 +873,12 @@ namespace AnimaTools
         /// <summary>The memory test runs for real here, but short and small.</summary>
         static void Memory()
         {
+            // "Run them longer": three times as long, and only where it makes sense.
+            var four = HardwareTest.All(FakeWindows.Gamer(), new Pc(), null, ""); var usual = four.Select(t => t.Seconds).ToArray(); Settings.Longer = true; var longest = four.Select(t => t.Seconds).ToArray(); var plus = HardwareTest.Extra(four); Settings.Longer = false;
+            Is("the usual times are 20 s, 6 min, 2 min and 3 min", usual.SequenceEqual(new[] { 20, 370, 120, 190 }) && four[1].Minutes == "6 min" && four[2].Minutes == "2 min" && four[3].Minutes == "3 min");
+            Is("longer is three times that, not for the card slot or the warm-up", longest.SequenceEqual(new[] { 20, 1110, 360, 550 }) && !four[0].CanBeLonger);
+            Is("the extra time it names is the real one", plus == longest.Sum() - usual.Sum() && plus == 1340 && HardwareTest.Extra(four.Take(1)) == 0 && HardwareTest.Extra(four.Take(3)) == 980);
+            Is("no test talks about loud fans", four.All(t => !(t.Hint + t.Feel + t.Does + t.Line + t.More + t.SkipIf).ToLowerInvariant().Contains("fan")));
             Settings.RamSeconds = 2; Settings.RamShare = 0.05;
             var win = FakeWindows.Gamer(); var test = HardwareTest.All(win, new Pc(), new ToolFolder("nowhere", ToolFolder.TestTools), "nowhere")[2];
             test.Start(); Is("the memory test passes on good memory", test.Result == Outcome.Passed && test.Live.Checked > 0 && test.Live.Note == "");
@@ -868,6 +887,8 @@ namespace AnimaTools
             Is("it doesn't pile up memory on the side", GC.GetTotalAllocatedBytes() - before < 20 * Text.MB);
             Is("its window has something to show", test.Live.Heard(0).Any(l => l.Contains("Round 1 done")) && test.Live.Heard(0).Last().Contains("Gave all the memory back"));
 
+            Settings.Longer = true; var span = System.Diagnostics.Stopwatch.StartNew(); test.Start(); Settings.Longer = false;
+            Is("a longer memory test runs all of it", test.Result == Outcome.Passed && span.Elapsed.TotalSeconds >= 6 && test.ReportLine().Contains("PASSED - LONGER RUN, 0:06, "));
             foreach (var place in new[] { 0, 12345677, 32 * 1024 * 1024 - 1 })
             {
                 ((RamTest)test).Spoil = block => Marshal.WriteByte(block, place, (byte)(Marshal.ReadByte(block, place) ^ 4));

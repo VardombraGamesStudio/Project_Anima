@@ -53,7 +53,7 @@ namespace AnimaTools
             var fresh = after ? Benches().FirstOrDefault(b => !b.Older && DateTime.UtcNow - b.Written < TimeSpan.FromHours(12)) : null;
             var view = Look.Stack(
                 fresh == null ? null : Look.Say("**You already have a result from " + fresh.When.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ", with " + fresh.Value("Average FPS") + " FPS.** Run it again to compare the two, or skip it and that one goes with your results.", Look.Moss, 15),
-                Look.Say("This shouldn't break anything, but it works your PC hard for **about 5 minutes**. Expect loud fans, **save your work first**, and stop any time by **holding Esc for a second**. " + Shaky, null, 17, fresh == null ? 0 : 12),
+                Look.Say("This shouldn't break anything, but it works your PC hard for **about 5 minutes**. **Save your work first**, and stop any time by **holding Esc for a second**. " + Shaky, null, 17, fresh == null ? 0 : 12),
                 Look.Say("The game opens, loads, flies through a test map by itself, and closes. **The first time, loading can take a few minutes.** Close other games and videos, and leave the PC alone until it's done. It moves fast, so look away if that makes you queasy.", null, 15, 12),
                 Look.Say("**Do you limit your FPS?** Turn that off for this run, and put it back after. Otherwise it measures your limit and not your PC.", Look.Gold, 15, 12),
                 Look.Say(Holds, Look.Gold, 15, 8),

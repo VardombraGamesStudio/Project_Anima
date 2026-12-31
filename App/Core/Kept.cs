@@ -225,7 +225,8 @@ namespace AnimaTools
     /// </summary>
     class Notes
     {
-        public const int Most = 2000;
+        /// <summary>How much fits in the box. Older versions took up to 2,000, and what someone wrote back then stays whole.</summary>
+        public const int Most = 500, MostBefore = 2000;
         const string FileName = "notes.txt", NewName = "notes.new";
         readonly string folder;
         readonly object gate = new object();
@@ -251,7 +252,7 @@ namespace AnimaTools
                 var file = new FileInfo(Path.Combine(folder, name));
                 if (!file.Exists || file.Length > 20000) return null;
                 var text = Regex.Replace(File.ReadAllText(file.FullName, Encoding.UTF8), @"[^\P{C}\r\n\t]", "");
-                return text.Trim() == "" ? null : text.Length > Most ? text.Substring(0, Most) : text;
+                return text.Trim() == "" ? null : text.Length > MostBefore ? text.Substring(0, MostBefore) : text;
             }
             catch { return null; }
         }

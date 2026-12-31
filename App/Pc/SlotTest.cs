@@ -21,7 +21,7 @@ namespace AnimaTools
             Line = "Checks that it's plugged in right"; Mine("SlotTest.cs");
             Uses = "This draws a small hidden picture with **DirectX**, which is part of Windows. No other program runs.";
             Does = "Wakes your graphics card up with a few seconds of light drawing, and looks at how many lanes it uses. Lanes are how wide the road between your card and your processor is, and more is better.";
-            Feel = "You won't notice much. The card's fans may speed up for a moment.";
+            Feel = "You won't notice much.";
             SkipIf = "your PC freezes as soon as something 3D starts.";
         }
 

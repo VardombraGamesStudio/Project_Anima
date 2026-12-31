@@ -1,6 +1,6 @@
 """Makes what the setups look like, in Setup/look: its pictures, its bigger windows and the agreement with colors.
 
-build.py and game.py run this. The pictures are put together from the app's own stone frame and logo, and art/face.jpg: the reaper up close. The windows
+build.py and game.py run this. The pictures are put together from the app's own edge of moon rock and logo, and art/face.jpg: the reaper up close. The windows
 are NSIS' own, with the parts moved and made bigger. Needs Pillow (pip install pillow).
 """
 import os, re, struct
@@ -16,7 +16,7 @@ WIDE, TALL = 432, 298   # the window, in Windows' own dialog units
 
 # ---- WINDOWS ----
 # Which NSIS file has the window, and where each part goes: left, top, width, height. The numbers are NSIS' own names for them.
-# The frame is about 22 units thick, so nothing goes closer to the edge than that. 1018 is where the pages go, and 1044 is the
+# The edge and its glow are about 22 units thick, so nothing goes closer to the edge than that. 1018 is where the pages go, and 1044 is the
 # part of the first and the last page with words in it.
 PAGE = (0, 0, 352, 168)
 GONE = (0, 0, 1, 1)

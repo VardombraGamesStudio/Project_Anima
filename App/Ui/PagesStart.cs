@@ -27,14 +27,21 @@ namespace AnimaTools
             // ---- 2 ----
             var time = Look.Say("", Look.Dust, 13.5);
             Button start = null;
+            var times = tests.Select(t => Look.Say("", Look.Dust, 13.5)).ToList();
+            var more = Look.Say("", Look.Dust, 13.5);
             Action count = () =>
             {
                 var picked = tests.Where(t => t.Picked).ToList();
                 time.Text = picked.Count == 0 ? "" : HowLong(picked) + " for " + (picked.Count == 1 ? "this one" : picked.Count == tests.Count ? "all of them" : "these " + picked.Count);
+                for (var i = 0; i < times.Count; i++) times[i].Text = tests[i].Minutes;
+                var extra = HardwareTest.Extra(picked);
+                more.Text = (extra > 0 ? "Adds " + Minutes(extra) + ". " : "") + "Mostly for power users and overclocks. It can help, or it might not find anything new.";
                 if (start != null) start.IsEnabled = picked.Count > 0;
                 check.Content = (done ? "Check " : "Check my PC") + (picked.Count > 0 ? (done ? "and test again" : " and run the tests") : done ? "again" : "");
             };
-            var list = Look.Stack(tests.Select(t => Line3(Look.OldTick(t.Short, t.Picked, on => { t.Picked = on; count(); }), t.Hint, t.Minutes)).ToArray());
+            var list = Look.Stack(tests.Select((t, i) => Line3(Look.OldTick(t.Short, t.Picked, on => { t.Picked = on; count(); }), Look.Say(t.Hint, Look.Dust, 13.5), times[i])).ToArray());
+            var longer = Look.OldTick("Run them longer", Settings.Longer, on => { Settings.Longer = on; count(); });
+            list.Children.Add(Line3(longer, more, Look.Say("", null, 13.5)));
             start = Look.Press("Only these tests", () => AskTests());
             count();
             steps.Children.Add(Step("2", tests.Any(t => t.Result != Outcome.Skipped) ? Look.Moss : Look.Dust, "Find weak parts", time, "Makes your PC sweat. Bad parts can freeze it, so save your work.", list, Look.Row(13, start)));
@@ -105,7 +112,8 @@ namespace AnimaTools
             return both;
         }
 
-        static UIElement Line3(UIElement first, string middle, string last)
+        static UIElement Line3(UIElement first, string middle, string last) { return Line3(first, Look.Say(middle, Look.Dust, 13.5), Look.Say(last, Look.Dust, 13.5)); }
+        static UIElement Line3(UIElement first, TextBlock middle, TextBlock last)
         {
             var grid = new Grid { Margin = new Thickness(0, 2, 0, 0) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(172) });
@@ -113,7 +121,7 @@ namespace AnimaTools
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.Children.Add(first);
             var i = 1;
-            foreach (var text in new[] { middle, last }) { var t = Look.Say(text, Look.Dust, 13.5); t.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(t, i++); grid.Children.Add(t); }
+            foreach (var t in new[] { middle, last }) { t.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(t, i++); grid.Children.Add(t); }
             return grid;
         }
 
@@ -127,9 +135,10 @@ namespace AnimaTools
         static UIElement More(string question, Func<UIElement> answer) { return new Fold("sure", question, "", Look.Dust, answer); }
         static UIElement More(string question, string answer) { return More(question, () => Look.Say(answer, null, 14.5)); }
 
-        static string HowLong(List<HardwareTest> picked)
+        static string HowLong(List<HardwareTest> picked) { return Minutes(picked.Sum(t => t.Seconds)); }
+        static string Minutes(int seconds)
         {
-            var minutes = (int)Math.Round(picked.Sum(t => t.Seconds) / 60.0);
+            var minutes = (int)Math.Round(seconds / 60.0);
             return minutes < 1 ? "under a minute" : "about " + Text.Many(minutes, "minute");
         }
 
@@ -139,7 +148,8 @@ namespace AnimaTools
         const string Shaky = "If your PC is **overclocked or already acting up**, it could freeze or restart. **It's your call.**";
         static UIElement Hard(List<HardwareTest> picked)
         {
-            return Look.Say("This shouldn't break anything, but it **pushes your PC hard for " + HowLong(picked) + "**. Expect loud fans, **save your work first**, and stop any time with the **Stop this test** button. " + Shaky, null, 17);
+            return Look.Say("This shouldn't break anything, but it **pushes your PC hard for " + HowLong(picked) + "**. **Save your work first**, and stop any time with the **Stop this test** button. " + Shaky
+                + (Settings.Longer && picked.Any(t => t.CanBeLonger) ? "\n\nYou ticked **Run them longer**, and that's " + Minutes(HardwareTest.Extra(picked)) + " of it. It can catch something the short run misses, or it might not find anything new." : ""), null, 17);
         }
 
         void AskCheck()

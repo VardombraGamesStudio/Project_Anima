@@ -32,13 +32,13 @@ namespace AnimaTools
             SkipIf = "you have something open that you can't save.";
         }
 
-        public override int Seconds { get { return Settings.RamSeconds; } }
+        public override int Seconds { get { return Settings.RamSeconds * Times; } }
 
         protected override string PassedMeaning()
         {
             var share = Pc.Ram > 0 ? Live.Held / (Pc.Ram * Text.GB) : 1;
             return "No mistakes. It tested " + Text.Size(Live.Held) + (Pc.Ram > 0 ? " of your " + Text.Size(Pc.Ram * Text.GB) : " of your memory") + ", over and over."
-                + (share < 0.5 ? " The rest was in use, so it couldn't look there. Close your big programs and run it again to test more." : " It's a quick look, so it can miss a small problem.");
+                + (share < 0.5 ? " The rest was in use, so it couldn't look there. Close your big programs and run it again to test more." : Live.Long ? " Even a longer look can miss a small problem." : " It's a quick look, so it can miss a small problem.");
         }
 
         protected override string Ready()
@@ -112,7 +112,7 @@ namespace AnimaTools
                 var slowest = team.Done.Min();
                 if (slowest > round) { round = slowest; Live.Say("Round " + round + " done, no mistakes. " + Text.Size(Live.Checked) + " checked so far."); }
                 // A slow PC gets extra time to finish its first round, but not forever.
-                if (clock.Elapsed.TotalSeconds >= Seconds && (round > 0 || clock.Elapsed.TotalSeconds >= 3 * Seconds)) team.Enough = true;
+                if (clock.Elapsed.TotalSeconds >= Seconds && (round > 0 || clock.Elapsed.TotalSeconds >= 3 * Settings.RamSeconds)) team.Enough = true;
                 if (++looks % 5 != 0 || team.Enough) continue;
                 var left = Win.MemoryLeft();
                 if (Math.Min(left.Free, left.Promise) >= Tight) continue;

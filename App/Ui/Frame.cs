@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 namespace AnimaTools
 {
     /// <summary>
-    /// The carved stone around the window, in one piece, with knotwork in the corners. The picture has four corners and one repeat of each side.
+    /// The thin edge of moon rock around the window, in one piece. The picture has four corners and one repeat of each side.
     /// Those repeats fit onto each other, so the sides grow with the window and nobody sees where one ends.
     /// </summary>
     class StoneFrame : FrameworkElement
@@ -69,7 +69,7 @@ namespace AnimaTools
     }
 
     /// <summary>
-    /// A moon of glass in a ring of carved stone. It fills up with blood while a test runs. It has no clock of its own then: it's only drawn again
+    /// A moon of glass in a ring of moon rock. It fills up with blood while a test runs. It has no clock of its own then: it's only drawn again
     /// when the test got further, so it takes nothing from what's being measured. At the end, when nothing gets measured anymore, it glows up once.
     /// </summary>
     class BloodMoon : FrameworkElement

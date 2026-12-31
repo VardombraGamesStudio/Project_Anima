@@ -206,10 +206,10 @@ namespace AnimaTools
 
         UIElement NotesView()
         {
-            var hint = Look.Say("", Look.Dust, 13);
-            var box = NoteBox(hint);
+            TextBlock hint = Look.Say("", Look.Dust, 13), written = Look.Say("", Look.Dust, 13);
+            var box = NoteBox(hint, written);
             box.Height = 250;
-            return Look.Stack(Look.Say("How did it feel? What was weird, loud, slow or confusing? Bits and pieces are fine. Don't put passwords or anything private in it.", null, 15), box, hint,
+            return Look.Stack(Look.Say("How did it feel? What was weird, slow or confusing? Bits and pieces are fine. Don't put passwords or anything private in it.", null, 15), box, Look.Ends(hint, written),
                 Look.Say("**Two things a scan can't see:** do you play with a controller or keyboard and mouse, and what resolution and FPS do you like?", null, 14.5, 14));
         }
 

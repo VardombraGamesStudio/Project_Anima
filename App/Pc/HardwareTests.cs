@@ -26,6 +26,8 @@ namespace AnimaTools
         public int Heat, Hottest;           // degrees C
         public double Checked, Held;        // bytes
         public int Fast, Slow;              // processor speed in % of its base speed
+        public bool Long;                   // "Run them longer" was ticked for this one
+        public int Goal;                    // how long it was going to run, in seconds. For the processor that's the steady run
         public int Steady;                  // how long the processor's steady run has been going, in seconds
         public int Base;                    // that base speed in MHz, or 0 if Windows doesn't say
         public string States = "";          // the card slot: how awake the card was at each look
@@ -93,6 +95,15 @@ namespace AnimaTools
 
         public abstract int Seconds { get; }
         public string Minutes { get { return Seconds < 45 ? Seconds + " sec" : Math.Round(Seconds / 60.0) + " min"; } }
+        /// <summary>The card slot test only looks if the card is plugged in right, so it has no longer run.</summary>
+        public bool CanBeLonger { get { return Key != "slot"; } }
+        /// <summary>How many times as long as usual it runs. The heat limits and the Stop button are the same either way.</summary>
+        protected int Times { get { return Settings.Longer && CanBeLonger ? Settings.LongerTimes : 1; } }
+        /// <summary>What "Run them longer" adds to these tests, in seconds. The processor's warm-up stays short.</summary>
+        public static int Extra(IEnumerable<HardwareTest> picked)
+        {
+            return (Settings.LongerTimes - 1) * picked.Sum(t => t.Key == "gpu" ? Settings.GpuSeconds : t.Key == "ram" ? Settings.RamSeconds : t.Key == "cpu" ? Settings.CpuSeconds : 0);
+        }
         /// <summary>Why it can't run on this PC, or null if it can.</summary>
         protected abstract string Ready();
         protected abstract void Run();
@@ -102,7 +113,7 @@ namespace AnimaTools
 
         public void Start()
         {
-            Live = new Live();
+            Live = new Live { Long = Times > 1, Goal = Seconds - (Key == "cpu" ? Settings.CpuWarmUp : 0) };
             Reason = Before = "";
             try { if (Pc.Laptop && Win.PowerPlug() == "Offline") Reason = "Your laptop is on battery. Plug it in, then run this again."; } catch { }
             if (Reason == "") try { Reason = Ready() ?? ""; } catch { Reason = "Windows didn't share what this test needs to know."; }
@@ -202,7 +213,7 @@ namespace AnimaTools
                     named("Memory speed", Rated.Memory(Pc.RamSpeed, Pc.RamMade)),
                     new[] { "Mistakes", Live.Result == Outcome.Mistakes ? "Yes" : "0", "Should be 0", Live.Result == Outcome.Mistakes ? "red" : "green" } };
             return new[] {
-                new[] { "Steady run", Live.Steady > 0 ? Text.Clock(Live.Steady) : Live.Fast > 0 ? "Warming up" : "...", "Goes to " + Text.Clock(Settings.CpuSeconds) + " without a break", "" },
+                new[] { "Steady run", Live.Steady > 0 ? Text.Clock(Live.Steady) : Live.Fast > 0 ? "Warming up" : "...", "Goes to " + Text.Clock(Live.Goal) + " without a break", "" },
                 named("Processor speed", Rated.Processor(Live.Now, Pc.BaseMhz)),
                 hot };
         }
@@ -221,6 +232,8 @@ namespace AnimaTools
         public string ReportLine()
         {
             var facts = new List<string>();
+            // A long run finds more than a short one, so the report says which one it was.
+            if (CanBeLonger && Live.Goal > 0 && Result != Outcome.None) facts.Add((Live.Long ? "LONGER RUN, " : "usual run, ") + Text.Clock(Live.Goal));
             if (Live.Checked > 0) facts.Add(Text.Size(Live.Checked) + " checked");
             if (Live.Held > 0) facts.Add(Text.Size(Live.Held) + (Pc.Ram > 0 ? " of " + Text.Size(Pc.Ram * Text.GB) : "") + " of memory tested");
             if (Live.Hottest > 0) facts.Add("hottest " + Live.Hottest + " C");
@@ -228,7 +241,7 @@ namespace AnimaTools
             if (Live.Link != null) facts.Add("at work: " + Live.Link.Words + " (" + Live.Link.State + ")");
             if (Key == "slot" && Live.Looks > 0) facts.Add(Text.Many(Live.Looks, "look") + " while it was drawing");
             if (Live.States != "") facts.Add("power states seen: " + Live.States);
-            if (Live.Steady > 0) facts.Add(Text.Clock(Live.Steady) + " of " + Text.Clock(Settings.CpuSeconds) + " in one steady run, medium load");
+            if (Live.Steady > 0) facts.Add(Text.Clock(Live.Steady) + " of " + Text.Clock(Live.Goal) + " in one steady run, medium load");
             if (Live.ClockHigh > 0) facts.Add("speed " + Clocks() + (Rated.CardSpeed(Pc.Nvidia == null ? Pc.CardNames : Pc.Nvidia.Name) > 0 ? " (NVIDIA promises " + Rated.CardSpeed(Pc.Nvidia == null ? Pc.CardNames : Pc.Nvidia.Name) + ")" : ""));
             if (Live.Fast > 0) facts.Add("speed " + Speeds());
             if (Key == "gpu" && Live.Looks > 0) facts.Add("too hot and slowing down in " + Live.HotLooks + " of " + Live.Looks + " looks");
@@ -256,16 +269,16 @@ namespace AnimaTools
 
         public GpuTest(IWindows win, Pc pc, ToolFolder tools, string notes) : base(win, pc, tools, notes)
         {
-            Key = "gpu"; Name = "Graphics card memory"; Short = "Graphics card"; Hint = "Fans get loud"; Picked = true;
+            Key = "gpu"; Name = "Graphics card memory"; Short = "Graphics card"; Hint = "Your screen may stutter"; Picked = true;
             Line = "Fills the card's memory and checks it"; Maker = "memtest_vulkan"; Home = "https://github.com/GpuZelenograd/memtest_vulkan";
             Uses = "This runs **" + ToolFolder.GpuTool + "**, an open source program. You can follow along below.";
             Does = "Fills your graphics card's memory with patterns and checks that they come back exactly the same. A card that gets one wrong can crash any game, with odd colors, black screens or freezes.";
-            Feel = "Your card works at full power, so its fans get loud and your screen may stutter. It stops if the card reaches " + Settings.GpuLimit + " C.";
+            Feel = "Your card works at full power, so your screen may stutter. It stops if the card reaches " + Settings.GpuLimit + " C.";
             SkipIf = "your card already crashes, shows odd colors, or you know it's failing.";
         }
 
-        public override int Seconds { get { return Settings.GpuSeconds; } }
-        protected override string PassedMeaning() { return "No mistakes in " + Text.Size(Live.Checked) + " of checks. That's good news for these few minutes, not a promise."; }
+        public override int Seconds { get { return Settings.GpuSeconds * Times; } }
+        protected override string PassedMeaning() { return "No mistakes in " + Text.Size(Live.Checked) + " of checks. That's good news for these " + (Live.Long ? Math.Round(Live.Goal / 60.0) + "" : "few") + " minutes, not a promise."; }
 
         protected override string Ready()
         {
@@ -418,12 +431,12 @@ namespace AnimaTools
             Key = "cpu"; Name = Short = "Processor"; Hint = "Gets warm, a bit harder than a game"; Picked = false;
             Line = "Does math on every core"; Maker = "FIRESTARTER"; Home = "https://github.com/tud-zih-energy/FIRESTARTER";
             Uses = "This runs **" + ToolFolder.CpuTool + "**, an open source program. You can follow along below.";
-            Does = "Math on every core at once, a bit harder than a game, where the cores check each other's answers. A short warm-up, then about 3 minutes without a break, like a game that's busy with its world.";
-            Feel = "Your processor gets warm and its fans get loud. A PC with weak cooling or a shaky overclock can still freeze or restart.";
+            Does = "Math on every core at once, a bit harder than a game, where the cores check each other's answers. A short warm-up, then one steady run without a break, like a game that's busy with its world.";
+            Feel = "Your processor gets warm. A PC with weak cooling or a shaky overclock can still freeze or restart.";
             SkipIf = "your PC runs hot, has been restarting by itself, or your overclock isn't stable.";
         }
 
-        public override int Seconds { get { return Settings.CpuWarmUp + Settings.CpuSeconds; } }
+        public override int Seconds { get { return Settings.CpuWarmUp + Settings.CpuSeconds * Times; } }
 
         protected override string PassedMeaning()
         {
@@ -476,7 +489,7 @@ namespace AnimaTools
             if (always) Live.Say("Windows said this PC was held back by heat before the test even began, so that sign can't be used here. The speed still is.");
             foreach (var steady in new[] { false, true })
             {
-                var seconds = steady ? Settings.CpuSeconds : Settings.CpuWarmUp;
+                var seconds = steady ? Live.Goal : Settings.CpuWarmUp;
                 using (var tool = new RunningTool(path, "-t " + seconds + " --error-detection -r" + Routine(Pc), Notes))
                 {
                     Live.Say((steady ? "One steady run: " : "Warming up: ") + ToolFolder.CpuTool + " for " + seconds + " seconds.");

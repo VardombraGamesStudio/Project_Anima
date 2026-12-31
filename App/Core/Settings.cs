@@ -22,6 +22,9 @@ namespace AnimaTools
         public static int RamSeconds = 120;
         public static double RamShare = 0.75;   // of the free memory
         public static int CpuWarmUp = 10, CpuSeconds = 180;
+        /// <summary>"Run them longer" on the first page. It's off every time the app starts. The card slot test stays as it is.</summary>
+        public static bool Longer;
+        public const int LongerTimes = 3;
 
         /// <summary>The graphics card test stops at this temperature, in degrees C.</summary>
         public const int GpuLimit = 85;
