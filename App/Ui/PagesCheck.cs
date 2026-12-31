@@ -178,7 +178,7 @@ namespace AnimaTools
                     found.TestsTo = DateTime.Now;
                     Rethink();
                     // First the PC check, then the tests, then the benchmark. Only if it's on this PC.
-                    if (Benchmarks().Count > 0) BenchNext(() => Results(0), true); else Results(0);
+                    AfterTests();
                     return;
                 }
                 var test = list[at++];

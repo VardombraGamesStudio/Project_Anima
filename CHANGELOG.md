@@ -5,6 +5,7 @@ This is an early version. Each build also has its own date, which the app shows 
 ## Alpha 1.1.2 (1.0.0-alpha.22)
 
 - The moon and the progress bars are glass now, with blood rising in them. They only move along with the test, so they take nothing from what it measures.
+- A new, much more detailed reaper on the first page and behind the others.
 - The setups have a new first page: the reaper up close.
 - Run the benchmark twice and the app says if it got better or worse, and by how much. It only compares runs with the same settings.
 - After the tests, the benchmark is always the next step, also if you ran it earlier that day. You can skip it.

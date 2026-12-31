@@ -38,6 +38,9 @@ namespace AnimaTools
 
         const string Holds = "**Your antivirus may hold the benchmark back** while it checks it. Let it finish, then run the benchmark again. Never turn your antivirus off for this.";
 
+        /// <summary>First the PC check, then the tests, then the benchmark, also if someone skipped the tests. Only if it's on this PC.</summary>
+        void AfterTests() { if (Benchmarks().Count > 0) BenchNext(() => Results(0), true); else Results(0); }
+
         /// <summary>Before every benchmark. It never starts by itself, because it takes over the screen for minutes. After means it's the step after the hardware tests.</summary>
         void BenchNext(Action skip, bool after = false, int pick = 0)
         {
@@ -56,7 +59,7 @@ namespace AnimaTools
                 Look.Say(Holds, Look.Gold, 15, 8),
                 NoRays() ? Look.Say("**Your card can't do ray tracing**, so this runs in software. That's fine, the dev needs those results too.", null, 15, 8) : null,
                 which == null ? null : Look.Stack(Look.Heading("Which one?", 20, 14), Look.Say("Leave it like this, unless the dev asked for another one.", null, 14.5, 3), Look.Row(8, which)));
-            Show(after ? "Now the benchmark" : Sure, after ? "The tests looked at your parts. This one shows how the game itself runs, and that helps the dev the most." : "It shows how the game itself runs on your PC.", after ? "Without it, you can still see your results and send them." : "Same map, same route for everyone.", view,
+            Show(after ? "Now the benchmark" : Sure, after ? "The PC check looked at your parts. This one shows how the game itself runs, and that helps the dev the most." : "It shows how the game itself runs on your PC.", after ? "Without it, you can still see your results and send them." : "Same map, same route for everyone.", view,
                 SureButtons(() => Play(runs[Math.Max(0, Math.Min(pick, runs.Count - 1))]), skip, after ? "Skip it" : "Not now"));
         }
 

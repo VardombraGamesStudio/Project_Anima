@@ -207,7 +207,7 @@ namespace AnimaTools
             hold = Look.Press("Wait for me", () => { clock.Stop(); hold.IsEnabled = false; top.Text = "Take your time"; left.Text = "Waiting for you"; });
             var view = Look.Stack(top, left, Look.Say("First up: " + string.Join(", then ", picked.Select(t => "**" + t.Name + "**")) + ". You see every step while they run.", null, 15, 8));
             if (BigOnes() != "") view.Children.Add(Look.Stack(Look.Divider(16, 12), Look.Heading("Close the big programs first", 20, 0, Look.Gold), Look.Say(BigOnes() + " Need longer? Press **Wait for me**.", null, 14.5, 3)));
-            Show("Tests are next", "**The PC check is done.** Now save your work and close your games.", "Changed your mind? \"Skip the tests\" goes to your results.", view, Look.Row(0, go, hold, Look.Press("Skip the tests", () => { clock.Stop(); Results(0); })), true, false);
+            Show("Tests are next", "**The PC check is done.** Now save your work and close your games.", "Changed your mind? \"Skip the tests\" goes to " + (Benchmarks().Count > 0 ? "the benchmark" : "your results") + ".", view, Look.Row(0, go, hold, Look.Press("Skip the tests", () => { clock.Stop(); AfterTests(); })), true, false);
             clock.Tick += (s, e) => { if (--wait > 0) left.Text = Text.Many(wait, "second"); else { clock.Stop(); found.ByItself = true; RunTests(picked); } };
             clock.Start();
         }
