@@ -51,7 +51,7 @@ namespace AnimaTools
                 Look.Row(13, runs.Count > 1 ? Look.Choose("Which benchmark", runs.Select(c => c.Name), 186, i => bench = i) : null, runs.Count > 0 ? Look.Press("Play", () => BenchNext(Home, false, bench)) : Look.Press("Get the benchmark", () => FromSite("tester")),
                     Games().Count > 0 ? Look.Press("Play the game", PlayGames) : Look.Press("Get the game", () => FromSite("game")))));
             Show(null, "Thanks for testing. Don't mind the reaper.",
-                "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".\n" + Settings.Name, steps);
+                "**Nothing runs until you press its button and say yes.** It changes none of your settings, and only asks for admin if you tick \"Look deeper\".\n" + Settings.Name + ", made " + Built.Date, steps);
         }
 
         /// <summary>If the app or the PC stopped halfway last time, that comes first. False if nothing went wrong.</summary>
