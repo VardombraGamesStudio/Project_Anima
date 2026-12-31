@@ -12,9 +12,9 @@ SetCompressor /SOLID lzma
 !define ID "VardombraGames.ProjectAnima"
 !define FOLDER "Project Anima"
 !define AGREE "agree"
-!define VERSION_NUMBER "1.0.0-alpha.20"
+!define VERSION_NUMBER "1.0.0-alpha.21"
 !define SHOWN "Alpha 1.1.2"
-!define NUMBER "1.0.0.20"
+!define NUMBER "1.0.0.21"
 !define VERSION "${SHOWN} (${VERSION_NUMBER})"
 !ifdef PACK_SHA
   ; In whole GB, and never less than it really is.

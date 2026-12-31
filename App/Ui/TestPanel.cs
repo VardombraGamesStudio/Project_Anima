@@ -175,7 +175,7 @@ namespace AnimaTools
             stop.Visibility = stopThere.Visibility = Visibility.Collapsed;
             time.Text = "Done";
             time.FontSize = 64;
-            moon.Part = 1;
+            moon.Finish();
             under.Text = word;
             under.Foreground = color;
             this.acts = acts;

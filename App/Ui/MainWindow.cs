@@ -230,13 +230,5 @@ namespace AnimaTools
             grid.Children.Add(words);
             return grid;
         }
-        /// <summary>A bar that fills up.</summary>
-        class Bar : Grid
-        {
-            readonly RoughBox fill = new RoughBox { Fill = Look.Blood, Line = Look.Ember, HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
-            double part;
-            public Bar() { Height = 18; Children.Add(new RoughBox { Fill = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0)), Line = Look.Line }); Children.Add(fill); SizeChanged += (s, e) => Part = part; }
-            public double Part { get { return part; } set { part = Math.Max(0, Math.Min(1, value)); fill.Width = ActualWidth * part; } }
-        }
     }
 }

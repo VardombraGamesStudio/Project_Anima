@@ -45,7 +45,10 @@ namespace AnimaTools
 
         /// <summary>What was picked, if the game or the app knows. The game writes down what it really ran with, and the two should match.</summary>
         public string Asked = "";
-        public bool Mixed { get { return Asked != "" && Asked != Mode; } }
+        public bool Mixed { get { return Asked != "" && Asked != Mode && !Switched; } }
+        /// <summary>The card surely can't do ray tracing. Then the game does the light in software, whatever was picked, and that's how it should be.</summary>
+        public bool NoRays;
+        public bool Switched { get { return NoRays && Asked == "Hardware" && Mode == "Software"; } }
 
         public string Value(string name) { string value; return said.TryGetValue(name, out value) && value != "" ? value : "unknown"; }
         public string Mode { get { return Value("Hardware ray tracing") == "On" ? "Hardware" : Value("Hardware ray tracing") == "Off" ? "Software" : "Unknown"; } }
@@ -87,6 +90,30 @@ namespace AnimaTools
         }
         /// <summary>The settings that change the speed most. Two PCs can only be compared with these next to the FPS.</summary>
         public string Settings { get { return Value("Graphics preset") + " settings, " + Value("Window size").Replace("x", " x ") + ", render scale " + Value("Render scale in percent") + "%"; } }
+
+        /// <summary>The run before this one that it can be compared with, or null. Newest fills it in.</summary>
+        public Bench Last;
+        static double Number(Bench run, string name) { double fps; return double.TryParse(run.Value(name), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out fps) ? fps : 0; }
+
+        /// <summary>Same benchmark, same kind of ray tracing, same settings, and nothing known that held one of them back.</summary>
+        bool Like(Bench other)
+        {
+            return other.Version == Version && other.Mode == Mode && new[] { this, other }.All(r => !r.Mixed && !r.Rushed && !r.Capped && Number(r, "Average FPS") > 0)
+                && new[] { "Graphics preset", "Window size", "Render scale in percent", "Upscaler", "Frame generation", "Frame rate limit (0 = none)", "V-Sync", "Screen size" }.All(name => other.Value(name) == Value(name));
+        }
+
+        /// <summary>How this run did against the last one like it, or empty. Two runs on the same PC are never exactly the same, so a small difference doesn't count.</summary>
+        public string Compared(Func<DateTime, string> day)
+        {
+            if (Last == null) return "";
+            Func<string, string> than = name =>
+            {
+                double was = Number(Last, name), more = Number(this, name) - was;
+                return was <= 0 || Math.Abs(more) < Math.Max(1, was * .03) ? "" : Math.Abs(more).ToString("0.#", CultureInfo.InvariantCulture) + " FPS " + (more > 0 ? "better" : "worse");
+            };
+            string all = than("Average FPS"), slow = than("1% low FPS");
+            return (all == "" ? "About the same as your last run" : all + " than your last run") + (slow == "" ? "" : ", and " + slow + " in the slowest moments") + ". That one had " + Last.Value("Average FPS") + " FPS, on " + day(Last.When) + ".";
+        }
 
         /// <summary>Everything in the file the game wrote, or null if it isn't a benchmark.</summary>
         public static Bench Read(string path) { string why; return Read(path, out why); }
@@ -209,7 +236,7 @@ namespace AnimaTools
             var lines = new List<string>();
             var rest = all.Where(a => !shown.Any(s => s.Written == a.Written && s.Mode == a.Mode)).GroupBy(a => a.Written + a.Mode).Select(g => g.First()).OrderByDescending(a => a.Written).ToList();
             if (rest.Count > 0) lines.Add("Other runs it found: " + string.Join(", ", rest.Take(10).Select(r => Report.World(r.When) + " " + r.Mode.ToLowerInvariant() + " " + r.Value("Average FPS") + " FPS" + (r.Version < all.Max(a => a.Version) ? " (benchmark version " + r.Version + ")" : "") + (r.Mixed ? " (started as " + r.Asked.ToLowerInvariant() + ")" : ""))) + (rest.Count > 10 ? ", and " + (rest.Count - 10) + " more" : ""));
-            foreach (var mode in new[] { "Hardware", "Software" }.Where(m => !all.Any(a => a.Mode == m))) lines.Add("No " + mode.ToLowerInvariant() + " run found");
+            foreach (var mode in new[] { "Hardware", "Software" }.Where(m => !all.Any(a => a.Mode == m))) lines.Add("No " + mode.ToLowerInvariant() + " run" + (mode == "Hardware" && all.Any(a => a.NoRays) ? ", because the card can't do ray tracing" : " found"));
             lines.Add("It saw " + Folders(places, now));
             return lines;
         }
@@ -242,19 +269,22 @@ namespace AnimaTools
         public static List<Bench> Newest(IEnumerable<Bench> all)
         {
             var list = all.ToList();
-            return list.Where(b => b.Version == list.Max(o => o.Version)).GroupBy(b => b.Mode + (b.Mixed ? b.Asked : "")).Select(g => g.OrderByDescending(b => b.Written).First()).OrderByDescending(b => b.Written).ToList();
+            return list.Where(b => b.Version == list.Max(o => o.Version)).GroupBy(b => b.Mode + (b.Mixed ? b.Asked : "")).Select(g => g.OrderByDescending(b => b.Written).First()).OrderByDescending(b => b.Written)
+                .Select(b => { b.Last = list.Where(o => o.Written < b.Written && b.Like(o)).OrderByDescending(o => o.Written).FirstOrDefault(); return b; }).ToList();
         }
 
         public IEnumerable<string> ReportLines()
         {
             yield return "  " + Mode + " ray tracing run, ended " + Report.World(When);
             if (Mixed) yield return "    DOESN'T MATCH: started as " + Asked.ToLowerInvariant() + ", but the game wrote down " + Mode.ToLowerInvariant();
+            if (Switched) yield return "    Started as hardware, but the card can't do ray tracing, so it ran in software";
             yield return "    Benchmark version: " + Version + (Older ? " (an older one, so don't compare it with version " + Current + ")" : "");
             if (OtherSize != "") yield return "    OTHER SIZE: it ran at " + OtherSize.Replace(" ", "") + " and not at " + Size + ", so don't compare it with the others";
             if (OtherShape != "") yield return "    OTHER SCREEN SHAPE: the screen is " + OtherShape.Replace(" ", "") + " and not 16:9, so don't compare it with the others";
             if (Capped) yield return "    MAY BE CAPPED: " + CappedBy + ", so the PC could be faster than this. Don't compare it as its real speed";
             foreach (var name in Lines.Where(said.ContainsKey)) yield return "    " + name + ": " + said[name];
             foreach (var line in Lights) yield return "    " + line;
+            if (Last != null) yield return "    Compared: " + Compared(Report.World);
             if (LightsSame) yield return "    DON'T COMPARE THE LIGHTS: off and on came out the same, so something else set the speed, like an FPS limit or the processor. This doesn't say what the lights cost";
             if (lights.Count > 0 && said.ContainsKey(Stutters)) yield return "    The FPS lines are about the first 234 s. Stutter spots after that are from the street with the lights";
         }

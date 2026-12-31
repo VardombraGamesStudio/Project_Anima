@@ -91,6 +91,29 @@ namespace AnimaTools
         static string Show(double number) { return number.ToString(CultureInfo.InvariantCulture); }
 
         // ---- YOUR PC ----
+        const string RayCards = @"NVIDIA.*RTX|Radeon.* RX [6-9]\d{3}|Radeon.* W[67]\d{3}|Intel.* Arc";
+        /// <summary>Cards that certainly can't, or only so slowly that the game doesn't use it.</summary>
+        const string OldCards = @"GeForce (GTX|GTS|GT|MX|[1-9]\d{2}M?\b)|Radeon.*( RX ?([45]\d{2}|5\d{3})| Vega| HD | R[579] )|Intel.* (HD|UHD|Iris)";
+
+        /// <summary>
+        /// True only if no card in this PC can do ray tracing, for sure. The benchmark needs to know, and the game can't tell by itself. Older
+        /// versions of Windows 10 never say 12_2, and a laptop can answer for its built-in chip, so then only a known name counts.
+        /// </summary>
+        public static bool NoRays(IWindows win)
+        {
+            try
+            {
+                var pc = new Pc();
+                new PcCheck(win, pc).FindCards();
+                if (pc.Cards.Count == 0 || Is(pc.CardNames, RayCards)) return false;
+                var best = win.DirectX12();
+                if (best == null || best == "12_2") return false;
+                if (pc.Cards.All(c => Is(c.Name, OldCards))) return true;
+                return pc.Cards.Count == 1 && Is(pc.CardNames, "NVIDIA|Radeon|Intel") && Whole(win.Ask("Win32_OperatingSystem", "BuildNumber")[0].Text("BuildNumber")) >= 19041;
+            }
+            catch { return false; }
+        }
+
         IEnumerable<string> ReadBasics()
         {
             yield return Line("Kind", () =>
@@ -235,7 +258,7 @@ namespace AnimaTools
                 return best == null ? "not supported" : "yes, feature level " + best;
             });
             // Level 12_2 always includes ray tracing. Laptops can answer for the built-in chip, so the card's name counts too.
-            yield return pc.DirectX == "12_2" || Is(pc.CardNames, @"NVIDIA.*RTX|Radeon.* RX [6-9]\d{3}|Intel.* Arc") ? "Ray tracing: the card can do it" : "Ray tracing: no, or very slow";
+            yield return pc.DirectX == "12_2" || Is(pc.CardNames, RayCards) ? "Ray tracing: the card can do it" : "Ray tracing: no, or very slow";
             pc.FrameGen = Is(pc.CardNames, @"GeForce RTX [4-9]0\d0");
             yield return pc.FrameGen ? "DLSS: the card can do it, with frame gen"
                 : Is(pc.CardNames, @"GeForce RTX [23]0\d0") ? "DLSS: the card can do it, but frame gen needs an RTX 40 card or newer"

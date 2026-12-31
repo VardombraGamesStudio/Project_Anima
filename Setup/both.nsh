@@ -64,7 +64,7 @@ Var DeskWords
 !define MUI_HEADERIMAGE_BITMAP "look\none.bmp"
 !define MUI_UI "look\modern.exe"
 !define MUI_UI_HEADERIMAGE_RIGHT "look\modern_headerbmpr.exe"
-!define MUI_BGCOLOR "070304"
+!define MUI_BGCOLOR "151011"
 !define MUI_TEXTCOLOR "EFE6D8"
 !define MUI_LICENSEPAGE_BGCOLOR "190E0F"
 !define MUI_INSTFILESPAGE_COLORS "EFE6D8 190E0F"

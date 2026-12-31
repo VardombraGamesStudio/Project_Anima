@@ -3,7 +3,7 @@
 !define BONE "EFE6D8"
 !define DUST "B3A99E"
 !define EMBER "E8604A"
-!define NIGHT "070304"
+!define NIGHT "151011"
 !define PIT "190E0F"
 !define RUST "5A2A27"
 Var BigLetters    ; the game's letters, for the titles
@@ -106,7 +106,7 @@ Var FirstPicture
 
     ; A dark title bar. Older versions of Windows just keep theirs.
     System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 20, *i 1, i 4)'
-    System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 35, *i 0x040307, i 4)'
+    System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 35, *i 0x111015, i 4)'
     Push $HWNDPARENT
     Call ${UN}Darken
     SetCtlColors $mui.Header.Text "${BONE}" "${NIGHT}"

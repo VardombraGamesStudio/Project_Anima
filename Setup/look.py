@@ -1,6 +1,6 @@
 """Makes what the setups look like, in Setup/look: its pictures, its bigger windows and the agreement with colors.
 
-build.py and game.py run this. The pictures are put together from the app's own art: its stone frame, the reaper and the logo. The windows
+build.py and game.py run this. The pictures are put together from the app's own stone frame and logo, and art/face.jpg: the reaper up close. The windows
 are NSIS' own, with the parts moved and made bigger. Needs Pillow (pip install pillow).
 """
 import os, re, struct
@@ -11,7 +11,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 SETUP = Path(__file__).resolve().parent
 ART = SETUP.parent / "App" / "art"
 LOOK = SETUP / "look"
-NIGHT = (7, 3, 4)       # the same color as in look.nsh
+NIGHT = (21, 16, 17)    # the same color as in look.nsh
 WIDE, TALL = 432, 298   # the window, in Windows' own dialog units
 
 # ---- WINDOWS ----
@@ -124,7 +124,7 @@ def glow(size, box, soft):
 
 
 def pictures():
-    scene, title = Image.open(ART / "background.jpg").convert("RGB"), Image.open(ART / "title.png").convert("RGBA")
+    face, title = Image.open(SETUP / "art" / "face.jpg").convert("RGB"), Image.open(ART / "title.png").convert("RGBA")
     Image.new("RGB", (1, 1), NIGHT).save(LOOK / "none.bmp")
     for percent in (100, 150, 200):
         u = 1.75 * percent / 100
@@ -132,20 +132,17 @@ def pictures():
         size = (round(WIDE * u), round(TALL * v))
         # The first and the last page: the reaper on the left, the logo and the words on the right.
         big = Image.new("RGB", size, NIGHT)
-        tall = round(size[1] * .89)
-        reaper = scene.resize((round(tall * 16 / 9), tall), Image.LANCZOS)
-        where = (round(-10 * u), round(7 * v))
-        big.paste(reaper, where)
-        mask = glow(size, (0, 0, 204 * u, 226 * v), 13 * u)
-        big = Image.composite(big, Image.new("RGB", size, NIGHT), mask)
+        # The picture is as big as it is in the biggest window. Its edges have the window's own color already.
+        big.paste(face.resize((round(face.width * percent / 200), round(face.height * percent / 200)), Image.LANCZOS))
+        big = Image.composite(big, Image.new("RGB", size, NIGHT), glow(size, (0, 0, 213 * u, 250 * v), 4 * u))
         name = title.resize((round(158 * u), round(158 * u * title.height / title.width)), Image.LANCZOS)
         big.paste(name, (round(228 * u), round(24 * v)), name)
         framed(big, .235 * percent / 100).save(LOOK / f"first-{percent}.bmp")
         # The other pages: just his eyes, on the right above the line.
         page = Image.new("RGB", size, NIGHT)
-        eyes = scene.resize((round(.72 * size[1] * 16 / 9), round(.72 * size[1])), Image.LANCZOS)
+        eyes = face.resize((round(face.width * .5 * percent / 200), round(face.height * .5 * percent / 200)), Image.LANCZOS)
         spot = (round(338 * u), round(43 * v))   # where the middle between his eyes goes
-        page.paste(eyes, (round(spot[0] - .2578 * eyes.width), round(spot[1] - .383 * eyes.height)))
+        page.paste(eyes, (round(spot[0] - .5 * eyes.width), round(spot[1] - .48 * eyes.height)))
         page = Image.composite(page, Image.new("RGB", size, NIGHT), glow(size, (286 * u, 0, 394 * u, 57 * v), 7 * u))
         ImageDraw.Draw(page).rectangle((0, round(66 * v), size[0], size[1]), fill=NIGHT)
         framed(page, .235 * percent / 100).save(LOOK / f"page-{percent}.bmp")

@@ -80,6 +80,15 @@ namespace AnimaTools
         /// <summary>Which kind of ray tracing it asks the game for, if it says so.</summary>
         public string Mode { get { return Regex.IsMatch(Tells, "-AnimaSWLumen( |$)") ? "Software" : Regex.IsMatch(Tells, "-AnimaHWLumen( |$)") ? "Hardware" : ""; } }
 
+        /// <summary>
+        /// The game can't tell by itself if a card does ray tracing. Without it, every benchmark is told to do the light in software, and the
+        /// hardware one isn't offered, because both would be the same run.
+        /// </summary>
+        public static List<PlayChoice> WithoutRays(List<PlayChoice> runs)
+        {
+            return runs.Where(r => r.Mode != "Hardware" || runs.All(o => o.Mode != "Software")).Select(r => new PlayChoice { Name = r.Name, Game = r.Game, Tells = r.Tells + " -AnimaNoRT" }).ToList();
+        }
+
         static List<PlayChoice> Of(string game)
         {
             var found = game == null ? new List<PlayChoice>() : Read(Path.GetDirectoryName(game));

@@ -96,9 +96,9 @@ namespace AnimaTools
             if (runs.Count == 0) view.Children.Add(Look.Link("I ran it, but it's not here", () => ShowBench(), 14));
             foreach (var run in runs)
                 view.Children.Add(Look.Stack(Look.Ends(Look.Say(run.Mode + " ray tracing", Look.Bone, 15), Look.Say(run.Value("Average FPS") + " FPS", Look.Moss, 15)),
-                    Look.Raw("Slowest moments: " + run.Value("1% low FPS") + " FPS. " + run.Settings + ".", Look.Dust, 14, 2), Look.Say(Warning(run), Look.Gold, 14, 4)));
+                    Look.Raw("Slowest moments: " + run.Value("1% low FPS") + " FPS. " + run.Settings + ".", Look.Dust, 14, 2), Versus(run), Look.Say(Warning(run), Look.Gold, 14, 4)));
             foreach (FrameworkElement one in view.Children) one.Margin = new Thickness(0, 0, 0, 14);
-            foreach (var kind in new[] { "Hardware", "Software" }.Where(k => runs.Count > 0 && !runs.Any(r => r.Mode == k))) view.Children.Add(Look.Say("No " + kind.ToLowerInvariant() + " run found.", Look.Dust, 14));
+            foreach (var kind in new[] { "Hardware", "Software" }.Where(k => runs.Count > 0 && !runs.Any(r => r.Mode == k))) view.Children.Add(Look.Say(kind == "Hardware" && runs.Any(r => r.NoRays) ? "No hardware run, because your card can't do ray tracing." : "No " + kind.ToLowerInvariant() + " run found.", Look.Dust, 14));
             if (runs.Count > 0) view.Children.Add(Look.Link("More about these runs", () => ShowBench(), 14));
             return view;
         }

@@ -2,8 +2,12 @@
 
 This is an early version. Each build also has its own date, which the app shows under "Get help".
 
-## Alpha 1.1.2 (1.0.0-alpha.20)
+## Alpha 1.1.2 (1.0.0-alpha.21)
 
+- The moon and the progress bars are glass now, with blood rising in them. They only move along with the test, so they take nothing from what it measures.
+- The setups have a new first page: the reaper up close.
+- Run the benchmark twice and the app says if it got better or worse, and by how much. It only compares runs with the same settings.
+- The benchmark knows when your card can't do ray tracing, and runs in software then.
 - One short "Are you sure?" before the check, the tests and the benchmark, instead of a long page. The details are still there, folded away.
 - A calmer look: a stone frame with a little knotwork instead of the iron and thorns, in the app and both setups.
 - After you leave full screen, there's a link at the top to go back. The maximize button of the window does the same.

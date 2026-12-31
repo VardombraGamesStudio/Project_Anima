@@ -27,7 +27,8 @@ namespace AnimaTools
             var found = Bench.All(BenchPlaces(), DateTime.Now, benchStarts.Read());
             // The file they picked can also be in one of the usual places, and then it's already there.
             if (one != null && (DateTime.Now - one.When).TotalDays <= Settings.Days && !found.Any(f => f.Written == one.Written)) found.Add(one);
-            foreach (var each in found) each.ScreenHz = MainHz();
+            var ask = found.Any(f => f.Mixed) || found.Count > 0 && found.All(f => f.Mode == "Software");
+            foreach (var each in found) { each.ScreenHz = MainHz(); each.NoRays = ask && NoRays(); }
             return found;
         }
 
@@ -42,6 +43,7 @@ namespace AnimaTools
         {
             var runs = Benchmarks();
             if (runs.Count == 0) { skip(); return; }
+            if (NoRays()) { runs = PlayChoice.WithoutRays(runs); pick = 0; }
             var which = runs.Count == 1 ? null : Look.Choose("Which benchmark", runs.Select(c => c.Name), 186, i => pick = i);
             if (which != null) which.SelectedIndex = pick;
             var view = Look.Stack(
@@ -49,6 +51,7 @@ namespace AnimaTools
                 Look.Say("The game opens, loads, flies through a test map by itself, and closes. **The first time, loading can take a few minutes.** Close other games and videos, and leave the PC alone until it's done. It moves fast, so look away if that makes you queasy.", null, 15, 12),
                 Look.Say("**Do you limit your FPS?** Turn that off for this run, and put it back after. Otherwise it measures your limit and not your PC.", Look.Gold, 15, 12),
                 Look.Say(Holds, Look.Gold, 15, 8),
+                NoRays() ? Look.Say("**Your card can't do ray tracing**, so this runs in software. That's fine, the dev needs those results too.", null, 15, 8) : null,
                 which == null ? null : Look.Stack(Look.Heading("Which one?", 20, 14), Look.Say("Leave it like this, unless the dev asked for another one.", null, 14.5, 3), Look.Row(8, which)));
             Show(after ? "Now the benchmark" : Sure, after ? "The tests looked at your parts. This one shows how the game itself runs, and that helps the dev the most." : "It shows how the game itself runs on your PC.", after ? "Without it, you can still see your results and send them." : "Same map, same route for everyone.", view,
                 SureButtons(() => Play(runs[Math.Max(0, Math.Min(pick, runs.Count - 1))]), skip, after ? "Skip it" : "Not now"));
@@ -66,6 +69,14 @@ namespace AnimaTools
                     Show("One moment", "", "", Look.Say("Reading four things...", Look.Cold, 16), null, true, false);
                     Later(() => PcCheck.Basics(win), ranOn => Share(null, ranOn));
                 }, true), Look.Press("No thanks", () => ShowBench())));
+        }
+
+        bool? noRays;
+        /// <summary>If the card surely can't do ray tracing. Asked once, before a benchmark starts. If Windows takes too long to say, it counts as a card that can.</summary>
+        bool NoRays()
+        {
+            if (noRays == null) { var asked = System.Threading.Tasks.Task.Run(() => PcCheck.NoRays(win)); noRays = asked.Wait(4000) && asked.Result; }
+            return noRays.Value;
         }
 
         int mainHz = -1;
@@ -92,13 +103,14 @@ namespace AnimaTools
             if (started != null && runs.Count > 0) view.Children.Add(Look.Stack(Look.Heading("From earlier runs", 22), Look.Say("Not from this run.", Look.Dust, 14, 0), Look.Divider(12, 12)));
             foreach (var run in runs)
                 view.Children.Add(Look.Stack(Look.Ends(Look.Number(run.Value("Average FPS") + " FPS", 36, 0, Look.Moss), Look.Say((ended && run == runs[0] ? "**Just now:** " : "") + run.Mode + " ray tracing, " + run.When.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), Look.Dust, 13.5)),
-                    Look.Raw("On average. In the slowest moments it was " + run.Value("1% low FPS") + " FPS, and the longest single frame took " + run.Value("Slowest frame in ms") + " ms.", null, 14.5, 3),
+                    Look.Raw("On average. In the slowest moments it was " + run.Value("1% low FPS") + " FPS, and the longest single frame took " + run.Value("Slowest frame in ms") + " ms.", null, 14.5, 3), Versus(run),
                     Look.Raw(run.Settings + ". Held back by: " + run.Value("Limited by") + ".", Look.Dust, 14, 4),
                     run.Lights.Any() ? Look.Raw(string.Join("\n", run.Lights), Look.Dust, 14, 4) : null,
                     Look.Say(Warning(run), Look.Gold, 14.5, 6), Look.Divider(16, 14)));
             if (runs.Count == 0 && started == null) view.Children.Add(Look.Say("There's no benchmark result yet. Go to \"Run the benchmark\" on the first page and press Play. This finds the result by itself.", null, 15));
             if (runs.Count > 0)
                 view.Children.Add(Look.Say(found != null ? "**Nothing has been sent yet.** This goes in the same report as your PC check. You see all of it before it's sent, and you can leave it out. Or send only the benchmark." : "**Nothing has been sent yet.** You can send only this, without the PC check or the tests. The dev just needs to know which parts got that FPS.", null, 15));
+            if (runs.Count > 0 && started == null) view.Children.Add(Look.Say("**Changed something on your PC?** Run it again, and this page shows if it got better or worse.", null, 15, 10));
             var send = runs.Count == 0 ? null : found != null ? Look.Press("Send to the dev", () => Share(null), started == null) : Look.Press("Check my PC too", AskCheck);
             var only = runs.Count == 0 ? null : Look.Press("Send only the benchmark", OnlyBench, found == null && started == null);
             // Only there when the benchmark closed without a result.
@@ -134,12 +146,19 @@ namespace AnimaTools
             clock.Start();
         }
 
+        /// <summary>One line about the run before it, or nothing if there's none like it.</summary>
+        static UIElement Versus(Bench run)
+        {
+            var words = run.Compared(when => when.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+            return words == "" ? null : Look.Say("**Compared with last time:** " + words, words.Contains("worse") ? Look.Gold : words.Contains("better") ? Look.Moss : null, 14.5, 4);
+        }
+
         /// <summary>What the person should know before they compare this result with another one, or empty.</summary>
         static string Warning(Bench run)
         {
             return string.Join("\n", new[] { run.Older ? "**This is from an older benchmark**, so it can't be compared with new results. The new one comes with the full setup of the tester. Run it once when you have time." : "",
                 run.OtherSize != "" ? "**It ran at " + run.OtherSize + " and not at 1920 x 1080**, so it can't be compared with everyone else's. It's marked in the report." : "", run.OtherShape != "" ? "**Your screen is " + run.OtherShape + "**, and most are 16:9. Then the game draws more or less of the map, so this can't be compared with everyone else's. It's marked in the report." : "", run.Rushed ? "**The game wasn't fully loaded when it started measuring**, so this can be a bit low. Another run can fix that." : "",
-                run.Capped ? "**Your PC may be faster than this**, because " + run.CappedBy + ". Do you limit your FPS? Turn that off, run this again, and put it back after. It's marked in the report." : "", run.Mixed ? MixedWords(run) : "" }.Where(w => w != ""));
+                run.Capped ? "**Your PC may be faster than this**, because " + run.CappedBy + ". Do you limit your FPS? Turn that off, run this again, and put it back after. It's marked in the report." : "", run.Switched ? "**Your card can't do ray tracing, so this ran in software.** That's how it should be." : "", run.Mixed ? MixedWords(run) : "" }.Where(w => w != ""));
         }
 
         static string MixedWords(Bench run) { return "**You started the " + run.Asked.ToLowerInvariant() + " one, but the game wrote down " + run.Mode.ToLowerInvariant() + " ray tracing.** That's a mix-up in the game, not your PC. It's marked in the report."; }
